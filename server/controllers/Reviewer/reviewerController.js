@@ -5,11 +5,21 @@ const jwt = require("jsonwebtoken");
 const Admin = require("../../models/Admin");
 const mongoose = require("mongoose");
 const pako = require("pako");
+const { sanitizeArticle } = require("../../utils/contentHtml");
 const sendEmail = require("../../services/mailer");
 const removeDuplicates = require("../../utils/removeDuplicates");
 const validateUsername = require("../../utils/validateUsername");
 const { checkBlogDuplicate } = require("../../utils/checkBlogDuplicate");
 const { notifyEmail } = require("../../utils/notify");
+const { STAFF_AUTHOR_SELECT } = require("../../utils/publicBlog");
+
+// A reviewer may only change a blog while it is in the review stage.
+const IN_REVIEW_STAGE = ["UNDER_REVIEW", "AWAITING_AUTHOR"];
+function rejectOutsideReview(blog, res) {
+  if (IN_REVIEW_STAGE.includes(blog.status)) return false;
+  res.status(409).json({ error: "not_under_review", message: "This blog is no longer under review." });
+  return true;
+}
 
 const generateOtp = () => Math.floor(100000 + Math.random() * 900000).toString();
 
@@ -251,7 +261,7 @@ exports.editPendingBlog = async (req, res) => {
   try {
     const blog = await Blog.findById({
       _id: new mongoose.Types.ObjectId(req.params.id),
-    }).populate("authorDetails").exec();
+    }).populate("authorDetails", STAFF_AUTHOR_SELECT).exec();
 
     if (!blog) {
       return res.status(404).json({ error: "blog not found" });
@@ -296,7 +306,7 @@ exports.saveEditedPendingBlog = async (req, res) => {
     const dupMsg = await checkBlogDuplicate(Blog, { title, slug, excludeId: blog._id, original: blog });
     if (dupMsg) return res.status(409).json({ error: dupMsg, message: dupMsg });
 
-    const compressedContentBuffer = pako.deflate(content, { to: "string" });
+    const compressedContentBuffer = pako.deflate(sanitizeArticle(content).html, { to: "string" });
     const compressedContent = Buffer.from(compressedContentBuffer).toString("base64");
 
     blog.slug = slug;
@@ -459,7 +469,9 @@ exports.feedbackToAuthor = async (req, res) => {
     const blogId = req.body.id;
     const currentReviewer = req.query.email;
 
-    const blog = await Blog.findById({ _id: new mongoose.Types.ObjectId(blogId) }).populate("authorDetails");
+    const blog = await Blog.findById({ _id: new mongoose.Types.ObjectId(blogId) }).populate("authorDetails", STAFF_AUTHOR_SELECT);
+    if (!blog) return res.status(404).json({ error: "Blog not found" });
+    if (rejectOutsideReview(blog, res)) return;
     blog.status = "AWAITING_AUTHOR";
     blog.lastUpdatedAt = new Date(new Date().getTime() + 330 * 60000);
     blog.feedbackToAuthor.push({
@@ -534,7 +546,8 @@ exports.saveReviewerDraft = async (req, res) => {
     const { slug, title, content, category, tags } = req.body;
     const blog = await Blog.findById(new mongoose.Types.ObjectId(req.params.id));
     if (!blog) return res.status(404).json({ error: "Blog not found" });
-    const compressedContent = Buffer.from(pako.deflate(content, { to: "string" })).toString("base64");
+    if (rejectOutsideReview(blog, res)) return;
+    const compressedContent = Buffer.from(pako.deflate(sanitizeArticle(content).html, { to: "string" })).toString("base64");
     blog.slug = slug;
     blog.title = title;
     blog.content = compressedContent;
@@ -558,6 +571,7 @@ exports.discardQueueBlog = async (req, res) => {
     if (!blog) {
       return res.status(404).json({ error: "Blog not found." });
     }
+    if (rejectOutsideReview(blog, res)) return;
 
     blog.status = "DISCARD_QUEUE";
     blog.reviewedBy.push({

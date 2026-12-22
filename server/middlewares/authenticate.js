@@ -65,14 +65,14 @@ const authenticate = async (req, res, next) => {
       if (decoded.role === "Admin") {
         const admin = await Admin.findById(decoded.userId).select("_id").lean();
         if (!admin) return res.status(401).json({ message: "Admin session invalid." });
-        if (!req.query.userId) req.query.userId = decoded.userId?.toString();
+        req.query.userId = decoded.userId?.toString(); // always the token identity
         req.userRole = "Admin";
         return next();
       }
 
       if (await enforceUserGate(decoded.userId, res)) return;
 
-      if (!req.query.userId) req.query.userId = decoded.userId?.toString();
+      req.query.userId = decoded.userId?.toString(); // always the token identity
       if (decoded.role) req.userRole = decoded.role;
       return next();
     } catch (_) {}
@@ -83,7 +83,7 @@ const authenticate = async (req, res, next) => {
       // Legacy tokens are user tokens (admin always used a separate secret),
       // so apply the same deactivation + re-verification gate here too.
       if (await enforceUserGate(decoded.userId, res)) return;
-      if (!req.query.userId) req.query.userId = decoded.userId?.toString();
+      req.query.userId = decoded.userId?.toString(); // always the token identity
       if (decoded.role) req.userRole = decoded.role;
       return next();
     } catch (_) {}

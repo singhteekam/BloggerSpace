@@ -4,18 +4,19 @@ const User = require("../models/User");
 const Admin = require("../models/Admin");
 const pako = require("pako");
 
-// Null out authorDetails for any blog whose author has deleted their account, so
-// the post stays live but the name/profile link is hidden ("Anonymous" on the UI).
-// Operates in-place on a lean blogs array; safe to call when authorDetails is unpopulated.
-function anonymiseDeletedAuthors(blogs) {
-  if (!Array.isArray(blogs)) return blogs;
-  for (const b of blogs) {
-    if (b && b.authorDetails && b.authorDetails.status === "DELETED") {
-      b.authorDetails = null;
-    }
-  }
-  return blogs;
-}
+const {
+  PUBLIC_STATUSES,
+  PUBLIC_AUTHOR_SELECT,
+  STAFF_AUTHOR_SELECT,
+  publicFilter,
+  parsePaging,
+  toPublicBlog,
+  toPublicBlogs,
+  pictureUrl,
+} = require("../utils/publicBlog");
+const { resolveArticleLinks, findRedirect } = require("../utils/articleLinks");
+const { sanitizeArticle } = require("../utils/contentHtml");
+const { stripCodeFence, markAiAssisted } = require("../utils/aiContent");
 const sendEmail = require("../services/mailer");
 const { checkBlogDuplicate } = require("../utils/checkBlogDuplicate");
 const { notifyEmail } = require("../utils/notify");
@@ -24,6 +25,25 @@ const logger = require("./../utils/Logging/logs.js");
 
 // const Reviewer= require("../models/Reviewer.js");
 // const User= require("../models/User.js");
+
+const NOT_YOUR_BLOG = {
+  error: "not_owner",
+  message: "You can only open or edit your own blogs.",
+};
+
+const NOT_EDITABLE = {
+  error: "not_editable",
+  message: "This blog can no longer be edited here because it has moved past the draft stage.",
+};
+const AUTHOR_EDITABLE_STATUSES = ["DRAFT", "PENDING_REVIEW", "AWAITING_AUTHOR"];
+
+// `req.query.userId` is set from the verified token by the authenticate middleware.
+// Admins may open any blog; they have their own screens, but the route accepts them.
+function isOwnBlog(blog, req) {
+  if (req.userRole === "Admin") return true;
+  const authorId = blog.authorDetails?._id ?? blog.authorDetails;
+  return !!authorId && authorId.toString() === req.query.userId;
+}
 
 exports.blogsHomepage = async (req, res) => {
   // const abcd= await Reviewer.updateMany({isVerified:true}, {$set: {isEmailVerified:true}});
@@ -74,7 +94,7 @@ exports.blogsHomepage = async (req, res) => {
   try {
     const blogs = await Blog.find({ status: "PUBLISHED" })
       .sort({ blogViews: -1 })
-      .populate("authorDetails") // Populate the author field with the User document
+      .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
       .exec();
 
     let allBlogs = [];
@@ -91,7 +111,7 @@ exports.blogsHomepage = async (req, res) => {
         blogLikes: blog.blogLikes,
         lastUpdatedAt: blog.lastUpdatedAt,
         authorDetails: {
-          userName: blog.authorDetails.userName,
+          userName: blog.authorDetails?.status === "DELETED" ? undefined : blog.authorDetails?.userName,
         },
       };
       allBlogs.push(x);
@@ -108,7 +128,7 @@ exports.blogsHomepage = async (req, res) => {
 
 exports.fetchBlogsForSitemap = async (req, res) => {
   try {
-    const blogs = await Blog.find({ status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] } })
+    const blogs = await Blog.find({ status: { $in: PUBLIC_STATUSES } })
       .select("slug lastUpdatedAt")
       .sort({ lastUpdatedAt: -1 })
       .lean();
@@ -124,7 +144,7 @@ exports.fetchBlogsForSitemap = async (req, res) => {
 exports.fetchAuthorsForSitemap = async (req, res) => {
   try {
     const authorIds = await Blog.distinct("authorDetails", {
-      status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
+      status: { $in: PUBLIC_STATUSES },
     });
     if (!authorIds.length) return res.json([]);
     const users = await User.find({
@@ -141,26 +161,22 @@ exports.fetchAuthorsForSitemap = async (req, res) => {
 };
 
 exports.fetchAllBlogs = async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 6;
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = parsePaging(req.query, 6);
 
   try {
     const [blogs, total] = await Promise.all([
-      Blog.find({ status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] } })
+      Blog.find({ status: { $in: PUBLIC_STATUSES } })
         .skip(skip)
         .limit(limit)
         .sort({ lastUpdatedAt: -1 })
-        .populate("authorDetails", "userName profilePicture fullName status")
+        .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
         .lean()
         .exec(),
-      Blog.countDocuments({ status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] } }),
+      Blog.countDocuments({ status: { $in: PUBLIC_STATUSES } }),
     ]);
 
-    anonymiseDeletedAuthors(blogs);
-
     res.json({
-      blogs,
+      blogs: toPublicBlogs(blogs), // also hides authors who deleted their account
       total,
       page,
       pages: Math.ceil(total / limit),
@@ -175,8 +191,7 @@ exports.fetchAllBlogs = async (req, res) => {
 
 exports.fetchAllBlogsFromDB = async (req, res) => {
   try {
-    const page = Math.max(parseInt(req.query.page || "1", 10), 1);
-    const limit = Math.max(parseInt(req.query.limit || "6", 10), 1);
+    const { page, limit, skip } = parsePaging(req.query, 6);
 
     const search = (req.query.search || "").trim();
     const categoryParam = req.query.category || "";
@@ -184,7 +199,7 @@ exports.fetchAllBlogsFromDB = async (req, res) => {
 
     // Build match object
     const match = {
-      status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
+      status: { $in: PUBLIC_STATUSES },
     };
 
     if (search) {
@@ -205,28 +220,23 @@ exports.fetchAllBlogsFromDB = async (req, res) => {
       match.tags = { $in: tagValues };
     }
 
-    const skip = (page - 1) * limit;
-
     // run find and count in parallel
     const [blogs, totalCount] = await Promise.all([
       Blog.find(match)
         .sort({ lastUpdatedAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate("authorDetails", "userName profilePicture status") // minimal fields
+        .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
         // do NOT populate comments/likes here (heavy)
         .lean()
         .exec(),
       Blog.countDocuments(match),
     ]);
 
-    // Hide identity of authors who have deleted their account
-    anonymiseDeletedAuthors(blogs);
-
     const totalPages = Math.ceil(totalCount / limit);
 
     res.json({
-      blogs,
+      blogs: toPublicBlogs(blogs),
       currentPage: page,
       totalPages,
       totalCount,
@@ -244,21 +254,17 @@ exports.fetchSingleBlog = async (req, res) => {
 
     const blog = await Blog.findOne({
       _id: id,
-      status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
+      status: { $in: PUBLIC_STATUSES },
     })
-      .populate("authorDetails", "userName profilePicture email")
-      .populate("blogLikes", "user") // minimal fields
-      .populate("comments.user", "email userName profilePicture")
-      .populate(
-        "comments.commentReplies.replyCommentUser",
-        "email userName profilePicture"
-      )
+      .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
+      .populate("comments.user", PUBLIC_AUTHOR_SELECT)
+      .populate("comments.commentReplies.replyCommentUser", PUBLIC_AUTHOR_SELECT)
       .lean()
       .exec();
 
     if (!blog) return res.status(404).json({ message: "Blog not found" });
 
-    res.json({ blog });
+    res.json({ blog: toPublicBlog(blog) });
   } catch (err) {
     console.error("Error fetching blog detail:", err);
     res.status(500).json({ error: "Server error" });
@@ -269,7 +275,7 @@ exports.fetchSingleBlog = async (req, res) => {
 // exports.fetchAllBlogsFromDB = async (req, res) => {
 //   try {
 //     const blogs = await Blog.find({
-//       status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] }
+//       status: { $in: PUBLIC_STATUSES }
 //     }).lean()
 //       .populate("authorDetails")
 //       .populate("blogLikes")  //TEMP
@@ -288,12 +294,13 @@ exports.fetchSingleBlog = async (req, res) => {
 
 exports.fetchTopViewedBlogs = async (req, res) => {
   try {
-    const blogs = await Blog.find({ status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] } })
+    const blogs = await Blog.find({ status: { $in: PUBLIC_STATUSES } })
       .sort({ blogViews: -1 })
       .limit(10)
-      .select("title slug blogViews blogLikes"); // Select only needed fields
+      .select("title slug blogViews blogLikes") // Select only needed fields
+      .lean();
 
-    res.json({ blogs });
+    res.json({ blogs: toPublicBlogs(blogs) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to fetch top viewed blogs" });
@@ -306,16 +313,16 @@ exports.getRecommendedBlogs = async (req, res) => {
   try {
     const userId = req.query.userId;
     const LIMIT = 4;
-    const PUBLISHED = { status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] } };
+    const PUBLISHED = { status: { $in: PUBLIC_STATUSES } };
     const SELECT = "title slug category tags content status blogViews blogLikes comments createdAt lastUpdatedAt blogScore authorDetails";
 
     const trending = async () =>
-      anonymiseDeletedAuthors(
+      toPublicBlogs(
         await Blog.find(PUBLISHED)
           .sort({ blogViews: -1 })
           .limit(LIMIT)
           .select(SELECT)
-          .populate("authorDetails", "fullName userName profilePicture status")
+          .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
           .lean(),
       );
 
@@ -354,7 +361,7 @@ exports.getRecommendedBlogs = async (req, res) => {
       .sort({ blogScore: -1, blogViews: -1 })
       .limit(LIMIT)
       .select(SELECT)
-      .populate("authorDetails", "fullName userName profilePicture status")
+      .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
       .lean();
 
     // Top up with trending if interests didn't yield enough fresh blogs
@@ -364,13 +371,12 @@ exports.getRecommendedBlogs = async (req, res) => {
         .sort({ blogViews: -1 })
         .limit(LIMIT - blogs.length)
         .select(SELECT)
-        .populate("authorDetails", "fullName userName profilePicture status")
+        .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
         .lean();
       blogs = [...blogs, ...fillers];
     }
 
-    anonymiseDeletedAuthors(blogs);
-    res.json({ personalized: blogs.length > 0, blogs });
+    res.json({ personalized: blogs.length > 0, blogs: toPublicBlogs(blogs) });
   } catch (err) {
     console.error("Error fetching recommended blogs:", err);
     res.status(500).json({ error: "Server error" });
@@ -384,12 +390,14 @@ exports.fetchRelatedBlogs = async (req, res) => {
     // it — otherwise `$ne: "5"` never matches the numeric 5 and fails to exclude
     // the current post (the previous bug).
     const numericId = Number(blogId);
-    const currentBlog = await Blog.findOne({ blogId: numericId }).lean();
+    const currentBlog = await Blog.findOne({ blogId: numericId, ...publicFilter() })
+      .select("title category tags")
+      .lean();
     if (!currentBlog) {
       return res.status(404).json({ message: "Blog not found" });
     }
 
-    const PUBLISHED = { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] };
+    const PUBLISHED = { $in: PUBLIC_STATUSES };
     const LIMIT = 4;
     const SELECT = "title slug blogViews blogLikes category tags createdAt";
 
@@ -428,7 +436,7 @@ exports.fetchRelatedBlogs = async (req, res) => {
       related = [...related, ...fillers];
     }
 
-    res.json({ blogs: related });
+    res.json({ blogs: toPublicBlogs(related) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to fetch related blogs" });
@@ -439,8 +447,10 @@ exports.fetchBlogByBlogId = async (req, res) => {
   try {
     const blog = await Blog.findOne({
       blogId: req.params.blogId,
+      ...publicFilter(), // unauthenticated route — never expose drafts or queued posts
     })
-      .populate("authorDetails")
+      .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
+      .lean()
       .exec();
 
     if (!blog) {
@@ -458,7 +468,7 @@ exports.fetchBlogByBlogId = async (req, res) => {
     blog.content = decompressedContent;
     logger.debug("Blog opened in Improve mode. Blog title: " + blog.title);
 
-    res.json(blog);
+    res.json(toPublicBlog(blog));
   } catch (error) {
     console.error("Error fetching blog blog:", error);
     logger.error("Error fetching blog blog:" + error);
@@ -469,25 +479,24 @@ exports.fetchBlogByBlogId = async (req, res) => {
 exports.fetchBlogsByCategory = async (req, res) => {
   const category = req.params.filterCategory;
   // console.log(category);
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 6;
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = parsePaging(req.query, 6);
 
   try {
-    const blogs = await Blog.find({ category, status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] } })
+    const blogs = await Blog.find({ category, status: { $in: PUBLIC_STATUSES } })
       .skip(skip)
       .limit(limit)
       .sort({ lastUpdatedAt: -1 })
-      .populate("authorDetails")
+      .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
+      .lean()
       .exec();
 
     const total = await Blog.countDocuments({
       category,
-      status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
+      status: { $in: PUBLIC_STATUSES },
     });
 
     res.json({
-      blogs,
+      blogs: toPublicBlogs(blogs),
       total,
       page,
       pages: Math.ceil(total / limit),
@@ -503,7 +512,7 @@ exports.addBlogViewsCounter = async (req, res) => {
   try {
     const blog = await Blog.findOne({
       slug: req.body.blogSlug,
-      status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
+      status: { $in: PUBLIC_STATUSES },
     });
     if (!blog) return res.status(404).json({ error: "blog not found" });
 
@@ -525,7 +534,7 @@ exports.getBlogViews = async (req, res) => {
   try {
     const blog = await Blog.findOne({
       slug: req.params.blogSlug,
-      status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
+      status: { $in: PUBLIC_STATUSES },
     })
       .select("blogViews")
       .lean();
@@ -542,22 +551,19 @@ exports.viewBlogRoute = async (req, res) => {
     // console.log("Searching for blog: "+ req.params.blogSlug);
     const blog = await Blog.findOne({
       slug: req.params.blogSlug,
-      status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
+      status: { $in: PUBLIC_STATUSES },
     })
-      .populate("authorDetails")
-      .populate("blogLikes")
-      // .populate("comments")
-      .populate("comments.user", "email userName profilePicture")
-      .populate(
-        "comments.commentReplies.replyCommentUser",
-        "email userName profilePicture"
-      )
+      .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
+      .populate("comments.user", PUBLIC_AUTHOR_SELECT)
+      .populate("comments.commentReplies.replyCommentUser", PUBLIC_AUTHOR_SELECT)
       .lean()
       .exec();
 
     if (!blog) {
       logger.error("blog not found. Slug: " + req.params.blogSlug);
-      return res.status(404).json({ error: "blog not found" });
+      // Merged into another article? The page then redirects instead of showing a 404.
+      const redirectTo = await findRedirect(Blog, req.params.blogSlug);
+      return res.status(404).json({ error: "blog not found", ...(redirectTo ? { redirectTo } : {}) });
     }
     // console.log(blog);
 
@@ -593,7 +599,7 @@ exports.viewBlogRoute = async (req, res) => {
     //   " KB"
     // );
 
-    blog.content = decompressedContent;
+    blog.content = await resolveArticleLinks(Blog, decompressedContent);
 
     // console.log(
     //   blog.likes.findIndex((like) => like._id.toString()===(req.session.userId))
@@ -606,21 +612,13 @@ exports.viewBlogRoute = async (req, res) => {
     //   blog.blogLikes.map(e=>e.userId).findIndex((like) => like._id.toString()===(req.session.userId))
     // );
     const alreadyLiked =
-      blog.blogLikes
-        .map((e) => e.userId)
-        .findIndex((like) => like._id.toString() === req.query.userId) !== -1
-        ? true
-        : false;
+      (blog.blogLikes ?? []).some((like) => like?.userId?.toString() === req.query.userId);
 
-    // Anonymise the author the moment they delete their account — the post stays
-    // live but the name/profile link is hidden (null author → "Anonymous" on the UI).
-    if (blog.authorDetails && blog.authorDetails.status === "DELETED") {
-      blog.authorDetails = null;
-    }
-
+    // toPublicBlog() copies only allow-listed fields, and nulls an author who deleted
+    // their account (the post stays live, shown as "Anonymous").
     // console.log("Liked? :"+ alreadyLiked);
     logger.debug("Inside viewBlogRoute function.");
-    res.json({ blog, alreadyLiked });
+    res.json({ blog: toPublicBlog(blog), alreadyLiked });
   } catch (error) {
     logger.error("Error fetching blog in viewBlogRoute:" + error);
     console.error("Error fetching blog:", error);
@@ -630,11 +628,11 @@ exports.viewBlogRoute = async (req, res) => {
 
 exports.saveAsDraftBlog = async (req, res) => {
   try {
-    const { slug, title, content, category, tags, userId, authorEmail } =
-      req.body;
+    const { slug, title, content, category, tags } = req.body;
+    const userId = req.query.userId; // the verified token, not the request body
 
     // Compress the content before saving it
-    const compressedContentBuffer = pako.deflate(content, { to: "string" });
+    const compressedContentBuffer = pako.deflate(sanitizeArticle(content).html, { to: "string" });
     const compressedContent = Buffer.from(compressedContentBuffer).toString(
       "base64"
     );
@@ -661,6 +659,9 @@ exports.saveAsDraftBlog = async (req, res) => {
     if (dupMsg) return res.status(409).json({ error: dupMsg, message: dupMsg });
 
     if (blog) {
+      if (!isOwnBlog(blog, req)) return res.status(403).json(NOT_YOUR_BLOG);
+      if (blog.status !== "DRAFT") return res.status(409).json(NOT_EDITABLE);
+      markAiAssisted(blog, req.body.aiAssisted);
       blog.slug = slug;
       blog.title = title;
       blog.content = compressedContent;
@@ -683,6 +684,7 @@ exports.saveAsDraftBlog = async (req, res) => {
       lastUpdatedAt: new Date(new Date().getTime() + 330 * 60000),
       tags,
     });
+    markAiAssisted(newPost, req.body.aiAssisted);
     const savedBlog = await newPost.save();
 
     logger.debug("New Blog saved as draft. Title: " + title);
@@ -734,15 +736,15 @@ exports.isUniqueSlug = async (req, res) => {
 
 exports.createNewBlog = async (req, res) => {
   try {
-    const { slug, title, content, category, tags, userId, authorEmail } =
-      req.body;
+    const { slug, title, content, category, tags } = req.body;
+    const userId = req.query.userId; // the verified token, not the request body
 
     // Reject duplicate title/slug before creating the blog.
     const dupMsg = await checkBlogDuplicate(Blog, { title, slug });
     if (dupMsg) return res.status(409).json({ error: dupMsg, message: dupMsg });
 
     // Compress the content before saving it
-    const compressedContentBuffer = pako.deflate(content, { to: "string" });
+    const compressedContentBuffer = pako.deflate(sanitizeArticle(content).html, { to: "string" });
     const compressedContent = Buffer.from(compressedContentBuffer).toString(
       "base64"
     );
@@ -771,16 +773,19 @@ exports.createNewBlog = async (req, res) => {
       lastUpdatedAt: new Date(new Date().getTime() + 330 * 60000),
       tags,
     });
+    markAiAssisted(newPost, req.body.aiAssisted);
     const savedBlog = await newPost.save();
     logger.debug("New blog created in Pending status. Title: " + title);
 
     // Sending mail to author
-    const receiver = authorEmail;
+    // The signed-in author, so this route cannot be used to mail anybody else.
+    const author = await User.findById(req.query.userId).select("email status").lean();
+    const receiver = notifyEmail(author);
     const subject = "Blog submitted for review — BloggerSpace";
     const html = `
       <div class="content">
         <h2>Blog submitted!</h2>
-        <p>Your blog has been submitted and is now pending review by one of our human reviewers.</p>
+        <p>Your blog has been submitted and is now pending editorial review.</p>
         <div class="info-box">
           <strong>Title:</strong> ${title}<br>
           <strong>Category:</strong> ${category}<br>
@@ -791,7 +796,7 @@ exports.createNewBlog = async (req, res) => {
       </div>
     `;
 
-    sendEmail(receiver, subject, html)
+    if (receiver) sendEmail(receiver, subject, html)
       .then((response) => {
         console.log(`Email sent to ${receiver}:`, response);
         logger.debug("Email sent to writer:" + response);
@@ -860,7 +865,7 @@ Guidelines:
     });
 
     // Return raw HTML — frontend sets it directly in the editor
-    res.json({ html: response.text });
+    res.json({ html: stripCodeFence(response.text) });
   } catch (error) {
     console.log("Error generating AI blog:", error);
     res.status(500).json({ error: "AI generation failed" });
@@ -872,7 +877,7 @@ exports.editBlog = async (req, res) => {
     const blog = await Blog.findById({
       _id: new mongoose.Types.ObjectId(req.params.id),
     })
-      .populate("authorDetails")
+      .populate("authorDetails", STAFF_AUTHOR_SELECT)
       .exec();
 
     if (!blog) {
@@ -881,6 +886,7 @@ exports.editBlog = async (req, res) => {
       );
       return res.status(404).json({ error: "blog not found" });
     }
+    if (!isOwnBlog(blog, req)) return res.status(403).json(NOT_YOUR_BLOG);
 
     // Decompress the content before displaying it
     const compressedContentBuffer = Buffer.from(blog.content, "base64");
@@ -909,7 +915,7 @@ exports.saveEditedBlog = async (req, res) => {
     const blog = await Blog.findById({
       _id: new mongoose.Types.ObjectId(req.params.id),
     })
-      .populate("authorDetails")
+      .populate("authorDetails", STAFF_AUTHOR_SELECT)
       .exec();
 
     if (!blog) {
@@ -918,6 +924,10 @@ exports.saveEditedBlog = async (req, res) => {
       );
       return res.status(404).json({ error: "blog not found" });
     }
+    if (!isOwnBlog(blog, req)) return res.status(403).json(NOT_YOUR_BLOG);
+    // Once a blog is under review, live or archived, its author can no longer change it.
+    if (!AUTHOR_EDITABLE_STATUSES.includes(blog.status)) return res.status(409).json(NOT_EDITABLE);
+    markAiAssisted(blog, req.body.aiAssisted);
 
     // Reject duplicate title/slug — but only validate a field if it CHANGED from
     // the original (editing content with an unchanged title must not be blocked).
@@ -925,7 +935,7 @@ exports.saveEditedBlog = async (req, res) => {
     if (dupMsg) return res.status(409).json({ error: dupMsg, message: dupMsg });
 
     // Compress the content before saving it
-    const compressedContentBuffer = pako.deflate(content, { to: "string" });
+    const compressedContentBuffer = pako.deflate(sanitizeArticle(content).html, { to: "string" });
     const compressedContent = Buffer.from(compressedContentBuffer).toString(
       "base64"
     );
@@ -1022,7 +1032,7 @@ exports.postNewBlogComment = async (req, res) => {
     const { content } = req.body;
     const isAdmin = req.userRole === "Admin";
 
-    const blog = await Blog.findOne({ slug: blogSlug });
+    const blog = await Blog.findOne({ slug: blogSlug, ...publicFilter() });
 
     if (!blog) {
       logger.error("Blog not found  with blog: " + blogSlug);
@@ -1031,7 +1041,7 @@ exports.postNewBlogComment = async (req, res) => {
 
     const newComment = {
       content,
-      user: req.body.userId,
+      user: req.query.userId, // the verified token, not the request body
       isAdminComment: isAdmin,
     };
 
@@ -1045,7 +1055,6 @@ exports.postNewBlogComment = async (req, res) => {
       .map((comment) => ({
         _id: comment._id,
         content: comment.content,
-        userEmail: comment.isAdminComment ? null : comment.user.email,
         userName: comment.isAdminComment ? null : comment.user.userName,
         profilePicture: comment.isAdminComment ? undefined : comment.user.profilePicture,
         isAdmin: comment.isAdminComment || false,
@@ -1081,7 +1090,7 @@ exports.postNewBlogReplyComment = async (req, res) => {
     const { blogSlug } = req.params;
     const { repliedToCommentId, replyCommentContent } = req.body;
 
-    const blog = await Blog.findOne({ slug: blogSlug });
+    const blog = await Blog.findOne({ slug: blogSlug, ...publicFilter() });
 
     if (!blog) {
       logger.error("Blog not found  with blog: " + blogSlug);
@@ -1106,7 +1115,6 @@ exports.postNewBlogReplyComment = async (req, res) => {
       .map((comment) => ({
         _id: comment._id,
         content: comment.content,
-        userEmail: comment.isAdminComment ? null : comment.user.email,
         userName: comment.isAdminComment ? null : comment.user.userName,
         profilePicture: comment.isAdminComment ? undefined : comment.user.profilePicture,
         isAdmin: comment.isAdminComment || false,
@@ -1120,9 +1128,8 @@ exports.postNewBlogReplyComment = async (req, res) => {
             replyCommentContent: r.replyCommentContent,
             isAdmin: r.isAdminReply || false,
             replyCommentUser: r.isAdminReply
-              ? { email: null, userName: null, profilePicture: undefined }
+              ? { userName: null, profilePicture: undefined }
               : {
-                  email: r.replyCommentUser.email,
                   userName: r.replyCommentUser.userName,
                   profilePicture: r.replyCommentUser.profilePicture,
                 },
@@ -1159,7 +1166,7 @@ exports.toggleCommentLike = async (req, res) => {
   if (!userId) return res.status(400).json({ error: "userId required" });
 
   try {
-    const blog = await Blog.findOne({ slug: blogSlug });
+    const blog = await Blog.findOne({ slug: blogSlug, ...publicFilter() });
     if (!blog) return res.status(404).json({ error: "Blog not found" });
 
     const comment = blog.comments.id(commentId);
@@ -1189,7 +1196,7 @@ exports.toggleReplyLike = async (req, res) => {
   if (!userId) return res.status(400).json({ error: "userId required" });
 
   try {
-    const blog = await Blog.findOne({ slug: blogSlug });
+    const blog = await Blog.findOne({ slug: blogSlug, ...publicFilter() });
     if (!blog) return res.status(404).json({ error: "Blog not found" });
 
     const comment = blog.comments.id(commentId);
@@ -1218,7 +1225,9 @@ exports.toggleReplyLike = async (req, res) => {
 
 exports.viewBlogComments = async (req, res) => {
   try {
-    const blog = await Blog.findOne({ slug: req.params.blogSlug }).lean();
+    const blog = await Blog.findOne({ slug: req.params.blogSlug, ...publicFilter() })
+      .select("comments")
+      .lean();
 
     if (!blog) {
       logger.error(
@@ -1243,7 +1252,7 @@ exports.viewBlogComments = async (req, res) => {
     const idList = [...authorIds].map((s) => new mongoose.Types.ObjectId(s));
     const [users, admins] = await Promise.all([
       idList.length
-        ? User.find({ _id: { $in: idList } }).select("email userName profilePicture").lean()
+        ? User.find({ _id: { $in: idList } }).select("userName profilePicture").lean()
         : [],
       idList.length ? Admin.find({ _id: { $in: idList } }).select("_id").lean() : [],
     ]);
@@ -1256,10 +1265,10 @@ exports.viewBlogComments = async (req, res) => {
       const key = id ? id.toString() : null;
       const u = key ? userMap.get(key) : null;
       if (u) {
-        return { isAdmin: false, email: u.email, userName: u.userName, profilePicture: u.profilePicture };
+        return { isAdmin: false, userName: u.userName, profilePicture: pictureUrl(u) };
       }
       if (isAdminFlag || (key && adminSet.has(key))) {
-        return { isAdmin: true, email: null, userName: null, profilePicture: undefined };
+        return { isAdmin: true, userName: null, profilePicture: undefined };
       }
       return null;
     };
@@ -1271,7 +1280,6 @@ exports.viewBlogComments = async (req, res) => {
         return {
           _id: comment._id,
           content: comment.content,
-          userEmail: author.email,
           userName: author.userName,
           profilePicture: author.profilePicture,
           isAdmin: author.isAdmin,
@@ -1286,7 +1294,6 @@ exports.viewBlogComments = async (req, res) => {
                 replyCommentContent: r.replyCommentContent,
                 isAdmin: ra.isAdmin,
                 replyCommentUser: {
-                  email: ra.email,
                   userName: ra.userName,
                   profilePicture: ra.profilePicture,
                 },
@@ -1310,8 +1317,8 @@ exports.viewBlogComments = async (req, res) => {
 // Search blogs
 exports.searchBlogsFromDB = async (req, res) => {
   try {
-    const query = req.params.query;
-    // console.log(query);
+    // Escaped so a search term can never be interpreted as a regular expression.
+    const query = req.params.query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     // Perform the search query based on the provided search query
     const blogs = await Blog.find({
@@ -1321,10 +1328,11 @@ exports.searchBlogsFromDB = async (req, res) => {
         { category: { $regex: ".*" + query + ".*", $options: "i" } },
       ],
       status: "PUBLISHED",
-    });
-    // console.log(blogs);
+    })
+      .limit(100)
+      .lean();
 
-    res.json(blogs);
+    res.json(toPublicBlogs(blogs));
   } catch (error) {
     console.error("Error searching blogs:", error);
     logger.error("Error searching blogs: " + error);
@@ -1378,8 +1386,9 @@ exports.authorPublishedBlogs    = (req, res) => fetchAuthorBlogsByStatus(req, re
 exports.blogLikes = async (req, res) => {
   let thumbColor = req.body.thumbColor;
   try {
-    const blog = await Blog.findById({
+    const blog = await Blog.findOne({
       _id: new mongoose.Types.ObjectId(req.params.id),
+      ...publicFilter(),
     });
     if (!blog) {
       return res.status(404).json({ error: "blog not found" });
@@ -1465,11 +1474,10 @@ exports.blogCommentLikes = async (req, res) => {
   let commentThumbColor = req.body.commentThumbColor;
 
   try {
-    const blog = await Blog.findById({
+    const blog = await Blog.findOne({
       _id: new mongoose.Types.ObjectId(req.params.id),
-    })
-      .populate("comments")
-      .exec();
+      ...publicFilter(),
+    }).exec();
     if (!blog) {
       return res.status(404).json({ error: "blog not found" });
     }
@@ -1479,7 +1487,7 @@ exports.blogCommentLikes = async (req, res) => {
     if (commentThumbColor === "regular") {
       blog.comments
         .find((comment) => comment._id.toString() === commentId)
-        .likes.push(req.body.userId);
+        .likes.push(req.query.userId);
       newCommentThumbColor = "solid";
     } else if (commentThumbColor === "solid") {
       blog.comments
@@ -1487,7 +1495,7 @@ exports.blogCommentLikes = async (req, res) => {
         .likes.splice(
           blog.comments
             .find((comment) => comment._id.toString() === commentId)
-            .likes.indexOf(req.body.userId)
+            .likes.indexOf(req.query.userId)
         );
       newCommentThumbColor = "regular";
     }
@@ -1521,21 +1529,19 @@ exports.blogCommentLikes = async (req, res) => {
 
 
 exports.fetchAdminPublishedBlogs = async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 9;
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = parsePaging(req.query, 9);
   try {
     const [blogs, total] = await Promise.all([
       Blog.find({ status: "ADMIN_PUBLISHED" })
         .skip(skip)
         .limit(limit)
         .sort({ lastUpdatedAt: -1 })
-        .populate("authorDetails", "userName fullName profilePicture")
+        .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
         .lean()
         .exec(),
       Blog.countDocuments({ status: "ADMIN_PUBLISHED" }),
     ]);
-    res.json({ blogs, total, page, pages: Math.ceil(total / limit) });
+    res.json({ blogs: toPublicBlogs(blogs), total, page, pages: Math.ceil(total / limit) });
   } catch (error) {
     console.error("Error fetching admin published blogs:", error);
     res.status(500).json({ error: "Server error" });
@@ -1545,7 +1551,7 @@ exports.fetchAdminPublishedBlogs = async (req, res) => {
 exports.getDistinctCategories = async (req, res) => {
   try {
     const categories = await Blog.distinct("category", {
-      status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
+      status: { $in: PUBLIC_STATUSES },
       category: { $ne: null, $ne: "" },
     });
     res.json({ categories: categories.sort() });
@@ -1558,7 +1564,7 @@ exports.getDistinctCategories = async (req, res) => {
 exports.getDistinctTags = async (req, res) => {
   try {
     const tags = await Blog.distinct("tags", {
-      status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
+      status: { $in: PUBLIC_STATUSES },
     });
     res.json({ tags: tags.filter(Boolean).sort() });
   } catch (error) {
@@ -1572,7 +1578,7 @@ exports.toggleBlogLike = async (req, res) => {
   if (!userId) return res.status(400).json({ error: "userId required" });
 
   try {
-    const blog = await Blog.findById(req.params.id);
+    const blog = await Blog.findOne({ _id: req.params.id, ...publicFilter() });
     if (!blog) return res.status(404).json({ error: "Blog not found" });
 
     // Deduplicate existing likes (keep last entry per userId)
@@ -1608,7 +1614,7 @@ exports.toggleBlogLike = async (req, res) => {
 exports.getBlogLikeStatus = async (req, res) => {
   const userId = req.query.userId;
   try {
-    const blog = await Blog.findById(req.params.id).select("blogLikes").lean();
+    const blog = await Blog.findOne({ _id: req.params.id, ...publicFilter() }).select("blogLikes").lean();
     if (!blog) return res.status(404).json({ error: "Blog not found" });
 
     const liked = userId

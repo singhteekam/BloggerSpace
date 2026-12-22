@@ -8,6 +8,7 @@ const User = require("../models/User");
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const Blogs = require("../models/Blog");
+const { withAvailability } = require("../utils/savedReferences");
 const sendEmail = require("../services/mailer");
 const validateUsername = require("../utils/validateUsername");
 const Visit = require("../models/Visitor");
@@ -30,6 +31,7 @@ async function getReverificationPeriod() {
 }
 const { uploadImageToGitHub } = require("../utils/uploadImageToGitHub");
 const PDFDocument = require('pdfkit');
+const { pictureUrl } = require("../utils/publicBlog");
 
 // Returns a random 6-digit numeric OTP string
 const generateOtp = () => Math.floor(100000 + Math.random() * 900000).toString();
@@ -718,7 +720,6 @@ exports.changePassword = async (req, res) => {
       logger.error("Inside change password route. User not found");
       return res.status(404).json({ error: "User not found" });
     }
-    console.log("user: " + user);
 
     // Verify the old password
     const isPasswordValid = await bcrypt.compare(oldPassword, user.password);
@@ -807,7 +808,10 @@ exports.uploadProfilePicture2 = async (req, res) => {
       await user.save();
 
       logger.debug(`${user.fullName}: Profile picture uploaded successfully.`);
-      res.status(200).json({ message: "Profile picture uploaded successfully", user: user });
+      res.status(200).json({
+        message: "Profile picture uploaded successfully",
+        user: { _id: user._id, fullName: user.fullName, userName: user.userName, profilePicture: user.profilePicture },
+      });
   } catch (error) {
       console.error("Error uploading profile picture:", error);
       logger.error(`Error uploading profile picture: ${error.message}`);
@@ -899,6 +903,30 @@ exports.loggedInUserInfo = async (req, res) => {
   }
 };
 
+// The photo behind pictureUrl(). The address carries a version, so it may be cached for long.
+exports.profilePicture = async (req, res) => {
+  try {
+    const user = await User.findOne({ userName: String(req.params.username) }).select("profilePicture status").lean();
+    const image = user && user.status !== "DELETED" && user.profilePicture && !/^https?:/.test(user.profilePicture)
+      ? Buffer.from(user.profilePicture.replace(/^data:[^,]*,/, ""), "base64") : null;
+    const head = image?.subarray(0, 12).toString("latin1") ?? "";
+    // Only real image formats: an uploaded file must never be served as a page.
+    const type = head.startsWith("\x89PNG") ? "image/png" : head.startsWith("\xff\xd8\xff") ? "image/jpeg"
+      : head.startsWith("GIF8") ? "image/gif" : head.startsWith("RIFF") && head.endsWith("WEBP") ? "image/webp" : null;
+    if (!type) return res.status(404).json({ message: "No picture" });
+    res.set({
+      "Content-Type": type,
+      "Cache-Control": req.query.v ? "public, max-age=31536000, immutable" : "public, max-age=3600",
+      "Cross-Origin-Resource-Policy": "cross-origin", // the site is on another domain
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.end(image);
+  } catch (error) {
+    logger.error("Error sending profile picture: " + error.message);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
 const PROFILE_BLOGS_PAGE_SIZE = 12;
 
 exports.userProfile = async (req, res) => {
@@ -907,7 +935,7 @@ exports.userProfile = async (req, res) => {
     const viewerId = req.query.viewerId || null;
 
     const user = await User.findOne({ userName })
-      .select("fullName userName email profilePicture isVerified followers following createdAt creatorScore reviewerScoreAvg reviewerScoreCount reviewerScoreBest bio socialLinks status")
+      .select("fullName userName profilePicture isVerified followers following createdAt creatorScore reviewerScoreAvg reviewerScoreCount reviewerScoreBest bio socialLinks status")
       .lean()
       .exec();
 
@@ -921,10 +949,6 @@ exports.userProfile = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    // Mask email: first char + stars + @domain
-    const [local, domain] = user.email.split("@");
-    const maskedEmail = `${local[0]}${"*".repeat(Math.min(local.length - 1, 5))}@${domain}`;
-
     // First page of published blogs only (the rest load on demand via
     // /profile/:username/blogs). Creator stats are computed by aggregation so
     // they stay correct even though we no longer load every blog here.
@@ -932,6 +956,8 @@ exports.userProfile = async (req, res) => {
       authorDetails: user._id,
       status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
     };
+    // Archiving is not a penalty: archived articles keep counting towards the score.
+    const scoredMatch = { ...publishedMatch, status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED", "ARCHIVED"] } };
     const [blogs, blogsTotal, statsAgg] = await Promise.all([
       Blogs.find(publishedMatch)
         .select("title slug blogViews blogLikes category tags createdAt lastUpdatedAt blogScore")
@@ -940,7 +966,7 @@ exports.userProfile = async (req, res) => {
         .lean(),
       Blogs.countDocuments(publishedMatch),
       Blogs.aggregate([
-        { $match: { ...publishedMatch, blogScore: { $gt: 0 } } },
+        { $match: { ...scoredMatch, blogScore: { $gt: 0 } } },
         { $group: { _id: null, count: { $sum: 1 }, sum: { $sum: "$blogScore" }, best: { $max: "$blogScore" } } },
       ]),
     ]);
@@ -959,8 +985,7 @@ exports.userProfile = async (req, res) => {
       _id: user._id,
       fullName: user.fullName,
       userName: user.userName,
-      email: maskedEmail,
-      profilePicture: user.profilePicture,
+      profilePicture: pictureUrl(user),
       isVerified: user.isVerified,
       bio: user.bio ?? "",
       socialLinks: {
@@ -1066,7 +1091,7 @@ exports.getFollowList = async (req, res) => {
       .select("userName fullName profilePicture isVerified")
       .lean();
 
-    res.json({ users });
+    res.json({ users: users.map((u) => ({ ...u, profilePicture: pictureUrl(u) })) });
   } catch (error) {
     logger.error("Error fetching follow list: " + error.message);
     res.status(500).json({ error: "Failed to fetch follow list" });
@@ -1160,7 +1185,7 @@ exports.getReadingHistory = async (req, res) => {
     const user = await User.findById(userId).select("readingHistory readingHistoryEnabled").lean();
     if (!user) return res.status(404).json({ message: "User not found" });
     res.json({
-      history: user.readingHistory || [],
+      history: await withAvailability(user.readingHistory),
       enabled: user.readingHistoryEnabled !== false,
     });
   } catch (error) {
@@ -1396,7 +1421,7 @@ exports.getSavedBlogsOfUser = async (req, res) => {
 
     const total = items.length;
     const start = (page - 1) * limit;
-    const blogs = items.slice(start, start + limit);
+    const blogs = await withAvailability(items.slice(start, start + limit));
 
     res.json({ blogs, total, page, pages: Math.ceil(total / limit) || 1 });
   } catch (error) {
@@ -1503,7 +1528,11 @@ exports.incrementVisitCount = async (req, res) => {
 
 exports.contactUs = async (req, res) => {
   try {
-    const { email, mobileNo, message } = req.body;
+    // The form is public, so its text must not become markup in the admin's inbox.
+    const safe = (v, max) => String(v ?? "").slice(0, max).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+    const email = safe(req.body.email, 200);
+    const mobileNo = safe(req.body.mobileNo, 30);
+    const message = safe(req.body.message, 5000);
     sendEmail(
       process.env.EMAIL,
       "New contact us form",
@@ -1529,9 +1558,7 @@ exports.contactUs = async (req, res) => {
 exports.oauthGoogleCallback = async (req, res) => {
   // Successful authentication, redirect to profile page
 
-  console.log("Inside oauthcallback: ", req.user);
   if (req.user) {
-    console.log("Inside if of oauthcallback: ", req.user);
 
     console.log("Inside if of oauthcallback Email 728: ", req.user.email);
     User.findOne({ email: req.user.email })
@@ -1559,7 +1586,6 @@ exports.oauthGoogleCallback = async (req, res) => {
         // console.log("token: ", req.session.token);
         // console.log("email: ", req.session.email);
         // console.log("User 746: ", req.user);
-        console.log("Tokenn: ", token);
 
         const encodedToken = encodeURIComponent(token);
         // return res.status(200).json({
@@ -1615,7 +1641,6 @@ exports.authPassportCallback = async (req, res) => {
           }
         );
 
-        console.log("Token generated: ", token);
         const encodedToken = encodeURIComponent(token);
 
         return res.redirect(

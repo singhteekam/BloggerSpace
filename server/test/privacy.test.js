@@ -1,0 +1,91 @@
+// 1. No public response may contain credentials, private emails or editorial data.
+const { test, before, after, beforeEach } = require("node:test");
+const assert = require("node:assert/strict");
+const { models, rows, seed, start, tokenFor, pack, SECRET } = require("./helpers/harness");
+
+let api, s, live;
+before(async () => { api = await start(); });
+after(() => api.close());
+beforeEach(() => {
+  s = seed();
+  live = s.blog({ slug: "live-post", title: "Live post" });
+  s.blog({ slug: "admin-post", title: "Admin post", status: "ADMIN_PUBLISHED" });
+  s.blog({ slug: "hidden-draft", title: "Hidden draft", status: "PENDING_REVIEW" });
+  rows(models.Community).push({
+    _id: live._id, communityPostId: 1, communityPostSlug: "ask", communityPostTopic: "Ask", communityPostCategory: "General",
+    communityPostContent: pack("<p>Q</p>"), communityPostAuthor: s.author._id, createdAt: new Date(),
+    communityPostComments: [{ _id: s.other._id, replyCommunityPostContent: pack("<p>A</p>"), replyCommunityPostAuthor: s.other._id }],
+  });
+});
+
+const FORBIDDEN_KEYS = /"(password|email|userEmail|resetToken|resetTokenExpiration|verificationToken|otpCode|otpExpiry|securityKey|savedBlogs|readingHistory|lastLogin|authType|reviewedBy|feedbackToAuthor|currentReviewer|reportBlog|gems)":/;
+function assertClean(res, url) {
+  for (const [name, value] of Object.entries(SECRET)) assert.ok(!res.text.includes(value), `${url} leaked ${name}`);
+  assert.doesNotMatch(res.text, FORBIDDEN_KEYS, url);
+}
+
+test("every public read endpoint returns 200 with no private field", async () => {
+  const urls = [
+    "/api/blogs/", "/api/blogs/allblogs", "/api/blogs/fetchallblogs", "/api/blogs/allblogs/category/JavaScript",
+    "/api/blogs/adminpublished", "/api/blogs/topviewedblogs", "/api/blogs/recommended", "/api/blogs/live-post",
+    `/api/blogs/${live.blogId}/related`, `/api/blogs/fetchblog/${live.blogId}`, "/api/blogs/live-post/comments",
+    "/api/blogs/searchblogs/live", "/api/community/communityposts", "/api/community/post/ask",
+  ];
+  for (const url of urls) {
+    const res = await api.call("GET", url);
+    assert.equal(res.status, 200, url);
+    assertClean(res, url);
+  }
+});
+
+test("the article keeps the public author fields the site displays", async () => {
+  const { json } = await api.call("GET", "/api/blogs/live-post");
+  assert.deepEqual(Object.keys(json.blog.authorDetails).sort(), ["_id", "fullName", "profilePicture", "userName"]);
+  assert.equal(json.blog.authorDetails.fullName, "Asha Author");
+  assert.match(json.blog.content, /<p>Body/);
+  assert.equal(json.blog.blogLikes.length, 1);
+  assert.equal(json.blog.comments[0].commentReplies.length, 1);
+});
+
+test("an author who deleted their account is anonymous, and the post stays up", async () => {
+  s.blog({ slug: "orphan", authorDetails: s.gone._id });
+  const { status, json, text } = await api.call("GET", "/api/blogs/orphan");
+  assert.equal(status, 200);
+  assert.equal(json.blog.authorDetails, null);
+  assert.ok(!text.includes("Deleted Dana"));
+});
+
+test("unpublished posts are not readable by id", async () => {
+  const draft = s.blog({ slug: "secret", status: "DRAFT" });
+  assert.equal((await api.call("GET", `/api/blogs/fetchblog/${draft.blogId}`)).status, 404);
+  assert.equal((await api.call("GET", "/api/blogs/secret")).status, 404);
+  assert.equal((await api.call("GET", "/api/blogs/secret/comments")).status, 404);
+});
+
+test("staff endpoints reject callers without a valid token", async () => {
+  const q = `?userId=${s.reviewer._id}&role=Reviewer&email=x`;
+  for (const [m, url] of [
+    ["GET", "/api/admin/adminblogs"], ["GET", `/api/admin/awaitingauthorblogs${q}`], ["GET", "/api/admin/blogs/published"],
+    ["GET", `/api/reviewer/pendingreviewblogs${q}`], ["GET", `/api/reviewer/blog/editblog/${live._id}${q}`],
+    ["PATCH", `/api/reviewer/changeusername${q}`], ["POST", `/api/users/uploadprofilepicture${q}`],
+  ]) assert.equal((await api.call(m, url, { body: m === "GET" ? undefined : {} })).status, 401, url);
+});
+
+test("identity comes from the token, not from ?userId=", async () => {
+  const auth = tokenFor(s.other, "user");
+  const url = `/api/blogs/editblog/${live._id}?userId=${s.author._id}`;
+  assert.equal((await api.call("GET", url, { auth })).status, 403);
+  const own = await api.call("GET", `/api/blogs/editblog/${live._id}`, { auth: tokenFor(s.author, "user") });
+  assert.equal(own.status, 200);
+  assert.ok(!own.text.includes(SECRET.hash));
+});
+
+test("staff screens still get the author email but never credentials", async () => {
+  const auth = tokenFor(s.admin, "Admin");
+  for (const url of [`/api/admin/blog/editblog/${live._id}`, `/api/admin/blogs/editblog/${live._id}`, "/api/admin/allreviewers"]) {
+    const res = await api.call("GET", url, { auth });
+    assert.equal(res.status, 200, url);
+    assert.ok(res.text.includes("@example.test"), url);
+    assert.ok(!res.text.includes(SECRET.hash) && !res.text.includes(SECRET.token), url);
+  }
+});

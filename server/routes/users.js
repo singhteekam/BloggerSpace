@@ -17,6 +17,7 @@ const {
   uploadProfilePicture,
   loggedInUserInfo,
   userProfile,
+  profilePicture,
   getUserProfileBlogs,
   updateUserPersonalDetails,
   setNewsletterOptIn,
@@ -201,7 +202,7 @@ router.post("/resetpassword", resetPassword);
 router.post("/changepassword", authenticate, changePassword);
 
 //Update Profil pic
-router.post("/uploadprofilepicture", uploadProfilePicture2);
+router.post("/uploadprofilepicture", authenticate, uploadProfilePicture2);
 // router.post("/uploadprofilepicture", upload.single("profilePicture"), uploadProfilePicture);
 
 // User Info
@@ -209,6 +210,7 @@ router.get("/userinfo", loggedInUserInfo);
 
 // User Profile
 router.get("/profile/:username", userProfile);
+router.get("/picture/:username", profilePicture);
 
 // Paginated "load more" for a profile's published blogs
 router.get("/profile/:username/blogs", getUserProfileBlogs);
@@ -249,16 +251,16 @@ router.get("/followstatus/:targetId", getFollowStatus);
 router.get("/follow-list/:userId", getFollowList);
 
 // Contact us
-router.post("/contactus",contactUs);
+router.post("/contactus", authLimiter, contactUs);
 
 // Visitors
 router.get("/visitors", getVisitorCount);
 router.post("/addvisitor",incrementVisitCount);
 
-router.post("/fileupload", fileUpload);
+router.post("/fileupload", authenticate, fileUpload);
 // router.post("/fileupload", upload.single("file"), fileUpload);
 
-router.get("/uploadedfiles/fetch", fetchUploadedFiles);
+router.get("/uploadedfiles/fetch", authenticate, fetchUploadedFiles);
 
 // Redemption requests (Phase 4)
 const { createRedemption, listOwnRedemptions } = require("../controllers/redemptionController");

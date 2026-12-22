@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { commentSchema } = require("./Comment");
 const User= require("./User");
+const { installLifecycleGuards } = require("../utils/blogLifecycle");
 
 const IST_OFFSET = 330;
 
@@ -96,7 +97,40 @@ const blogSchema = new mongoose.Schema({
   // Push-notification dedup: set when this blog is included in a sent trending
   // digest, so it is never sent again. Null = eligible for the next digest.
   digestNotifiedAt: { type: Date, default: null },
+
+  // How the text was produced: AI_GENERATED (auto-writer) or AI_ASSISTED (editor's
+  // "Generate with AI"). Unset means "not recorded" — it does NOT mean human-written.
+  contentOrigin: { type: String, enum: ["AI_GENERATED", "AI_ASSISTED"] },
+
+  // The admin decision that made this blog public. See utils/blogLifecycle.js.
+  editorialApproval: {
+    type: new mongoose.Schema(
+      { approvedBy: mongoose.Schema.Types.ObjectId, approvedAt: Date, note: String },
+      { _id: false },
+    ),
+    default: undefined,
+  },
+
+  // Present only while status is ARCHIVED; removed on restore.
+  archive: {
+    type: new mongoose.Schema(
+      { archivedFrom: String, archivedAt: Date, archivedBy: mongoose.Schema.Types.ObjectId, reason: String, redirectTo: String },
+      { _id: false },
+    ),
+    default: undefined,
+  },
+  // Permanent audit trail of every archive and restore.
+  archiveHistory: {
+    type: [new mongoose.Schema(
+      { action: String, from: String, to: String, at: Date, by: mongoose.Schema.Types.ObjectId, reason: String },
+      { _id: false },
+    )],
+    default: undefined,
+  },
 });
+
+// Must be installed before the model is compiled.
+installLifecycleGuards(blogSchema);
 
 const Blog = mongoose.model("Blog", blogSchema);
 

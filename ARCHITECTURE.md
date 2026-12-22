@@ -127,12 +127,13 @@ and every read/notify path must treat them as optional (§4.3).
 | Model | Purpose | Key fields / notes |
 |---|---|---|
 | **User** | readers, authors, reviewers | `email`, `authType` (Email/Google/Github), `isVerified`, `status` (`ACTIVE`/`INACTIVE`/`DELETED`), `role` (`user`/`reviewer`), `reviewerStatus`, `savedBlogs`, `followers`/`following`, `gems`, `creatorScore`, `reviewerScore{Avg,Count,Best}`, `bio`/`socialLinks`, `newsletterOptIn`, `readingHistory`, OTP + `lastVerifiedAt`/`reverify*`, `profilePicture`, `deletedAt` (**TTL index: purges 7 days after set**). Dates stored **IST** (§4.1). |
-| **Blog** | the posts | `slug` (unique key), `blogId` (numeric), `title`, `category`, `tags[]`, `content` (**pako+base64 compressed**, §4.2), `authorDetails` (ref `users`, **optional**), `status` (DRAFT → PENDING_REVIEW → UNDER_REVIEW ↔ AWAITING_AUTHOR → PUBLISHED/ADMIN_PUBLISHED, or DISCARD_QUEUE/ADMIN_DISCARDED), `blogViews`, `blogLikes[]`, `comments[]` (Comment schema), `reviewedBy[]`, `feedbackToAuthor[]`, `gems{authorGems,reviewerAwards[],awarded,...}`, `blogScore`, `digestNotifiedAt`. Indexed on `(status,lastUpdatedAt)`, `(authorDetails,status,...)`. |
+| **Blog** | the posts | `slug` (unique key), `blogId` (numeric), `title`, `category`, `tags[]`, `content` (**pako+base64 compressed**, §4.2), `authorDetails` (ref `users`, **optional**), `status` (DRAFT → PENDING_REVIEW → UNDER_REVIEW ↔ AWAITING_AUTHOR → PUBLISHED/ADMIN_PUBLISHED, or DISCARD_QUEUE/ADMIN_DISCARDED; `ARCHIVED` = off the public site, §4.9), `contentOrigin` (`AI_GENERATED`/`AI_ASSISTED`; unset = not recorded), `editorialApproval{approvedBy,approvedAt,note}`, `archive{…}` + `archiveHistory[]`, `blogViews`, `blogLikes[]`, `comments[]` (Comment schema), `reviewedBy[]`, `feedbackToAuthor[]`, `gems{authorGems,reviewerAwards[],awarded,...}`, `blogScore`, `digestNotifiedAt`. Indexed on `(status,lastUpdatedAt)`, `(authorDetails,status,...)`. |
 | **Comment** (`Comment.js`) | blog comments (embedded in Blog) | `commentSchema`: `content`, `user` (ref), `isAdminComment`, `commentLikes[]`, `commentReplies[]`. `replyCommentSchema`: `replyCommentContent`, `replyCommentUser` (ref), **`isAdminReply`**, `commentLikes[]`. |
 | **Community** | community Q&A posts | compressed content; `communityPostComments[]` → each has `replyCommunityPostComments[]` → each has `nestedReplyCommunityPostComments[]` (2 reply levels). |
 | **Admin** | admin accounts (separate auth) | OTP login; **not** in `users`. |
 | **Reviewer** | legacy reviewer accounts | migrated into `users` (role `reviewer`); kept for back-compat. |
 | **AdminConfig** | single platform-settings doc | gems caps, blog/reviewer score caps, maintenance mode, **notifications** (`notificationsEnabled`, `notificationFrequencyDays`, `trendingBlogCount` 1–10, `trendingWindowDays`), **`analyticsEnabled`**, `reverificationPeriodDays`, gem-grant reversal window. |
+| **ContentReview** · **BlogRevision** · **ContentBulkAction** | editorial opinion · versions · bulk history | see §4.9.1 |
 | **GemsTransaction** | the gems **ledger** | `type` (AWARD/DEDUCT/ADMIN_GRANT/ADMIN_GRANT_REVERSE/REDEMPTION/REDEMPTION_REFUND), `role`, `amount`, `blogId`, `awardedBy`. Source of truth for gem history. |
 | **RedemptionRequest** | gems → gift-card payout | `status` (PENDING/FULFILLED/REJECTED), `method`, `valueInPaise`, refund txn link. |
 | **Review** | site testimonials | approved/pending; shown on `/reviews`. |
@@ -145,8 +146,15 @@ and every read/notify path must treat them as optional (§4.3).
 - **`notify.js`** → `notifyEmail(userDoc)` — returns an address or `null` when the recipient is
   missing/`DELETED`/scrubbed. **Every author/reviewer notification email is gated through this** so
   we never email a closed account and never crash on a null author.
-- **`revalidate.js`** → `revalidate({ slug, username, paths })` — POSTs to the Next.js
+- **`revalidate.js`** → `revalidate({ slug, username, paths, tags })` — POSTs to the Next.js
   `/api/revalidate` route (with `REVALIDATE_SECRET`) to purge ISR pages on demand.
+- **`publicBlog.js`** — the **allow-list for public responses**. Every public blog/community handler
+  returns `toPublicBlog()` / `toPublicAuthor()` copies and filters by `publicFilter()`. A new field
+  on `Blog` or `User` stays private until it is added here. Staff handlers populate authors with
+  `STAFF_AUTHOR_SELECT`; never populate a user without a select.
+- **`blogLifecycle.js`** — the **publish gate** and archive/restore (§4.9).
+- **`savedReferences.js`** (marks saved/history items `available:false` when the article is no longer
+  public), **`aiContent.js`** (AI-use flag, Markdown-fence clean-up).
 - **`gemsLedger.js`** → atomic `awardGems`/`deductGems` (writes `GemsTransaction` + updates balance).
 - **`checkBlogDuplicate.js`** — title/slug uniqueness guard (slug is the authoritative key).
 - **`unsubscribe.js`** — HMAC-signed newsletter unsubscribe/resubscribe links (no login needed)
@@ -207,9 +215,11 @@ frontend re-fetches comments after posting (so a fresh admin reply appears immed
 ### 4.5 ISR caching + on-demand revalidation (cost control)
 Blog/home/OG pages are ISR-cached (7 days); `/blogs` listing is `force-dynamic` (reads
 searchParams). Edits never wait for the cache — backend actions call `revalidate()` to purge the
-exact pages that changed. **Live counters** (views, followers) are client-fetched from the backend
+exact pages that changed. Data shared by many pages carries a tag (`CACHE_TAGS`): `blog-index`
+(listings, home, sitemap) expires on every article change; `blog-lists` (Related/Trending inside every
+article) expires only on archive/restore. **Live counters** (views, followers) are client-fetched from the backend
 (`/api/blogs/:slug/views`, `getFollowStatus.followersCount`) so they're always fresh **without**
-adding Vercel ISR-Write / Origin-Transfer cost. Full detail + the central window config
+adding ISR-write / origin-transfer cost. Full detail + the central window config
 (`src/lib/constants/revalidate.ts`) is in **[ROUTES.md §8](ROUTES.md)**.
 
 ### 4.6 Web push is **data-only**
@@ -233,7 +243,8 @@ JWT auth middleware** (`authenticate`/`adminMiddleware`/`reviewerMiddleware`) on
   across Firebase's many instances, unlike in-memory). Applied **only to auth/OTP endpoints**
   (user + admin + reviewer login, signup, OTP send/verify, password reset). `otpLimiter` = 6 / 15 min
   per IP (email senders), `authLimiter` = 30 / 15 min. **Fails open** if Mongo errors (never locks
-  out real users). **Public content/read endpoints are NOT limited** — bots, crawlers & SSR read
+  out real users). Each request is one atomic update; keep it that way (no read-then-write).
+  `CLIENT_IP_FROM_RIGHT` selects the `X-Forwarded-For` entry written by the hosting front end. **Public content/read endpoints are NOT limited** — bots, crawlers & SSR read
   freely. Requires `app.set("trust proxy", true)` so the real client IP is seen.
 - **NoSQL-injection sanitiser** — strips `$`/`.` keys from request bodies & queries (blocks operator
   injection like `{"email":{"$ne":null}}`). Dependency-free, runs before all routes.
@@ -241,12 +252,55 @@ JWT auth middleware** (`authenticate`/`adminMiddleware`/`reviewerMiddleware`) on
   `findByIdAndUpdate`/`new Model()` (so a client can't set `role`/`gems`/`status`/`isVerified`).
 - **Secret-gated internal endpoints** — `/api/logs` requires `LOGS_SECRET` (fails closed). The
   AI **auto-write** job (`/api/autowrite/*`) is **admin-only** (`adminMiddleware`) — triggered solely
-  from the admin dashboard's "Write next AI blog".
+  from the admin dashboard's "Write next AI draft". It only creates drafts (§4.9).
 - **Hardened session cookie** — `Secure` (cloud), `httpOnly`, `sameSite: lax`.
 - **Central error handler** — CORS rejections → clean `403`; stack traces never leak to clients.
 - **Deliberately NOT used:** captcha / Firebase App Check — they'd block crawlers + SSR (server-side
   fetches can't mint App Check tokens), and this is a public blog where bots/crawlers are welcome.
 - Other defenses: Helmet (security headers), 10 MB body limits, HTTPS (Firebase), gated DB connect.
+- **Identity comes from the token only.** The three auth middlewares overwrite `req.query.userId`
+  (and role) from the verified token, so a client-supplied value is never trusted.
+
+### 4.9 Publishing, AI drafts and archiving
+- **Nothing becomes public without an approval.** A save hook on `Blog` refuses to move a document
+  into `PUBLISHED`/`ADMIN_PUBLISHED` unless `approveForPublication()` ran on it. That needs an admin
+  id and, for reviewed or AI content, a written note of at least 10 characters. Stock phrases such as
+  "Auto-Ok" are refused.
+  The hook covers `save()`; do **not** write a public status with `updateOne`/`findOneAndUpdate`.
+- **AI generation makes drafts only** (`ADMIN_DRAFT` + `contentOrigin:"AI_GENERATED"`).
+  `/api/autowrite/autopublish` answers `410 Gone`.
+- **`ARCHIVED`** takes a public article off the site and is fully reversible. It changes only the
+  status and `archive`/`archiveHistory`: no emails, no gem changes, no effect on scores, comments,
+  likes, views or dates. Archived articles are read-only until restored. Everything public filters by
+  `PUBLIC_STATUSES`, so an archived article disappears from every list, feed and page.
+- **It is not `discard`.** Discard emails the author and takes gems back. Never use it for clean-up.
+- **Merged articles** keep `archive.redirectTo`; the old address then redirects to the kept article.
+- **Links to archived articles** are turned into plain text when an article is read
+  (`utils/articleLinks.js`). Stored text is not changed, so a restore brings the link back.
+
+### 4.9.1 Content quality (`/admin/content-quality`, `/api/admin/content/*`)
+- **Editorial label ≠ status.** `ContentReview` (one per article) holds KEEP/IMPROVE/MERGE/HOLD/REVIEW,
+  score points with reasons, notes and measured signals. Changing a label never changes what visitors see.
+- **Scores are for editors only** and never archive anything. `suggestClassification()` never says KEEP.
+- **`BlogRevision`** keeps versions. Version 1 is the stored original. A draft goes live only through
+  approve (checklist + note) and then publish; rollback makes a new version from an old one.
+- **Imports are drafts.** `baseHash` ties a file to the exact text it was written for; a stale file is refused.
+- **Bulk archive/restore** needs a preview, then the exact count typed in. `ContentBulkAction` stores the
+  ids, so undo touches only those. No emails, no gem changes, one cache refresh per batch.
+- Imported and edited HTML passes `utils/contentHtml.js` `sanitizeArticle()`.
+
+### 4.10 HTTP statuses, ads and SEO rules
+- **Missing means 404, broken means 5xx.** `src/lib/api/public-fetch.ts` returns `null` only for a
+  backend 404 and throws otherwise. Do not catch that error and call `notFound()`: it would cache a
+  false 404 for a live article.
+- **No `loading.tsx` above a page that can 404** (root, `/blogs`, `/user`, `/community`). A streamed
+  skeleton sends `200` before the page knows whether the content exists. Use `<LinkPending />`.
+- **`app/[slug]`** permanently redirects old `/:slug` article URLs to `/blogs/:slug`; anything else
+  is a 404.
+- **AdSense:** the publisher ID lives in `src/lib/constants/adsense.ts` and `public/ads.txt` only.
+  `<AdSenseScript />` is rendered by content pages, never by a layout.
+- **Every indexable page sets its own canonical.** The root layout has no default. Search and filter
+  views of `/blogs` are `noindex, follow`.
 
 ---
 
@@ -324,7 +378,8 @@ table scroll, code blocks).
 
 **Blog lifecycle:** author writes (`/bloggerspace/newblog`) → `DRAFT`/`PENDING_REVIEW` → admin
 assigns a reviewer → `UNDER_REVIEW` → reviewer approves or sends feedback (`AWAITING_AUTHOR`) →
-admin publishes (`saveEditedInReviewBlog`) → `PUBLISHED`. Admin can award gems + score. Each step
+admin rates it, writes a review note and publishes (`saveEditedInReviewBlog`) → `PUBLISHED`.
+Published articles can be archived and restored (§4.9). Admin can award gems + score. Each step
 revalidates the affected pages and emails the author **via `notifyEmail()`**.
 
 **Auth:** email+password or Google/GitHub OAuth → JWT (`CURRENT_JWT_SECRET`). `authenticate.js`
@@ -352,10 +407,13 @@ multicast → SW renders one notification linking to the blog/listing.
 
 **Frontend env (`bloggerspace-next/.env`):** `NEXT_PUBLIC_BACKEND_URL`, `REVALIDATE_SECRET`,
 `NEXT_PUBLIC_FIREBASE_*` + `NEXT_PUBLIC_FIREBASE_VAPID_KEY` (web push), AI/chat keys.
-**Deploy:** push to Vercel (or self-host per `DEPLOYMENT.md`). `npm run dev` for local.
+**Deploy:** the live site answers from **Firebase App Hosting** (checked 22 Dec 2026). `DEPLOYMENT.md` still describes other options. `npm run dev` for local.
 
 **Verification before committing:** backend `node -c <file>`; frontend `npx tsc --noEmit` and
 `npx next build` (the build is the authority — it validates route-segment config).
+**Tests:** `cd server && npm test` (fake in-memory database, never reads `.env`);
+`cd bloggerspace-next && npm run test:build && npm test` (production build against a stub backend;
+rebuild normally afterwards, the test build must not be deployed).
 
 ---
 
@@ -368,6 +426,9 @@ multicast → SW renders one notification linking to the blog/listing.
 | Change admin/gems/score/team | `server/controllers/Admin/adminController.js` |
 | Change a data shape | `server/models/*.js` (+ `src/types/blog.ts` if blog-related) |
 | Touch caching / ISR | `src/lib/constants/revalidate.ts` + ROUTES.md §8 |
+| Change what a public API returns | `server/utils/publicBlog.js` |
+| Publish / archive rules | `server/utils/blogLifecycle.js` + `Admin/blogArchiveController.js` |
+| Ads | `src/lib/constants/adsense.ts` + `src/components/ads/` + `public/ads.txt` |
 | Send/guard an email | `server/services/mailer.js` + `server/utils/notify.js` |
 | Push notifications | `server/services/notifications.js` + `public/firebase-messaging-sw.js` |
 | Editor behaviour | `src/components/editor/` |

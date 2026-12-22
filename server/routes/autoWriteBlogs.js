@@ -5,8 +5,14 @@ const pako = require("pako");
 const fs = require("fs");
 const Blog = require("../models/Blog");
 const sendEmail = require("../services/mailer");
-const { revalidate } = require("../utils/revalidate");
-const { notifyEmail } = require("../utils/notify");
+const { checkBlogDuplicate } = require("../utils/checkBlogDuplicate");
+const { stripCodeFence } = require("../utils/aiContent");
+
+// EDITORIAL POLICY — this router GENERATES drafts and nothing else.
+// A generated article is saved as ADMIN_DRAFT (Admin → Admin Blogs → Drafts), marked
+// contentOrigin: "AI_GENERATED". It goes live only when an admin opens that one
+// article, checks it, and publishes it with a note. There is no bulk approval, and
+// the Blog model refuses any save that tries to publish without an approval.
 
 // Lazily build the Google Sheets client on first use. `googleapis` is a very
 // heavy require and reading the service-account file happens synchronously — doing
@@ -76,7 +82,8 @@ Guidelines:
       model: "gemini-2.5-flash",
       contents: prompt,
     });
-    const data = response.text;
+    const data = stripCodeFence(response.text);
+    if (!data) throw new Error("The AI model returned no content.");
 
     const compressedContentBuffer = pako.deflate(data, { to: "string" });
     const compressedContent = Buffer.from(compressedContentBuffer).toString(
@@ -86,6 +93,7 @@ Guidelines:
     return compressedContent;
   } catch (error) {
     console.log("Error generating AI blog:", error);
+    throw error; // the caller keeps the topic in the sheet so it can be retried
   }
 };
 
@@ -102,7 +110,7 @@ const deleteRowFromSheet = async () => {
     );
     const sheetId = sheet.properties.sheetId;
 
-    getSheets().spreadsheets.batchUpdate({
+    await getSheets().spreadsheets.batchUpdate({
       spreadsheetId,
       resource: {
         requests: [
@@ -129,146 +137,61 @@ router.get("/nextblog", async (req, res) => {
   try {
     const fetchedRow = await fetchNextRowFromSheet();
     if (!fetchedRow || Object.keys(fetchedRow).length === 0) {
-      console.log("No data found!!");
       return res.status(404).json({ message: "No record found in sheet!!" });
     }
-    console.log(fetchedRow);
-    const aiContent= await createNewAIContent(fetchedRow[0]);
+    const [title, category] = fetchedRow;
+    const slug = slugify(title);
     const tags = fetchedRow[2]
-      ? fetchedRow[2]
-          .split(",")
-          .map((tag) => tag.trim())
-          .filter((tag) => tag)
+      ? fetchedRow[2].split(",").map((tag) => tag.trim()).filter(Boolean)
       : [];
-    const blogPayload = new Blog({
-      slug: slugify(fetchedRow[0]),
-      title: fetchedRow[0],
-      content: aiContent,
-      category: fetchedRow[1],
-      tags: tags,
-      authorDetails: new mongoose.Types.ObjectId(
-        process.env.AUTO_WRITTEN_BLOG_USERID
-      ),
-      lastUpdatedAt: new Date(new Date().getTime() + 330 * 60000),
-    });
-    const savedBlog = await blogPayload.save();
-    console.log(savedBlog);
-    await deleteRowFromSheet();
 
-    // Sending mail to author
-    const receiver = process.env.EMAIL;
-    const subject = "Admin- New Blog submitted for review";
+    // A topic that already exists would never save. Drop it from the queue so it does
+    // not block the next one, and do not spend an AI call on it.
+    const duplicate = await checkBlogDuplicate(Blog, { title, slug });
+    if (duplicate) {
+      await deleteRowFromSheet();
+      return res.status(409).json({ message: `Skipped "${title}": ${duplicate}` });
+    }
+
+    const content = await createNewAIContent(title);
+    const savedBlog = await new Blog({
+      slug,
+      title,
+      content,
+      category,
+      tags,
+      authorDetails: new mongoose.Types.ObjectId(process.env.AUTO_WRITTEN_BLOG_USERID),
+      status: "ADMIN_DRAFT",
+      contentOrigin: "AI_GENERATED",
+      lastUpdatedAt: new Date(new Date().getTime() + 330 * 60000),
+    }).save();
+    await deleteRowFromSheet(); // only after the draft is safely stored
+
     const html = `
   <div class="content">
-    <h2>Hello, ${receiver}!</h2>
-    <p>New Auto AI blog is submitted for review.</p>
-    <p>Topic: <span style="color:#167d7f; font-weight:bold">${fetchedRow[0]}</span></p>
-    <p>Category: <span style="color:#167d7f; font-weight:bold">${fetchedRow[1]}</span></p>
-    <p>Tags: <span style="color:#167d7f; font-weight:bold">${fetchedRow[2]}</span></p>
-    <p>Content:</p> <div class="blog-content">${aiContent}</div>
-    <br />
-  </div>
-    `;
+    <h2>New AI draft needs your review</h2>
+    <p>This draft is <strong>not published</strong>. Check the facts, code and originality before you publish it.</p>
+    <div class="info-box"><strong>Title:</strong> ${title}<br><strong>Category:</strong> ${category}</div>
+    <p><a class="btn" href="${process.env.FRONTEND_URL}/admin/adminblogs/edit/${savedBlog._id}">Review draft</a></p>
+  </div>`;
+    await sendEmail(process.env.EMAIL, "AI draft waiting for review — BloggerSpace", html)
+      .catch((error) => console.error("Error sending email:", error));
 
-    await sendEmail(receiver, subject, html)
-      .then((response) => {
-        console.log(`Email sent to ${receiver}:`, response);
-      })
-      .catch((error) => {
-        console.error("Error sending email:", error);
-      });
-
-    res.status(201).json({ message: "New blog from sheet: " + fetchedRow[0] });
+    res.status(201).json({ message: `Draft created: ${title}. Review it in Admin Blogs before publishing.`, blogId: savedBlog._id });
   } catch (error) {
-    console.log("Error--", error);
-    await deleteRowFromSheet();
-    res.status(500).json({ message: "Something went wrong", error: error });
+    // The topic stays in the sheet, so nothing is lost and the run can be repeated.
+    console.error("AI draft generation failed:", error);
+    res.status(500).json({ message: "The draft could not be created. The topic is still in the sheet." });
   }
 });
 
-router.get("/autopublish", async (req, res) => {
-  try {
-    const blogs = await Blog.find({
-      status: "PENDING_REVIEW",
-      authorDetails: new mongoose.Types.ObjectId(
-        process.env.AUTO_WRITTEN_BLOG_USERID
-      ),
-    })
-      .populate("authorDetails")
-      .exec();
-
-    if (!blogs) {
-      return res.status(404).json({ error: "blogs not found" });
-    }
-
-    blogs.map(async (blog) => {
-      blog.status = "PUBLISHED";
-      blog.reviewedBy.push({
-        ReviewedBy: {
-          Id: new mongoose.Types.ObjectId(process.env.AUTOWRITE_ADMIN_USERID),
-          Email: process.env.AUTOWRITE_ADMIN_EMAIL,
-          Role: "Admin",
-        },
-        Revision: "NA",
-        Rating: 5,
-        Remarks: "Auto-Ok",
-        statusTransition: "PENDING_REVIEW-PUBLISHED",
-        LastUpdatedAt: new Date(new Date().getTime() + 330 * 60000),
-      });
-      // blog.lastUpdatedAt = new Date(new Date().getTime() + 330 * 60000);
-
-      await blog.save();
-
-      // Make the auto-published blog + author profile live immediately. Home is on
-      // its own ISR timer (no per-publish churn — key for bulk auto-publish runs).
-      revalidate({ slug: blog.slug, username: blog.authorDetails?.userName });
-
-      const receiver = notifyEmail(blog.authorDetails); // null if author missing / self-deleted
-      if (receiver) {
-      const subject = "Published!!";
-      const html = `
-  <div class="content">
-    <h2>Hi ${blog.authorDetails.fullName},</h2>
-    <p>Congratulations!! Your blog is published.</p>
-    <p>Topic: <span style="color:#167d7f; font-weight:bold">${blog.title}</span></p>
-    <p>Published Link: <a href="${process.env.FRONTEND_URL}/${blog.slug}">${process.env.FRONTEND_URL}/${blog.slug}</a></p>
-  </div>
-    `;
-
-      sendEmail(receiver, subject, html)
-        .then((response) => {
-          console.log(`Email sent to ${receiver}:`, response);
-        })
-        .catch((error) => {
-          console.error("Error sending email:", error);
-        });
-      }
-
-      // Sending mail to admin
-      const receiver2 = process.env.EMAIL;
-      const subject2 = "Auto-Blog Published!!";
-      const html2 = `
-    <div class="content">
-    <h2>Hi Admin,</h2>
-    <p>Congratulations!! New auto-blog is published.</p>
-    <p>Topic: <span style="color:#167d7f; font-weight:bold">${blog.title}</span></p>
-    <p>Published Link: <a href="${process.env.FRONTEND_URL}/${blog.slug}">${process.env.FRONTEND_URL}/${blog.slug}</a></p>
-  </div>
-    `;
-
-      sendEmail(receiver2, subject2, html2)
-        .then((response) => {
-          console.log(`Email sent to ${receiver}:`, response);
-        })
-        .catch((error) => {
-          console.error("Error sending email:", error);
-        });
-    });
-
-    res.status(200).json({ message: "auto-blogs published successfully" });
-  } catch (error) {
-    res.status(500).json({ message: "Something went wrong", error: error });
-  }
+// Bulk publishing without review was removed. The route stays so that an old button or
+// an external scheduler gets a clear answer instead of silently publishing.
+router.all("/autopublish", (req, res) => {
+  res.status(410).json({
+    error: "autopublish_disabled",
+    message: "Automatic publishing is disabled. Review and publish each article individually.",
+  });
 });
 
 // const fs= require('fs');

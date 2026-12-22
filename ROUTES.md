@@ -58,7 +58,8 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 
 | URL | Page file | Auth | Primary backend calls |
 |---|---|---|---|
-| `/` | `app/page.tsx` | 🌐 | `GET /api/blogs/`, `GET /api/blogs/topviewedblogs`, `GET /api/blogs/recommended` |
+| `/` | `app/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/recommended`, `GET /api/community/communityposts` |
+| `/[slug]` | `app/[slug]/page.tsx` | 🌐 | Old article address: `308` to `/blogs/[slug]` if that article is public, else `404` |
 | `/blogs` | `app/blogs/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/tags`, `/searchblogs/:query` |
 | `/blogs/[slug]` | `app/blogs/[slug]/page.tsx` | 🌐 | `GET /api/blogs/:blogSlug`, `/:blogId/related`, comments + likes, `PATCH /api/blogs/updateblogviews` |
 | `/adminblogs` | `app/adminblogs/page.tsx` | 🌐 | `GET /api/blogs/adminpublished` |
@@ -66,7 +67,8 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | `/community/[communityPostId]/[communityPostSlug]` | `app/community/[communityPostId]/[communityPostSlug]/page.tsx` | 🌐 | `GET /api/community/post/:communityPostSlug`, `POST /api/community/:communityPostId/addreply` |
 | `/reviews` | `app/reviews/page.tsx` | 🌐 | `GET /api/reviews/approved` |
 | `/user/[username]` | `app/user/[username]/page.tsx` | 🌐 | `GET /api/users/profile/:username`, `GET /api/users/profile/:username/blogs`, follow/unfollow |
-| `/about`, `/aboutdeveloper`, `/guidelines`, `/privacypolicy`, `/termsandconditions` | respective `page.tsx` | 🌐 | static content |
+| `/contact` | `app/contact/page.tsx` | 🌐 | `POST /api/users/contactus` |
+| `/about`, `/aboutdeveloper`, `/guidelines` (editorial + AI policy), `/privacypolicy`, `/termsandconditions` | respective `page.tsx` | 🌐 | static content |
 | `/maintenance` | `app/maintenance/page.tsx` | 🌐 | shown via middleware when maintenance mode on |
 
 ### 3.2 Auth
@@ -109,6 +111,7 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | `/admin/login` | `app/admin/login/page.tsx` | 🌐 | `POST /api/admin/login`, `/login/verify-otp`, `/login/resend-otp` |
 | `/admin/dashboard` | `app/admin/dashboard/page.tsx` | 🛡️ | review queues (`/inreviewblogs`, `/pendingblogs`, `/underreviewblogs`, `/awaitingauthorblogs`, `/discardqueueblogs`), `/published` |
 | `/admin/manage/blogs` | `app/admin/manage/blogs/page.tsx` | 🛡️ | review queues + `/allreviewers`, `PATCH /assign/blog/:id`, `POST /discard/blog/:id` |
+| `/admin/content-quality` · `/admin/content-quality/[id]` | `app/admin/content-quality/{page,[id]/page}.tsx` | 🛡️ | `/api/admin/content/*` (§6.4.1): labels, scores, drafts, compare, approve, publish, rollback, bulk archive/restore, import/export |
 | `/admin/manage/adminblogs` | `app/admin/manage/adminblogs/page.tsx` | 🛡️ | `GET /api/admin/blogs/{drafts,published,discarded}`, discard/edit/delete |
 | `/admin/manage/team` | `app/admin/manage/team/page.tsx` | 🛡️ | `GET /api/admin/dashboard/allusers` (paginated), `/verifiedreviewers`, `/pendingrequests`, `/deletedusers`, approve/reject/remove/deactivate/reactivate/delete user |
 | `/admin/manage/team/[userId]` | `.../team/[userId]/page.tsx` | 🛡️ | `GET /api/admin/users/:userId/content`, `DELETE /api/admin/users/:userId/blog/:blogId` |
@@ -134,7 +137,7 @@ These run on the Next.js server (not the Express backend).
 | URL | File | Purpose |
 |---|---|---|
 | `POST /api/chat` | `app/api/chat/route.ts` | Chat/assistant proxy |
-| `POST /api/revalidate` | `app/api/revalidate/route.ts` | On-demand ISR; called by backend with `REVALIDATE_SECRET` |
+| `POST /api/revalidate` | `app/api/revalidate/route.ts` | On-demand ISR; called by backend with `REVALIDATE_SECRET`. Body `{ slug?, username?, paths?, tags? }` |
 | `/api/savedblogs` | `app/api/savedblogs/route.ts` | Saved-blogs helper |
 | `POST /api/upload/image` | `app/api/upload/image/route.ts` | Image upload proxy (editor) |
 
@@ -202,9 +205,10 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | GET | `/api/users/savedblogs` | getSavedBlogsOfUser (paginated) | 🔑 |
 | PATCH | `/api/users/follow/:idToFollow` · `/unfollow/:idToUnfollow` | follow/unfollowUser | 🔑 |
 | GET | `/api/users/followstatus/:targetId` | getFollowStatus (returns `isFollowing` + live `followersCount`) | 🌐 |
+| GET | `/api/users/picture/:username` | profilePicture (the image itself; public answers carry this address, not the photo) | 🌐 |
 | POST | `/api/users/contactus` | contactUs | 🌐 |
 | GET | `/api/users/visitors` · POST `/addvisitor` | get/incrementVisitCount | 🌐 |
-| POST | `/api/users/fileupload` · GET `/uploadedfiles/fetch` | file upload | 🔑* |
+| POST | `/api/users/fileupload` · GET `/uploadedfiles/fetch` | file upload | 🔑 |
 | POST | `/api/users/redemptions` · GET `/redemptions/me` | create/listOwnRedemptions | 🔑 |
 | GET | `/api/users/gems/history` | gems transactions (paginated) | 🔑 |
 
@@ -226,7 +230,7 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | GET | `/api/blogs/:blogId/related` | fetchRelatedBlogs | 🌐 |
 | GET | `/api/blogs/:blogSlug` | viewBlogRoute | 🌐 |
 | GET | `/api/blogs/:blogSlug/views` | getBlogViews (live view count, no increment) | 🌐 |
-| GET | `/api/blogs/fetchblog/:blogId` | fetchBlogByBlogId | 🌐 |
+| GET | `/api/blogs/fetchblog/:blogId` | fetchBlogByBlogId (public articles only) | 🌐 |
 | POST | `/api/blogs/saveasdraft` | saveAsDraftBlog | 🔑 |
 | POST | `/api/blogs/newblog` | createNewBlog | 🔑 |
 | POST | `/api/blogs/generateblog` | createNewAIBlog | 🔑 |
@@ -255,8 +259,8 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 |---|---|---|---|
 | POST | `/api/reviewer/apply` | reviewerApply | 🔑 |
 | POST | `/api/reviewer/login` | reviewerLogin | 🌐 |
-| GET | `/api/reviewer/userdetails` | userDetails | 📝* |
-| POST | `/api/reviewer/uploaduserprofilepicture` | uploadUserProfilePicture | 📝* |
+| GET | `/api/reviewer/userdetails` | userDetails | 📝 |
+| POST | `/api/reviewer/uploaduserprofilepicture` | uploadUserProfilePicture | 🔑 |
 | GET | `/api/reviewer/pendingreviewblogs` | pendingReviewBlogs | 📝 |
 | GET | `/api/reviewer/awaitingauthorblogs` | awaitingAuthorBlogs | 📝 |
 | GET | `/api/reviewer/blog/editblog/:id` | editPendingBlog | 📝 |
@@ -264,22 +268,20 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | PUT | `/api/reviewer/blog/savedraft/:id` | saveReviewerDraft | 📝 |
 | PUT | `/api/reviewer/account/delete` | deleteReviewerAccount | 📝 |
 | POST | `/api/reviewer/feedbacktoauthor` | feedbackToAuthor | 📝 |
-| PATCH | `/api/reviewer/changeusername` | changeUsername | 📝* |
+| PATCH | `/api/reviewer/changeusername` | changeUsername | 🔑 |
 | POST | `/api/reviewer/discardqueue/:id` | discardQueueBlog | 📝 |
-| POST | `/api/reviewer/changepassword` | changeAccountPassword | 📝* |
-
-\* no explicit middleware on route — guarded inside the handler / via query params.
+| POST | `/api/reviewer/changepassword` | changeAccountPassword | 🔑 |
 
 ### 6.4 `/api/admin/` — `routes/Admin/adminRoute.js`
 
 | Method | Path | Handler | Auth |
 |---|---|---|---|
-| POST | `/api/admin/signup` | adminSignup | 🌐 |
+| POST | `/api/admin/signup` | adminSignup (only an existing admin can create another) | 🛡️ |
 | POST | `/api/admin/login` · `/login/verify-otp` · `/login/resend-otp` | admin login flow | 🌐 |
-| GET | `/api/admin/adminblogs` | fetchAdminBlogs | 🌐 |
+| GET | `/api/admin/adminblogs` | fetchAdminBlogs | 🛡️ |
 | GET | `/api/admin/inreviewblogs` | inReviewBlogs | 🛡️ |
 | GET | `/api/admin/blog/editblog/:id` | editInReviewBlog | 🛡️ |
-| PUT | `/api/admin/blog/publish/:id` | saveEditedInReviewBlog | 🛡️ |
+| PUT | `/api/admin/blog/publish/:id` | saveEditedInReviewBlog (rating 1–5 and a written `reviewRemarks` required) | 🛡️ |
 | GET | `/api/admin/published` | publishedBlogs (paginated + search) | 🛡️ |
 | GET | `/api/admin/allreviewers` | allReviewersFromDB | 🛡️ |
 | GET | `/api/admin/pendingblogs` | allPendingBlogsfromDB | 🛡️ |
@@ -287,7 +289,7 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | GET | `/api/admin/underreviewblogs` | allUnderReviewBlogsfromDB | 🛡️ |
 | GET | `/api/admin/discardqueueblogs` | fetchDiscardQueueBlogsFromDB | 🛡️ |
 | POST | `/api/admin/discard/blog/:id` | discardBlogFromDB | 🛡️ |
-| GET | `/api/admin/awaitingauthorblogs` | fetchAwaitingAuthorFromDB | 🌐* |
+| GET | `/api/admin/awaitingauthorblogs` | fetchAwaitingAuthorFromDB | 🛡️ |
 | GET | `/api/admin/dashboard/verifiedreviewers` · `/pendingrequests` | reviewer lists | 🛡️ |
 | PATCH | `/api/admin/dashboard/{approvereviewer,rejectreviewer,removefromreviewer}/:id` | reviewer mgmt | 🛡️ |
 | GET | `/api/admin/dashboard/allusers` | fetchAllUsers (paginated + search) | 🛡️ |
@@ -304,8 +306,11 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | GET | `/api/admin/community/:postId/comments` | getPostComments | 🛡️ |
 | DELETE | `/api/admin/community/:postId/comment/:commentId` | deleteCommentFromPost | 🛡️ |
 | DELETE | `/api/admin/community/:postId/comment/:commentId/reply/:replyId` | deleteReplyFromPost (nested reply) | 🛡️ |
-| POST | `/api/admin/blogs/newblog` · `/saveasdraft` | admin-authored blog create | 🛡️ |
-| GET | `/api/admin/blogs/{drafts,published,discarded}` | admin own blog lists | 🛡️/🌐 |
+| POST | `/api/admin/blogs/newblog` · `/saveasdraft` | admin-authored blog create (`approvalNote` required for AI content; `saveasdraft` answers `409` for live articles) | 🛡️ |
+| GET | `/api/admin/blogs/archived` | archived articles (paginated) | 🛡️ |
+| POST | `/api/admin/blogs/archive/:id` | archive a public article, body `{ reason }` | 🛡️ |
+| POST | `/api/admin/blogs/restore/:id` | restore it, body `{ reason? }` | 🛡️ |
+| GET | `/api/admin/blogs/{drafts,published,discarded}` | admin own blog lists | 🛡️ |
 | POST | `/api/admin/blogs/adminblogdiscard/:id` | adminWrittenDiscardBlogFromDB | 🛡️ |
 | GET/PUT | `/api/admin/blogs/editblog/:id` · `/editblog/save/:id` | admin blog edit | 🛡️ |
 | POST | `/api/admin/blogs/discard/:id` | discardAnyBlog | 🛡️ |
@@ -330,7 +335,20 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | GET | `/api/admin/redemptions` | listAllRedemptions | 🛡️ |
 | PATCH | `/api/admin/redemptions/:id/{fulfill,reject}` | redemption review | 🛡️ |
 
-\* `awaitingauthorblogs` is currently registered without `adminMiddleware`.
+#### 6.4.1 `/api/admin/content/` — `routes/Admin/contentRoute.js` (all 🛡️)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/summary` · `/articles` · `/articles/ids` | cards, table (search, filters, sort, server-side paging), ids of all matches |
+| GET | `/inventory?format=csv\|json` | full inventory download |
+| GET | `/articles/:id` · `/revisions/:rid` | one article with its history · one version |
+| PATCH | `/articles/:id/review` | label, score points with reasons, notes |
+| POST | `/labels/import` | labels from a file; never overwrites a person's decision |
+| POST | `/analyse` · `/analyse/compare` | measure texts in batches · find similar articles |
+| POST | `/bulk/preview` · `/bulk/:id/apply` · GET `/bulk` | dry run · apply (`confirm` must equal the count) · history, undo |
+| POST | `/export` · `/import` | up to 50 / 60 articles; import saves drafts only |
+| POST | `/articles/:id/drafts` | save a draft version |
+| POST | `/revisions/:rid/{approve,publish,rollback,discard}` | the review steps |
 
 ### 6.5 `/api/community` — `routes/community.js`
 
@@ -385,11 +403,11 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 
 | Method | Path | Handler | Auth |
 |---|---|---|---|
-| GET | `/api/autowrite/nextblog` | generate next AI blog | 🛡️ |
-| GET | `/api/autowrite/autopublish` | auto-publish job | 🛡️ |
+| GET | `/api/autowrite/nextblog` | generate the next AI **draft** (`ADMIN_DRAFT`, never public) | 🛡️ |
+| any | `/api/autowrite/autopublish` | removed: always `410 Gone` | 🛡️ |
 
 Admin-only (whole router mounted behind `adminMiddleware`) — triggered from the admin
-dashboard's "Write next AI blog". (Previously public job endpoints.)
+dashboard's "Write next AI draft".
 
 ---
 
@@ -402,9 +420,12 @@ dashboard's "Write next AI blog". (Previously public job endpoints.)
 
 ---
 
-## 8. Vercel usage & caching (cost reference)
+## 8. Usage & caching (cost reference)
 
-The **frontend** runs on Vercel; the **backend** runs on Firebase Functions (separate
+> The live site now answers from Firebase App Hosting. The Vercel figures below are historical; the
+> caching model still applies.
+
+The **frontend** ran on Vercel; the **backend** runs on Firebase Functions (separate
 billing). The two Vercel meters that matter are **ISR Writes** (each cached page
 re-generation) and **Fast Origin Transfer** (bytes shipped origin→CDN on every
 non-cache-HIT). Migrating off Vercel: see [`bloggerspace-next/DEPLOYMENT.md`](bloggerspace-next/DEPLOYMENT.md).
@@ -425,7 +446,7 @@ follow/review, purging the affected page instantly. Windows only govern *untouch
 | Route | Render | Window | Notes |
 |---|---|---|---|
 | `/blogs/[slug]` | ISR | **7d** | primary SEO surface (~2000 pages); edits purge on-demand |
-| `/` (home) | ISR | **7d** | only the blog *count* is server-cached; profile card + recommended are client-rendered |
+| `/` (home) | ISR | 24h (data) | latest articles + counts; refreshed by the `blog-index` tag when an article changes; recommended is client-rendered |
 | `opengraph-image` (per blog) | ISR | **7d** | cached, served from CDN (was dynamic → regenerated per crawl) |
 | `/user/[username]` | ISR (fetch) | 24h | first page; follow/edit purge on-demand |
 | `sitemap.xml` | ISR (fetch) | 24h | auto-regenerates daily — **this is the live sitemap** Google crawls |
@@ -446,8 +467,13 @@ them with a "⚠️ also set in …" pointer so they don't drift.
 
 ### 8.4 On-demand revalidation flow
 `backend action → server/utils/revalidate.js → POST /api/revalidate (x-revalidate-secret)
- → revalidatePath(...)`. Each caller purges only what changed (blog slug, author profile,
-`/adminblogs`, `/reviews`) — **never `/`** anymore.
+ → revalidatePath(...) + revalidateTag(...)`. Each caller purges only what changed.
+
+| Sent by the backend | Refreshes |
+|---|---|
+| `slug` | that article, its old-address redirect, and `blog-index` data: home, `/blogs`, `/adminblogs`, sitemap |
+| `username` | that public profile |
+| `tags: ["blog-lists"]` | Related/Trending inside **every** article page. Archive/restore only. |
 
 ### 8.5 Analytics cost note
 Visitor tracking (`POST /api/analytics/track`) hits the **backend** (Firebase + Mongo),
@@ -474,7 +500,7 @@ Behaviours that span many routes. Full detail in **[ARCHITECTURE.md §4](ARCHITE
   (`getFollowStatus.followersCount`) are client-fetched so they stay fresh on ISR pages with **no**
   Vercel ISR-Write/Origin cost.
 - **On-demand revalidation** — content actions call `server/utils/revalidate.js` →
-  `POST /api/revalidate` (`x-revalidate-secret`) → `revalidatePath`. Never purges `/`.
+  `POST /api/revalidate` (`x-revalidate-secret`) → `revalidatePath` / `revalidateTag` (§8.4).
 - **Web push** — FCM messages are **data-only**; the service worker renders exactly one
   notification (a `notification` block would duplicate).
 - **Emails** — all wrapped by the branded template in `server/services/mailer.js`; author/reviewer

@@ -9,7 +9,7 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
 
 ## Two apps that matter (ignore `client/` — it's the retired CRA frontend)
 - **`server/`** — Express API on **Firebase Functions** + **MongoDB/Mongoose**.
-- **`bloggerspace-next/`** — **Next.js 16** (App Router) frontend on **Vercel**.
+- **`bloggerspace-next/`** — **Next.js 16** (App Router) frontend on **Firebase App Hosting**.
 - The frontend never hits Mongo; it calls Express via typed axios modules in
   `bloggerspace-next/src/lib/api/*` (base URL `NEXT_PUBLIC_BACKEND_URL`).
 
@@ -46,7 +46,16 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
    `server/utils/revalidate.js` → Next `/api/revalidate`. Live counts (views/followers) are
    client-fetched from the backend so they're fresh with **zero** Vercel ISR cost.
 7. **Web push is data-only** (SW renders one notification; a `notification` block would duplicate).
-8. **CORS is NOT security.** It only stops other *websites*; curl/scripts bypass it. Auth middleware
+8. **Publishing needs an approval; clean-up means archive.** `server/utils/blogLifecycle.js` refuses
+   any `save()` into a public status without `approveForPublication()`. AI content is always a draft
+   first. To take an article down use archive/restore, never discard (discard emails authors and takes
+   gems back). ARCHITECTURE.md §4.9. Labels, drafts, versions and bulk archive live in
+   `/admin/content-quality` (§4.9.1).
+9. **Public API responses are an allow-list** (`server/utils/publicBlog.js`). Never `res.json()` a
+   populated user or a raw blog from a public route.
+10. **404 vs 5xx, and no `loading.tsx`** above pages that can 404. AdSense script only through
+   `<AdSenseScript />` on content pages. ARCHITECTURE.md §4.10.
+11. **CORS is NOT security.** It only stops other *websites*; curl/scripts bypass it. Auth middleware
    is the real gate. Auth/OTP endpoints are **rate-limited** (Mongo-backed, `rateLimit.js`); public
    read endpoints are **not** (crawlers/SSR welcome). A `$`/`.`-key NoSQL sanitiser runs globally.
    No captcha/App Check (would block crawlers). See ARCHITECTURE.md §4.8.
@@ -59,8 +68,9 @@ carries `role:"reviewer"`, works for both middlewares); `/reviewer/{login,profil
 changepassword}` are redirect stubs to the user pages. Step-down = Settings → "Request revoke".
 
 ## Verify before done
-- Backend: `node -c <changed file>`.
-- Frontend: `npx tsc --noEmit`, then `npx next build` (the build validates route config).
+- Backend: `node -c <changed file>`, then `cd server && npm test`.
+- Frontend: `npx tsc --noEmit`, then `npx next build` (the build validates route config). Status codes,
+  redirects, sitemap and ads: `npm run test:build && npm test` (stub backend; do not deploy that build).
 - Don't break working flows; author-email and deleted-user paths are easy to break — keep
   `notifyEmail()` / null-author guards intact.
 

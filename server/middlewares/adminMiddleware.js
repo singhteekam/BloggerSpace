@@ -13,8 +13,10 @@ const adminMiddleware = async (req, res, next) => {
         if (!admin) {
           return res.status(401).json({ message: "Session invalid. Please sign in again." });
         }
-        if (!req.query.userId) req.query.userId = decoded.userId?.toString();
-        if (!req.query.role) req.query.role = decoded.role;
+        // Identity always comes from the verified token, never from the query string.
+        req.query.userId = decoded.userId?.toString();
+        req.query.role = decoded.role;
+        req.userRole = "Admin";
         return next();
       }
     } catch (err) {

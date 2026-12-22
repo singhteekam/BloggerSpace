@@ -9,12 +9,14 @@ const reviewerMiddleware = async (req, res, next) => {
       const decoded = jwt.verify(token, process.env.CURRENT_JWT_SECRET);
       if (decoded.role === "Reviewer" || decoded.role === "reviewer") {
         // DB check — catches admin-initiated role removal or deactivation
-        const user = await User.findById(decoded.userId).select("status role").lean();
+        const user = await User.findById(decoded.userId).select("status role email").lean();
         if (!user || user.status === "INACTIVE" || user.role !== "reviewer") {
           return res.status(401).json({ message: "Access revoked. Please sign in again." });
         }
-        if (!req.query.userId) req.query.userId = decoded.userId?.toString();
-        if (!req.query.role) req.query.role = decoded.role;
+        // Identity always comes from the verified token, never from the query string.
+        req.query.userId = decoded.userId?.toString();
+        req.query.role = decoded.role;
+        req.query.email = user.email; // assignments are matched by email
         return next();
       }
     } catch (err) {
@@ -22,11 +24,7 @@ const reviewerMiddleware = async (req, res, next) => {
     }
   }
 
-  // Backward compat: query params from old React client
-  if (req.query.userId && (req.query.role === "Reviewer" || req.query.role === "reviewer")) {
-    return next();
-  }
-
+  // No valid reviewer Bearer token: reject. Identity comes from the token only.
   res.status(401).json({ message: "Unauthorized" });
 };
 

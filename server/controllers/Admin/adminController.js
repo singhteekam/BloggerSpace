@@ -20,7 +20,15 @@ const { uploadImageToGitHub } = require("../../utils/uploadImageToGitHub");
 const { checkBlogDuplicate } = require("../../utils/checkBlogDuplicate");
 const { notifyEmail } = require("../../utils/notify");
 const { unsubscribeUrl } = require("../../utils/unsubscribe");
+const { STAFF_AUTHOR_SELECT, PUBLIC_STATUSES } = require("../../utils/publicBlog");
+const { assertNotArchived, approveForPublication, sendLifecycleError } = require("../../utils/blogLifecycle");
+const { markAiAssisted } = require("../../utils/aiContent");
+const { withAvailability } = require("../../utils/savedReferences");
 const IST_OFFSET = 330;
+
+// Fields the admin team screens show. Credentials and one-time codes are never selected.
+const REVIEWER_LIST_SELECT =
+  "fullName userName email isVerified status reviewerStatus role profilePicture createdAt reviewedBlogs gems authType lastLogin lastVerifiedAt";
 
 // Default caps if no AdminConfig doc exists yet (defensive — Phase 1 lazily
 // creates one on first GET, but a request could land before that read).
@@ -41,7 +49,6 @@ exports.adminSignup = async (req, res) => {
 
     // Check if the user already exists
     const existingAdmin = await Admin.findOne({ email });
-    console.log(existingAdmin);
     if (existingAdmin) {
       return res.status(400).json({ message: "User already exists" });
     }
@@ -56,8 +63,6 @@ exports.adminSignup = async (req, res) => {
       email,
       password: hashedPassword,
     });
-
-    console.log(newAdmin);
 
     await newAdmin.save();
 
@@ -268,7 +273,7 @@ exports.editInReviewBlog = async (req, res) => {
   try {
     const blog = await Blog.findById({
       _id: new mongoose.Types.ObjectId(req.params.id),
-    }).populate("authorDetails").exec();
+    }).populate("authorDetails", STAFF_AUTHOR_SELECT).exec();
 
     if (!blog) {
       return res.status(404).json({ error: "blog not found" });
@@ -288,24 +293,37 @@ exports.editInReviewBlog = async (req, res) => {
   }
 };
 
+// Statuses an admin may publish from. Drafts are excluded: their author has not
+// submitted them. Already-public statuses allow an edited article to be re-approved.
+const PUBLISHABLE_STATUSES = [
+  "PENDING_REVIEW", "UNDER_REVIEW", "IN_REVIEW", "AWAITING_AUTHOR", "DISCARD_QUEUE", ...PUBLIC_STATUSES,
+];
+
 exports.saveEditedInReviewBlog = async (req, res) => {
   try {
     // const { id } = req.params;
     const { slug, title, content, category, rating, reviewRemarks, tags } =
       req.body;
 
-      console.log(req.query.userId);
-      console.log(req.query.role);
-      console.log(req.query.email);
-
     // Find the blog by ID
     const blog = await Blog.findById({
       _id: new mongoose.Types.ObjectId(req.params.id),
-    }).populate("authorDetails").exec();
+    }).populate("authorDetails", STAFF_AUTHOR_SELECT).exec();
 
     if (!blog) {
       return res.status(404).json({ error: "blog not found" });
     }
+
+    // Publishing is always one admin's explicit decision about one article: a real
+    // rating and a note on what was checked. Nothing is filled in automatically.
+    assertNotArchived(blog);
+    if (!PUBLISHABLE_STATUSES.includes(blog.status)) {
+      return res.status(409).json({ error: "not_publishable", message: "This article has not been submitted for review." });
+    }
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ error: "rating_required", message: "Give a rating from 1 to 5 before publishing." });
+    }
+    approveForPublication(blog, { adminId: req.query.userId, note: reviewRemarks, noteRequired: true });
 
     // Guard against duplicate publication: title AND slug must be unique.
     const dupMsg = await checkBlogDuplicate(Blog, { title, slug, excludeId: blog._id, original: blog });
@@ -325,6 +343,7 @@ exports.saveEditedInReviewBlog = async (req, res) => {
     blog.content = compressedContent;
     blog.category = category;
     blog.currentReviewer = "";
+    const previousStatus = blog.status;
     blog.status = "PUBLISHED";
     // blog.reviewedBy.push(req.session.currentemail);
     blog.reviewedBy.push({
@@ -337,7 +356,7 @@ exports.saveEditedInReviewBlog = async (req, res) => {
       Revision:"NA",
       Rating: rating,
       Remarks: reviewRemarks,
-      statusTransition: "INREVIEW-PUBLISHED",
+      statusTransition: `${previousStatus.replace(/_/g, "")}-PUBLISHED`,
       LastUpdatedAt: new Date(new Date().getTime() + 330 * 60000),
     });
     // blog.lastUpdatedAt= Date.now();
@@ -403,6 +422,7 @@ exports.saveEditedInReviewBlog = async (req, res) => {
 
     res.json({ message: "blog updated successfully" });
   } catch (error) {
+    if (sendLifecycleError(error, res)) return;
     console.error("Error updating blog:", error);
     res.status(500).json({ error: "Internal server error" });
   }
@@ -501,7 +521,7 @@ exports.publishedBlogs = async (req, res) => {
 exports.allReviewersFromDB = async (req, res) => {
   try {
     if (!req.query.userId) return res.status(400).json({ error: "Missing userId" });
-    const reviewers = await User.find({ role: "reviewer", reviewerStatus: "approved" });
+    const reviewers = await User.find({ role: "reviewer", reviewerStatus: "approved" }).select(REVIEWER_LIST_SELECT).lean();
     res.json(reviewers);
   } catch (error) {
     console.error("Error fetching Reviewers:", error);
@@ -545,6 +565,10 @@ exports.updateReviewerAssignment = async (req, res) => {
     if (!blog) {
       return res.status(404).json({ message: "Blog not found" });
     }
+    assertNotArchived(blog);
+    if (PUBLIC_STATUSES.includes(blog.status)) {
+      return res.status(409).json({ error: "already_published", message: "This article is already published." });
+    }
 
     // Update the assignedUser field of the blog
     blog.currentReviewer = assignedUser;
@@ -574,6 +598,7 @@ exports.updateReviewerAssignment = async (req, res) => {
     });
     return res.json({ message: "Blog assigned successfully" });
   } catch (error) {
+    if (sendLifecycleError(error, res)) return;
     console.error("Error assigning blog:", error);
     return res.status(500).json({ message: "Failed to assign blog" });
   }
@@ -653,7 +678,7 @@ exports.fetchAwaitingAuthorFromDB = async (req, res) => {
 
 exports.fetchAllVerifiedReviewers = async (req, res) => {
   try {
-    const reviewers = await User.find({ role: "reviewer", reviewerStatus: "approved" });
+    const reviewers = await User.find({ role: "reviewer", reviewerStatus: "approved" }).select(REVIEWER_LIST_SELECT).lean();
     res.json(reviewers);
   } catch (error) {
     console.log("Error fetching verified reviewers");
@@ -663,7 +688,7 @@ exports.fetchAllVerifiedReviewers = async (req, res) => {
 
 exports.fetchAllPendingRequestReviewers = async (req, res) => {
   try {
-    const pendingUsers = await User.find({ reviewerStatus: "pending" });
+    const pendingUsers = await User.find({ reviewerStatus: "pending" }).select(REVIEWER_LIST_SELECT).lean();
     res.json(pendingUsers);
   } catch (error) {
     console.log("Error fetching pending request reviewers");
@@ -767,6 +792,8 @@ exports.discardAnyBlog = async (req, res) => {
     const blog = await Blog.findById(id);
     if (!blog) return res.status(404).json({ error: "Blog not found" });
 
+    assertNotArchived(blog); // before any gem deduction or email
+
     // Deduct gems if they were awarded for this blog
     await deductGemsForBlog(blog, adminId);
 
@@ -806,6 +833,7 @@ exports.discardAnyBlog = async (req, res) => {
     sendEmail(process.env.EMAIL, "Blog discarded — BloggerSpace", adminHtml)
       .catch((e) => console.error("Discard email (admin) failed:", e));
   } catch (error) {
+    if (sendLifecycleError(error, res)) return;
     console.error("Error discarding blog:", error);
     res.status(500).json({ error: "Failed to discard blog" });
   }
@@ -838,6 +866,7 @@ exports.adminEditAnyBlog = async (req, res) => {
     const { title, slug, content, category, tags } = req.body;
     const blog = await Blog.findById(id);
     if (!blog) return res.status(404).json({ error: "Blog not found" });
+    assertNotArchived(blog);
 
     // Reject duplicate title/slug (excluding this blog).
     const dupMsg = await checkBlogDuplicate(Blog, { title, slug, excludeId: blog._id, original: blog });
@@ -856,6 +885,7 @@ exports.adminEditAnyBlog = async (req, res) => {
     revalidate({ slug: blog.slug, paths: ["/adminblogs"] });
     res.json({ message: "Blog updated successfully" });
   } catch (error) {
+    if (sendLifecycleError(error, res)) return;
     console.error("Error editing blog:", error);
     res.status(500).json({ error: "Failed to update blog" });
   }
@@ -1128,7 +1158,7 @@ exports.getCommunityPosts = async (req, res) => {
   try {
     const posts = await Community.find(searchFilter).skip(skip).limit(limit)
       .sort({ createdAt: -1 })
-      .populate("communityPostAuthor")
+      .populate("communityPostAuthor", STAFF_AUTHOR_SELECT)
       .exec();
 
     // console.log(typeof posts[1].communityPostContent);
@@ -1179,7 +1209,7 @@ exports.deleteCommunityPost = async (req, res) => {
 // New Blog
 exports.adminNewBlog = async (req, res) => {
   try {
-    const { slug, title, content, category, tags } = req.body;
+    const { slug, title, content, category, tags, aiAssisted, approvalNote } = req.body;
 
     // Reject duplicate title/slug before publishing.
     const dupMsg = await checkBlogDuplicate(Blog, { title, slug });
@@ -1215,11 +1245,14 @@ exports.adminNewBlog = async (req, res) => {
       tags,
       status: "ADMIN_PUBLISHED"
     });
+    markAiAssisted(newPost, aiAssisted);
+    approveForPublication(newPost, { adminId: req.query.userId, note: approvalNote });
     const savedBlog = await newPost.save();
     // Sitemap auto-regenerates daily via the Next.js /sitemap.xml route — no per-publish gen.
 
     res.json(savedBlog);
   } catch (error) {
+    if (sendLifecycleError(error, res)) return;
     console.error("Error creating new post by admin:", error);
     res
       .status(500)
@@ -1259,6 +1292,12 @@ exports.adminSaveAsDraftBlog= async (req, res)=>{
     if (dupMsg) return res.status(409).json({ error: dupMsg, message: dupMsg });
 
     if(blog){
+        assertNotArchived(blog);
+        // The editor auto-saves through this route. Turning a live article back into a
+        // draft must be a deliberate discard, never a side effect of typing.
+        if (PUBLIC_STATUSES.includes(blog.status)) {
+          return res.status(409).json({ error: "already_published", message: "This article is live. Use Publish to save your changes." });
+        }
         blog.slug= slug;
         blog.title=title;
         blog.content = compressedContent;
@@ -1266,6 +1305,7 @@ exports.adminSaveAsDraftBlog= async (req, res)=>{
         blog.lastUpdatedAt = new Date(new Date().getTime() + 330 * 60000);
         blog.tags= tags;
         blog.status="ADMIN_DRAFT";
+        markAiAssisted(blog, req.body.aiAssisted);
         await blog.save();
 
       return res.json(blog);
@@ -1281,10 +1321,12 @@ exports.adminSaveAsDraftBlog= async (req, res)=>{
       lastUpdatedAt: new Date(new Date().getTime() + 330 * 60000),
       tags,
     });
+    markAiAssisted(newPost, req.body.aiAssisted);
     const savedBlog = await newPost.save();
 
     res.json(savedBlog);
   } catch (error) {
+    if (sendLifecycleError(error, res)) return;
     console.error("Error creating new post by admin:", error);
     res
       .status(500)
@@ -1359,6 +1401,7 @@ exports.adminWrittenDiscardBlogFromDB = async (req, res) => {
   try {
     const blog = await Blog.findById({ _id: new mongoose.Types.ObjectId(id) });
     if (!blog) return res.status(404).json({ error: "Blog not found" });
+    assertNotArchived(blog);
 
     await deductGemsForBlog(blog, adminId);
 
@@ -1366,6 +1409,7 @@ exports.adminWrittenDiscardBlogFromDB = async (req, res) => {
     await blog.save();
     res.json({ message: "Blog discarded successfully" });
   } catch (error) {
+    if (sendLifecycleError(error, res)) return;
     console.error("Error discarding blogs:", error);
     res.status(500).json({ error: "An error occurred while discarding blogs." });
   }
@@ -1376,7 +1420,7 @@ exports.adminBlogEdit = async (req, res) => {
   try {
     const blog = await Blog.findById({
       _id: new mongoose.Types.ObjectId(req.params.id),
-    }).populate("authorDetails").exec();
+    }).populate("authorDetails", STAFF_AUTHOR_SELECT).exec();
 
     if (!blog) {
       console.error("The requested blog can't open in editable mode because it doesn't exist. ")
@@ -1445,7 +1489,7 @@ exports.adminBlogEdit = async (req, res) => {
 exports.adminSaveEditedBlog = async (req, res) => {
   try {
     // const { id } = req.params;
-    const { slug, title, content, category, tags } = req.body;
+    const { slug, title, content, category, tags, aiAssisted, approvalNote } = req.body;
 
     // Find the blog by ID
     const blog = await Blog.findById({
@@ -1456,6 +1500,15 @@ exports.adminSaveEditedBlog = async (req, res) => {
       console.error("The blog: "+title+ " is not saved because it doesn't exist.")
       return res.status(404).json({ error: "blog not found" });
     }
+
+    // This route publishes admin-written blogs (and auto-written drafts). Anything an
+    // author submitted goes through the review route, which records rating + remarks.
+    assertNotArchived(blog);
+    if (!["ADMIN_DRAFT", "ADMIN_DISCARDED", ...PUBLIC_STATUSES].includes(blog.status)) {
+      return res.status(409).json({ error: "review_required", message: "Publish submitted articles from the review screen." });
+    }
+    markAiAssisted(blog, aiAssisted);
+    approveForPublication(blog, { adminId: req.query.userId, note: approvalNote });
 
     // Reject duplicate title/slug (excluding this blog).
     const dupMsg = await checkBlogDuplicate(Blog, { title, slug, excludeId: blog._id, original: blog });
@@ -1485,6 +1538,7 @@ exports.adminSaveEditedBlog = async (req, res) => {
 
     res.json({ message: "blog updated successfully" });
   } catch (error) {
+    if (sendLifecycleError(error, res)) return;
     console.error("Error updating blog:", error);
     res.status(500).json({ error: "Internal server error" });
   }
@@ -1824,7 +1878,7 @@ exports.getAdminSavedBlogs = async (req, res) => {
     const adminId = req.query.userId;
     const admin = await Admin.findById(adminId).select("savedBlogs");
     if (!admin) return res.status(404).json({ error: "Admin not found" });
-    res.json(admin.savedBlogs);
+    res.json(await withAvailability(admin.savedBlogs));
   } catch (error) {
     res.status(500).json({ error: "Error getting saved blogs" });
   }
@@ -2163,7 +2217,8 @@ exports.setBlogScore = async (req, res) => {
         {
           $match: {
             authorDetails: new mongoose.Types.ObjectId(authorId.toString()),
-            status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] },
+            // Archiving is not a penalty: archived articles keep counting.
+            status: { $in: [...PUBLIC_STATUSES, "ARCHIVED"] },
           },
         },
         { $group: { _id: null, sum: { $sum: { $ifNull: ["$blogScore", 0] } } } },
@@ -2471,10 +2526,12 @@ exports.adminForceDeleteBlog = async (req, res) => {
   try {
     const blog = await Blog.findById(id);
     if (!blog) return res.status(404).json({ error: "Blog not found" });
+    assertNotArchived(blog); // archived articles are kept — never deleted
     await deductGemsForBlog(blog, adminId);
     await Blog.findByIdAndDelete(id);
     res.json({ message: "Blog deleted successfully" });
   } catch (error) {
+    if (sendLifecycleError(error, res)) return;
     console.error("Error force-deleting blog:", error);
     res.status(500).json({ error: "Failed to delete blog" });
   }
@@ -2488,6 +2545,7 @@ exports.updateGems = async (req, res) => {
   try {
     const blog = await Blog.findById(blogId).populate("authorDetails", "email fullName userName status");
     if (!blog) return res.status(404).json({ error: "Blog not found" });
+    assertNotArchived(blog);
     if (!blog.gems || !blog.gems.awarded)
       return res.status(400).json({ error: "No gems awarded yet — use award first" });
 
@@ -2567,6 +2625,7 @@ exports.updateGems = async (req, res) => {
 
     res.json({ message: "Gems updated successfully", gems: blog.gems });
   } catch (error) {
+    if (sendLifecycleError(error, res)) return;
     console.error("Error updating gems:", error);
     res.status(500).json({ error: "Failed to update gems" });
   }

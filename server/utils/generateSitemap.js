@@ -2,19 +2,22 @@
 const { SitemapStream, streamToPromise } = require("sitemap");
 const Blog = require("../models/Blog");
 const Community = require("../models/Community");
+const { PUBLIC_STATUSES } = require("./publicBlog");
 
 const SITE_URL = process.env.BLOGGERSPACE1 || "https://www.singhteekam.in";
 
+// The sitemap search engines read is the frontend's own (bloggerspace-next/src/app/sitemap.ts).
+// This copy must list the same kind of addresses: canonical content pages only.
 const STATIC_LINKS = [
   `${SITE_URL}/blogs`,
-  `${SITE_URL}/login`,
-  `${SITE_URL}/signup`,
   `${SITE_URL}/community`,
   `${SITE_URL}/guidelines`,
   `${SITE_URL}/adminblogs`,
   `${SITE_URL}/aboutdeveloper`,
-  `${SITE_URL}/forgotpassword`,
-  `${SITE_URL}/sitemap`,
+  `${SITE_URL}/about`,
+  `${SITE_URL}/contact`,
+  `${SITE_URL}/privacypolicy`,
+  `${SITE_URL}/termsandconditions`,
 ];
 
 /**
@@ -23,7 +26,7 @@ const STATIC_LINKS = [
  */
 async function generateSitemapXML() {
   const [blogs, communityPosts] = await Promise.all([
-    Blog.find({ status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] } }).select("slug").lean(),
+    Blog.find({ status: { $in: PUBLIC_STATUSES } }).select("slug").lean(),
     Community.find({ communityPostStatus: "PUBLISHED" }).select("communityPostId communityPostSlug").lean(),
   ]);
 
@@ -31,10 +34,10 @@ async function generateSitemapXML() {
 
   sitemapStream.write({ url: SITE_URL, priority: 1.0 });
   STATIC_LINKS.forEach((url) => sitemapStream.write({ url, priority: 0.8 }));
-  blogs.forEach((blog) => sitemapStream.write({ url: `/${blog.slug}`, priority: 0.8 }));
+  blogs.forEach((blog) => sitemapStream.write({ url: `/blogs/${blog.slug}`, priority: 0.8 }));
   communityPosts.forEach((post) =>
     sitemapStream.write({
-      url: `/community/post/${post.communityPostId}/${post.communityPostSlug}`,
+      url: `/community/${post.communityPostId}/${post.communityPostSlug}`,
       priority: 0.7,
     })
   );

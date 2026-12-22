@@ -3,9 +3,9 @@
 // Why not express-rate-limit's in-memory store? Firebase Functions / Cloud Run scale
 // to many instances, each with its own memory, so an attacker's requests spread across
 // instances and an in-memory counter barely limits anything. A shared Mongo counter is
-// consistent across every instance. A small read-then-write race can slightly over-count
-// under heavy concurrency — fine for rate limiting — and the limiter FAILS OPEN if Mongo
-// errors, so it can never lock real users out due to an infra hiccup.
+// consistent across every instance. Each request is ONE atomic update, so parallel requests
+// are counted correctly. The
+// limiter FAILS OPEN if Mongo errors, so an infra hiccup never locks real users out.
 
 const mongoose = require("mongoose");
 
@@ -20,11 +20,40 @@ rateLimitSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 const RateLimit =
   mongoose.models.RateLimit || mongoose.model("RateLimit", rateLimitSchema);
 
-const clientIp = (req) =>
-  (req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-  req.ip ||
-  req.connection?.remoteAddress ||
-  "unknown";
+// Each proxy appends the address it saw to X-Forwarded-For. CLIENT_IP_FROM_RIGHT is the
+// position, counted from the right, of the entry written by the hosting front end. Check
+// it against the real infrastructure before changing it: a wrong number puts all visitors
+// in one bucket.
+const clientIp = (req) => {
+  const hops = String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const fromRight = Number(process.env.CLIENT_IP_FROM_RIGHT) || 0;
+  return (fromRight > 0 ? hops.at(-fromRight) : hops[0]) || req.ip || "unknown";
+};
+
+// Starts a new window or counts inside the running one, in a single server-side step.
+async function hit(key, windowMs) {
+  const step = () =>
+    RateLimit.findOneAndUpdate(
+      { key },
+      [
+        { $set: { running: { $gt: ["$expiresAt", "$$NOW"] } } },
+        {
+          $set: {
+            count: { $cond: ["$running", { $add: ["$count", 1] }, 1] },
+            expiresAt: { $cond: ["$running", "$expiresAt", { $add: ["$$NOW", windowMs] }] },
+          },
+        },
+        { $unset: "running" },
+      ],
+      { upsert: true, new: true },
+    ).lean();
+  try {
+    return await step();
+  } catch (e) {
+    if (e?.code !== 11000) throw e; // two first requests raced to insert: count this one again
+    return step();
+  }
+}
 
 /**
  * rateLimit({ windowMs, max, name, message })
@@ -36,26 +65,9 @@ function rateLimit({ windowMs, max, name = "rl", message } = {}) {
   return async (req, res, next) => {
     try {
       const key = `${name}:${clientIp(req)}`;
-      const now = Date.now();
-
-      const existing = await RateLimit.findOne({ key }).lean();
-      if (!existing || new Date(existing.expiresAt).getTime() <= now) {
-        // Fresh window.
-        await RateLimit.updateOne(
-          { key },
-          { $set: { count: 1, expiresAt: new Date(now + windowMs) } },
-          { upsert: true },
-        ).catch(() => {});
-        return next();
-      }
-
-      const doc = await RateLimit.findOneAndUpdate(
-        { key },
-        { $inc: { count: 1 } },
-        { new: true },
-      );
+      const doc = await hit(key, windowMs);
       if (doc && doc.count > max) {
-        const retry = Math.max(1, Math.ceil((new Date(doc.expiresAt).getTime() - now) / 1000));
+        const retry = Math.max(1, Math.ceil((new Date(doc.expiresAt).getTime() - Date.now()) / 1000));
         res.set("Retry-After", String(retry));
         return res
           .status(429)
@@ -84,4 +96,4 @@ const authLimiter = rateLimit({
   message: "Too many attempts. Please wait a few minutes and try again.",
 });
 
-module.exports = { rateLimit, otpLimiter, authLimiter };
+module.exports = { rateLimit, clientIp, otpLimiter, authLimiter };

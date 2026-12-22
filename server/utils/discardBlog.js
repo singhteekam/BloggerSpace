@@ -1,41 +1,33 @@
-const sendEmail = require("../services/mailer");
 const Blog = require("../models/Blog");
 const mongoose = require("mongoose");
+
+// Permanently removes an UNPUBLISHED blog: "Discard" on the author's own Drafts,
+// Pending and Needs-revision tabs. Everything else is refused — live articles and
+// archived articles must never be deleted from here, and an author can only remove
+// their own work.
+const REMOVABLE_STATUSES = ["DRAFT", "PENDING_REVIEW", "AWAITING_AUTHOR"];
 
 exports.discardBlogFromDB = async (req, res) => {
   try {
     const blogId = req.params.id;
-    const { authorEmail, slug } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(blogId)) return res.status(404).json({ error: "Blog not found." });
 
-    // Find the blog by its ID and remove it from the database
-    const discardedBlog = await Blog.findByIdAndRemove({
-      _id: new mongoose.Types.ObjectId(blogId),
-    });
+    const blog = await Blog.findById(blogId).select("status authorDetails").lean();
+    if (!blog) return res.status(404).json({ error: "Blog not found." });
 
-    if (!discardedBlog) {
-      return res.status(404).json({ error: "Blog not found." });
+    // Set by the auth middlewares from the verified token.
+    const isOwner = blog.authorDetails?.toString() === req.query.userId;
+    if (!isOwner && req.userRole !== "Admin") {
+      return res.status(403).json({ error: "not_owner", message: "You can only discard your own blogs." });
+    }
+    if (!REMOVABLE_STATUSES.includes(blog.status)) {
+      return res.status(409).json({ error: "not_removable", message: "Only unpublished drafts can be discarded here." });
     }
 
-    // Sending Mail to Admin and User
-    // Sending mail
-    const receiver = authorEmail;
-    const subject = "Blog discarded!";
-    const html = `Hi,
-              <p>Blog discarded: ${slug}</p>
-                `;
-
-    if (
-      req.session.currentrole === "Admin" ||
-      req.session.currentrole === "Reviewer"
-    ) {
-      await sendEmail(receiver, subject, html);
-      await sendEmail(req.session.currentemail, subject, html);
-    }
+    await Blog.findByIdAndDelete(blogId);
     res.json({ message: "Blog discarded successfully." });
   } catch (error) {
     console.error("Error discarding blog:", error);
-    res
-      .status(500)
-      .json({ error: "An error occurred while discarding the blog." });
+    res.status(500).json({ error: "An error occurred while discarding the blog." });
   }
 };

@@ -81,13 +81,14 @@ const {
   getNotificationHistory,
 } = require("../../controllers/notificationController");
 
-router.post("/signup", adminSignup);
+// Only an existing admin can create another admin account.
+router.post("/signup", adminMiddleware, adminSignup);
 
 router.post("/login", authLimiter, adminLogin);
 router.post("/login/verify-otp", authLimiter, adminVerifyLoginOtp);
 router.post("/login/resend-otp", otpLimiter, adminResendLoginOtp);
 
-router.get("/adminblogs", fetchAdminBlogs);
+router.get("/adminblogs", adminMiddleware, fetchAdminBlogs);
 
 router.get("/inreviewblogs", adminMiddleware, inReviewBlogs);
 
@@ -109,7 +110,7 @@ router.get("/discardqueueblogs", adminMiddleware, fetchDiscardQueueBlogsFromDB);
 
 router.post("/discard/blog/:id", adminMiddleware, discardBlogFromDB);
 
-router.get("/awaitingauthorblogs", fetchAwaitingAuthorFromDB);
+router.get("/awaitingauthorblogs", adminMiddleware, fetchAwaitingAuthorFromDB);
 
 router.get("/dashboard/verifiedreviewers", adminMiddleware, fetchAllVerifiedReviewers);
 
@@ -149,7 +150,7 @@ router.post("/blogs/newblog", adminMiddleware, adminNewBlog);
 router.post("/blogs/saveasdraft", adminMiddleware,adminSaveAsDraftBlog);
 
 router.get("/blogs/drafts", adminMiddleware,adminDraftBlogs);
-router.get("/blogs/published",adminPublishedBlogs);
+router.get("/blogs/published", adminMiddleware, adminPublishedBlogs);
 
 router.get("/blogs/discarded", adminMiddleware,adminDiscardedBlogs);
 router.post("/blogs/adminblogdiscard/:id", adminMiddleware,adminWrittenDiscardBlogFromDB);
@@ -169,7 +170,17 @@ router.post("/dashboard/migrate-reviewers", adminMiddleware, migrateReviewersToU
 
 router.post("/blogs/discard/:id", adminMiddleware, discardAnyBlog);
 router.put("/blogs/edit/:id", adminMiddleware, adminEditAnyBlog);
+
+// Reversible archive: hides an article everywhere without deleting anything,
+// deducting gems or sending email.
+const { archive, restore, listArchived } = require("../../controllers/Admin/blogArchiveController");
+router.get("/blogs/archived", adminMiddleware, listArchived);
+router.post("/blogs/archive/:id", adminMiddleware, archive);
+router.post("/blogs/restore/:id", adminMiddleware, restore);
 router.delete("/blogs/delete/:id", adminMiddleware, deleteBlogPermanently);
+
+// Content quality dashboard: labels, revisions, bulk archive, import/export.
+router.use("/content", adminMiddleware, require("./contentRoute"));
 
 router.get("/profile", adminMiddleware, adminGetInfo);
 router.patch("/profile/update", adminMiddleware, adminUpdateProfile);

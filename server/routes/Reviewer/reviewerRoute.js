@@ -34,7 +34,7 @@ router.post("/login", authLimiter, reviewerLogin);
 router.get("/userdetails", userDetails);
 
 // Profile picture
-router.post("/uploaduserprofilepicture", uploadUserProfilePicture);
+router.post("/uploaduserprofilepicture", authenticate, uploadUserProfilePicture);
 
 // Pending for Review
 router.get("/pendingreviewblogs", reviewerMiddleware, pendingReviewBlogs);
@@ -54,13 +54,13 @@ router.put("/account/delete",reviewerMiddleware, deleteReviewerAccount);
 router.post("/feedbacktoauthor",reviewerMiddleware, feedbackToAuthor);
 
 
-router.patch("/changeusername", changeUsername)
+router.patch("/changeusername", authenticate, changeUsername)
 
 
 router.post("/discardqueue/:id", reviewerMiddleware, discardQueueBlog)
 
 
-router.post("/changepassword", changeAccountPassword);
+router.post("/changepassword", authenticate, changeAccountPassword);
 
 // router.post("/forgotpassword", forgotPassword);
 

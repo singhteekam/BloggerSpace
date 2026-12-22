@@ -2,6 +2,8 @@ const User = require("../models/User");
 const Community = require("../models/Community");
 const sendEmail = require("../services/mailer");
 const pako = require("pako");
+const { sanitizeArticle } = require("../utils/contentHtml");
+const { PUBLIC_AUTHOR_SELECT, pictureUrl, toPublicAuthor } = require("../utils/publicBlog");
 
 
 exports.getCommunityPostsForSitemap = async (req, res) => {
@@ -33,6 +35,8 @@ exports.getAllCommunityPosts = async (req, res) => {
       Community.countDocuments({}),
     ]);
 
+    for (const p of posts) if (p.communityPostAuthor) p.communityPostAuthor.profilePicture = pictureUrl(p.communityPostAuthor);
+
     res.json({
       posts,
       total,
@@ -57,7 +61,7 @@ exports.createCommunityPost = async (req, res) => {
     } = req.body;
 
     // Compress the content before saving it
-    const compressedContentBuffer = pako.deflate(communityPostContent, {
+    const compressedContentBuffer = pako.deflate(sanitizeArticle(communityPostContent).html, {
       to: "string",
     });
     const compressedContent = Buffer.from(compressedContentBuffer).toString(
@@ -110,9 +114,11 @@ exports.createCommunityPost = async (req, res) => {
 exports.getCommunityPost = async (req, res) => {
   try {
     const post = await Community.findOne({communityPostSlug: req.params.communityPostSlug})
-      .populate("communityPostAuthor") // Populate the author field with the User document
-      .populate("communityPostComments.replyCommunityPostAuthor", "userName profilePicture")
+      .populate("communityPostAuthor", PUBLIC_AUTHOR_SELECT)
+      .populate("communityPostComments.replyCommunityPostAuthor", PUBLIC_AUTHOR_SELECT)
+      .lean()
       .exec();
+      if (!post) return res.status(404).json({ message: "Post not found" });
 
       const compressedContentBuffer = Buffer.from(post.communityPostContent, "base64");
       const decompressedContent = pako.inflate(compressedContentBuffer, {
@@ -128,6 +134,12 @@ exports.getCommunityPost = async (req, res) => {
         post.communityPostComments[i].replyCommunityPostContent= decompressedContent;
       }
     
+      // Public route: authors and repliers are reduced to allow-listed fields.
+      post.communityPostAuthor = toPublicAuthor(post.communityPostAuthor);
+      for (const reply of post.communityPostComments) {
+        reply.replyCommunityPostAuthor = toPublicAuthor(reply.replyCommunityPostAuthor);
+      }
+
     res.json(post);
   } catch (error) {
     console.error("Error fetching post:", error);
@@ -149,7 +161,7 @@ exports.addReplyToCommunityPost = async (req, res) => {
       return res.status(404).json({ message: "Post not found" });
 
     // Compress the content before saving it
-    const compressedContentBuffer = pako.deflate(communityPostContent, {
+    const compressedContentBuffer = pako.deflate(sanitizeArticle(communityPostContent).html, {
       to: "string",
     });
     const compressedContent = Buffer.from(compressedContentBuffer).toString(

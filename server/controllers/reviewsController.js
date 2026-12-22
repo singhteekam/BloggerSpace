@@ -1,6 +1,7 @@
 const Review = require("../models/Review");
 const User   = require("../models/User");
 const { revalidate } = require("../utils/revalidate");
+const { pictureUrl } = require("../utils/publicBlog");
 
 // ── Public ───────────────────────────────────────────────────────────────────
 
@@ -18,7 +19,7 @@ const getApprovedReviews = async (req, res) => {
     const query = Review.find({ status: "approved" })
       .sort({ approvedAt: -1 })
       .select("fullName userName rating body approvedAt createdAt userId")
-      .populate("userId", "profilePicture")
+      .populate("userId", "userName profilePicture")
       .lean();
     if (limit) { query.skip(skip).limit(limit); }
 
@@ -29,7 +30,7 @@ const getApprovedReviews = async (req, res) => {
 
     const reviews = docs.map((r) => ({
       ...r,
-      profilePicture: r.userId?.profilePicture ?? null,
+      profilePicture: pictureUrl(r.userId) ?? null,
       userId: r.userId?._id ?? null,
     }));
 

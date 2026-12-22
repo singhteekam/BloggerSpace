@@ -44,7 +44,6 @@ passport.use(
           var randomNumber = Math.floor(Math.random() * chars.length);
           password += chars.substring(randomNumber, randomNumber + 1);
         }
-        console.log(password);
 
         user = new User({
           fullName: profile.displayName,
@@ -163,7 +162,6 @@ passport.use(
           var randomNumber = Math.floor(Math.random() * chars.length);
           password += chars.substring(randomNumber, randomNumber + 1);
         }
-        console.log(password);
 
         user = new User({
           fullName: profile.displayName,
