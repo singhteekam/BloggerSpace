@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
     root: path.join(__dirname),
   },
 
+  // The App Hosting adapter copies public/ into the server bundle only when the bundle has
+  // no public/ folder yet. opengraph-image.tsx reads the logo from public/, so tracing would
+  // create a folder with that one file and ads.txt, images and the push worker would be 404.
+  outputFileTracingExcludes: { "/**": ["./public/**"] },
+
   images: {
     remotePatterns: [
       // Local dev backend

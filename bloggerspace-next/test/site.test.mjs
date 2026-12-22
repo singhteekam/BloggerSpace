@@ -2,7 +2,7 @@
 // Run `npm run test:build` first.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test, { after, before } from "node:test";
 import { createStub, FRONTEND_URL, testEnv } from "./helpers/stub-backend.mjs";
 
@@ -167,4 +167,15 @@ test("archive and restore reach every cached page", async () => {
   await revalidate();
   assert.equal(await status("/blogs/published-3"), 200);
   assert.deepEqual(await linked(), all(true));
+});
+
+// See outputFileTracingExcludes in next.config.ts: one traced file is enough to make every other
+// file in public/ a 404 on Firebase App Hosting.
+test("no traced file comes from public/", () => {
+  const traces = readdirSync(".next/server", { recursive: true }).filter((f) => String(f).endsWith(".nft.json"));
+  assert.ok(traces.length > 20);
+  for (const f of traces) {
+    const { files } = JSON.parse(readFileSync(`.next/server/${f}`, "utf8"));
+    assert.deepEqual(files.filter((x) => /(^|\/)public\//.test(x) && !x.includes("node_modules")), [], String(f));
+  }
 });
