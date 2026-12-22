@@ -1,8 +1,7 @@
 import { api } from "./client";
 import type { AuthUser } from "./auth";
 import { REVALIDATE } from "@/lib/constants/revalidate";
-
-const BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000";
+import { getOrNull, pathParam } from "./public-fetch";
 
 export type PublicBlog = {
   _id: string;
@@ -52,20 +51,15 @@ export type PublicProfile = {
   reviewerScoreBest?: number;
 };
 
-export async function fetchPublicProfile(
+/** null = no such public profile. Throws when the backend is unavailable. */
+export function fetchPublicProfile(
   username: string,
   viewerId?: string,
 ): Promise<PublicProfile | null> {
-  try {
-    const url = viewerId
-      ? `${BASE}/api/users/profile/${username}?viewerId=${viewerId}`
-      : `${BASE}/api/users/profile/${username}`;
-    const res = await fetch(url, { next: { revalidate: REVALIDATE.PROFILE } });
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
+  const path = `/api/users/profile/${pathParam(username)}`;
+  return getOrNull<PublicProfile>(viewerId ? `${path}?viewerId=${viewerId}` : path, {
+    revalidate: REVALIDATE.PROFILE,
+  });
 }
 
 export type ProfileBlogsResponse = { blogs: PublicBlog[]; total: number; page: number; pages: number };
@@ -89,6 +83,8 @@ export type SavedBlog = {
   slug: string;
   category: string;
   tags: string[];
+  /** false = the article is no longer public. Absent on older responses. */
+  available?: boolean;
 };
 
 // Paginated saved-blogs response. Server-side `search` filters across ALL the
@@ -107,6 +103,7 @@ export type ReadingHistoryItem = {
   title: string;
   category: string;
   readAt: string;
+  available?: boolean;
 };
 
 export const userApi = {

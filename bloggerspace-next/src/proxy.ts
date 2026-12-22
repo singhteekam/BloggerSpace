@@ -13,12 +13,13 @@ function isMaintenanceMode(): boolean {
 // flow pages, and the maintenance screen. We emit an X-Robots-Tag header for
 // these (works for every route, incl. client pages that can't export `robots`).
 //
-// Note: /login, /signup and /forgotpassword are INTENTIONALLY left out — they're
-// public landing pages worth ranking (brand "login"/"sign up" searches).
+// Note: /login and /signup are INTENTIONALLY left out — they answer brand
+// "login"/"sign up" searches. They carry no ads and are not in the sitemap.
 const NOINDEX_PREFIXES = [
   "/admin",
   "/reviewer",
   "/bloggerspace",
+  "/forgotpassword", // account utility screen, no content
   "/resetpassword", // needs a reset token in the URL
   "/verify-otp", // transient verification step
   "/reverify", // transient re-verification step
@@ -48,7 +49,12 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/admin") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api") ||
-    pathname === "/favicon.ico"
+    pathname === "/favicon.ico" ||
+    // Crawler files must stay readable during maintenance: a redirected ads.txt
+    // reads as a missing one.
+    pathname === "/ads.txt" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml"
   ) {
     // Admin panel + Next.js internals + API always pass (admins keep full access).
     response = NextResponse.next();

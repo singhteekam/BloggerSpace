@@ -28,7 +28,7 @@ export const metadata: Metadata = pageMetadata({
 const TECH_STACK = [
   "MongoDB", "Express.js", "React", "Node.js",
   "Next.js", "TypeScript", "Tailwind CSS", "REST APIs",
-  "JWT Auth", "Firebase", "Vercel", "Git",
+  "JWT Auth", "Firebase", "Git",
 ] as const;
 
 const SOCIAL_LINKS = [

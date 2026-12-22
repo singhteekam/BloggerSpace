@@ -16,7 +16,6 @@ export type CommentReply = {
 export type CommentItem = {
   _id: string;
   content: string;
-  userEmail: string | null;
   userName: string | null;
   profilePicture?: string;
   isAdmin?: boolean;

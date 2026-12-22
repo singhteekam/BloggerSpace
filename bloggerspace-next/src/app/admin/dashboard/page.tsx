@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import {
   ShieldCheck, FileText, Users, MessageSquare, Settings,
   ArrowRight, BookOpen, Globe, Clock3,
-  MessageCircleWarning, Bot, Loader2, Sparkles, Send, Map, RefreshCw, Gem,
+  MessageCircleWarning, Bot, Loader2, Sparkles, Map, RefreshCw, Gem, ListChecks,
 } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { adminApi } from "@/lib/api/admin";
@@ -82,6 +82,14 @@ function AdminOverview({ adminId }: { adminId: string }) {
         { label: `${pending.length} pending`, show: pending.length > 0 },
         { label: `${inReview.length} in review`, show: inReview.length > 0 },
       ],
+    },
+    {
+      href: "/admin/content-quality",
+      icon: <ListChecks className="size-5" />,
+      title: "Content Quality",
+      desc: "Label articles, compare and approve improved drafts, and archive or restore in bulk.",
+      accent: "bg-rose-500/10 text-rose-500",
+      badges: [],
     },
     {
       href: "/admin/manage/team",
@@ -290,29 +298,16 @@ function SitemapCard() {
 
 function AIWriteCard() {
   const [writingNext, setWritingNext] = useState(false);
-  const [publishingAll, setPublishingAll] = useState(false);
 
   const writeNext = async () => {
     setWritingNext(true);
     try {
       const res = await api.get("/api/autowrite/nextblog");
-      toast.success(res.data?.message ?? "Next AI blog written!");
+      toast.success(res.data?.message ?? "AI draft created. Review it before publishing.");
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Failed to write blog.") : "Error.");
     } finally {
       setWritingNext(false);
-    }
-  };
-
-  const publishAll = async () => {
-    setPublishingAll(true);
-    try {
-      const res = await api.get("/api/autowrite/autopublish");
-      toast.success(res.data?.message ?? "All AI blogs published!");
-    } catch (err) {
-      toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Failed to publish.") : "Error.");
-    } finally {
-      setPublishingAll(false);
     }
   };
 
@@ -324,17 +319,19 @@ function AIWriteCard() {
         </div>
         <div>
           <p className="font-semibold text-foreground">AI Blog Writer</p>
-          <p className="text-sm text-muted-foreground">Generate and publish AI-written blogs automatically.</p>
+          <p className="text-sm text-muted-foreground">Drafts the next topic. Nothing is published until you review and approve it.</p>
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <Button variant="outline" size="sm" className="gap-1.5" disabled={writingNext} onClick={writeNext}>
           {writingNext ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-          Write next AI blog
+          Write next AI draft
         </Button>
-        <Button size="sm" className="gap-1.5" disabled={publishingAll} onClick={publishAll}>
-          {publishingAll ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
-          Publish All
+        <Button asChild size="sm" className="gap-1.5">
+          <Link href="/admin/manage/adminblogs">
+            <FileText className="size-3.5" />
+            Review drafts
+          </Link>
         </Button>
       </div>
     </div>

@@ -12,9 +12,8 @@ import { PushListener } from "@/components/notifications/push-listener";
 import { siteConfig } from "@/lib/constants/site";
 import { websiteJsonLd, organizationJsonLd, personJsonLd } from "@/lib/utils/json-ld";
 import { BASE_KEYWORDS } from "@/lib/seo/page-metadata";
+import { ADSENSE_CLIENT_ID } from "@/lib/constants/adsense";
 import "./globals.css";
-
-import Script from 'next/script';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -44,15 +43,16 @@ export const metadata: Metadata = {
   },
   description: siteConfig.description,
   other: {
-    "google-adsense-account": "ca-pub-8423788364292375",
+    // Ownership tag only: it shows no ads. The ad script itself is loaded per page
+    // by <AdSenseScript />, never from this layout.
+    "google-adsense-account": ADSENSE_CLIENT_ID,
   },
   keywords: [...siteConfig.keywords, ...BASE_KEYWORDS],
   authors: [{ name: siteConfig.author.name, url: siteConfig.author.url }],
   creator: siteConfig.author.name,
   applicationName: siteConfig.name,
-  alternates: {
-    canonical: "/",
-  },
+  // No default canonical: every indexable page sets its own. A default of "/" here
+  // told search engines that any page without one was a copy of the homepage.
   icons: {
     icon: [{ url: "/brand/logo128x128.png", type: "image/png", sizes: "128x128" }],
     shortcut: "/brand/logo128x128.png",
@@ -108,17 +108,6 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${crimsonPro.variable} h-full antialiased`}
     >
-
-      <head>
-        <Script
-          id="adsense-script"
-          async
-          strategy="afterInteractive"
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8423788364292375"
-          crossOrigin="anonymous"
-        />
-      </head>
-
       <body className="min-h-full bg-background font-sans text-foreground">
         <script
           type="application/ld+json"
@@ -141,8 +130,13 @@ export default function RootLayout({
           <Footer />
           <ChatWidget />
         </Providers>
-        <Analytics />
-        <SpeedInsights />
+        {/* These endpoints only exist on Vercel; elsewhere they are failed requests. */}
+        {process.env.VERCEL && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
       </body>
     </html>
   );

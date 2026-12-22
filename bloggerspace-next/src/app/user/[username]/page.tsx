@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BadgeCheck, BookOpen, Users, Calendar, Mail, Star, TrendingUp, MessageSquare, Globe } from "lucide-react";
+import { BadgeCheck, BookOpen, Users, Calendar, Star, TrendingUp, MessageSquare, Globe } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { LinkedInIcon, GitHubIcon } from "@/components/icons/brand";
 import { ProfileBlogsList } from "@/components/user/profile-blogs-list";
@@ -30,6 +30,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     keywords: [profile.fullName, `${profile.fullName} blogs`, `@${profile.userName}`, "BloggerSpace author"],
     alternates: { canonical: path },
+    // A profile without published articles has nothing for a searcher.
+    ...(blogCount === 0 ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: `${title} · BloggerSpace`,
       description,
@@ -75,10 +77,6 @@ export default async function PublicProfilePage({ params }: Props) {
           )}
 
           <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground sm:justify-start">
-            <span className="flex items-center gap-1">
-              <Mail className="size-3" />
-              {profile.email}
-            </span>
             {profile.createdAt && (
               <span className="flex items-center gap-1">
                 <Calendar className="size-3" />

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import { Eye, Calendar, BadgeCheck, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -12,13 +12,15 @@ import { LiveViewCount } from "@/components/blog/live-view-count";
 import { ShareButtons } from "@/components/blog/share-buttons";
 import { NewsletterCta } from "@/components/blog/newsletter-cta";
 import { BlogSidebar } from "@/components/blog/blog-sidebar";
+import { AiDisclosure } from "@/components/blog/ai-disclosure";
+import { AdSenseScript } from "@/components/ads/adsense-script";
 import { FollowButton } from "@/components/user/follow-button";
 import { LiveFollowerCount } from "@/components/user/live-follower-count";
 import { UserAvatar } from "@/components/user/user-avatar";
-import { fetchBlogBySlug, fetchRelatedBlogs, fetchTopBlogs, fetchBlogs } from "@/lib/api/blogs";
+import { fetchBlogBySlug, fetchMergedInto, fetchRelatedBlogs, fetchTopBlogs, fetchBlogs } from "@/lib/api/blogs";
 import { fetchPublicProfile } from "@/lib/api/user";
 import { formatDate, htmlToText, readingTime, wrapTables } from "@/lib/utils/html";
-import { articleJsonLd, breadcrumbJsonLd } from "@/lib/utils/json-ld";
+import { articleAuthorName, articleJsonLd, breadcrumbJsonLd } from "@/lib/utils/json-ld";
 import { siteConfig } from "@/lib/constants/site";
 
 // ISR window for blog pages = 7 days (604800s).
@@ -42,11 +44,12 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const data = await fetchBlogBySlug(slug);
-  if (!data) return { title: "Post not found" };
+  // No robots/canonical here: the page component answers with a real 404.
+  if (!data) return { title: "Article not found" };
   const { blog } = data;
   const description = htmlToText(blog.content, 160);
-  const authorName = blog.authorDetails?.fullName ?? blog.authorDetails?.userName ?? "BloggerSpace";
-  const canonicalUrl = `${siteConfig.url}/blogs/${slug}`;
+  const authorName = articleAuthorName(blog);
+  const canonicalUrl = `${siteConfig.url}/blogs/${blog.slug}`;
   return {
     title: blog.title,
     description,
@@ -76,13 +79,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BlogDetailPage({ params }: Props) {
   const { slug } = await params;
   const data = await fetchBlogBySlug(slug);
-  if (!data) notFound();
+  if (!data) {
+    const target = await fetchMergedInto(slug);
+    if (target) permanentRedirect(`/blogs/${encodeURIComponent(target)}`);
+    notFound();
+  }
 
   const { blog } = data;
   const isAdminBlog = blog.status === "ADMIN_PUBLISHED";
-  const authorName = isAdminBlog
-    ? "Admin"
-    : (blog.authorDetails?.fullName ?? blog.authorDetails?.userName ?? "Anonymous");
+  const authorName = articleAuthorName(blog);
   const date = formatDate(blog.createdAt || blog.lastUpdatedAt);
   const shareUrl = `${siteConfig.url}/blogs/${blog.slug}`;
 
@@ -91,7 +96,8 @@ export default async function BlogDetailPage({ params }: Props) {
   const [related, topViewed, authorProfile] = await Promise.all([
     blog.blogId ? fetchRelatedBlogs(blog.blogId) : Promise.resolve([]),
     fetchTopBlogs(),
-    authorUserName ? fetchPublicProfile(authorUserName) : Promise.resolve(null),
+    // Only decorates the author card, so a failure here must not fail the article.
+    authorUserName ? fetchPublicProfile(authorUserName).catch(() => null) : Promise.resolve(null),
   ]);
 
   const ldArticle = articleJsonLd(blog);
@@ -103,6 +109,7 @@ export default async function BlogDetailPage({ params }: Props) {
 
   return (
     <main>
+      <AdSenseScript />
       <BlogViewTracker slug={blog.slug} blogId={blog.blogId} title={blog.title} category={blog.category} />
       <script
         type="application/ld+json"
@@ -173,6 +180,8 @@ export default async function BlogDetailPage({ params }: Props) {
                   ))}
                 </div>
               )}
+
+              <AiDisclosure origin={blog.contentOrigin} />
             </header>
 
             <Separator />

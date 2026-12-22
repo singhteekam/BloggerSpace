@@ -69,3 +69,20 @@ export const REVALIDATE = {
    */
   OG_IMAGE: 7 * DAY,
 } as const;
+
+/**
+ * Fetch tags the backend can expire on demand (POST /api/revalidate). Needed where
+ * one response is reused by many pages, so purging a single path is not enough.
+ */
+export const CACHE_TAGS = {
+  /** One article's data, shared by its page, its OG card and the legacy redirect. URL-encoded slug. */
+  blog: (encodedSlug: string) => `blog:${encodedSlug}`.slice(0, 256),
+  /** Listings, categories, tags, sitemap. Expired whenever any article changes. */
+  BLOG_INDEX: "blog-index",
+  /**
+   * "Trending" and "Related" lists inside every article page. Expiring this
+   * refreshes ALL article pages, so only archive/restore does it: a removed
+   * article must not stay linked from the others.
+   */
+  BLOG_LISTS: "blog-lists",
+} as const;

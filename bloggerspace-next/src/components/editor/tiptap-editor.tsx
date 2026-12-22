@@ -47,58 +47,15 @@ function extractSpecialTags(html: string): { tags: string; body: string } {
   return { tags: matches.join("\n"), body };
 }
 
-// ─── HTML prettifier ──────────────────────────────────────────────────────────
+// ─── HTML source view ─────────────────────────────────────────────────────────
+// Only adds line breaks between block tags. It must not re-indent: whitespace inside
+// <pre> is the reader's code, and a space around <strong> changes the sentence.
+const BLOCK_END = /(<\/(?:p|h[1-6]|ul|ol|li|blockquote|table|thead|tbody|tr|div|section|article|figure|details|summary)>|<hr\s*\/?>)[ \t]*(?=<)/gi;
 function formatHtml(html: string): string {
-  let depth = 0;
-  const indent = (n: number) => "  ".repeat(n);
-  const INLINE_TAGS = new Set([
-    "a", "abbr", "b", "bdi", "bdo", "br", "cite", "code", "data", "dfn",
-    "em", "i", "kbd", "mark", "q", "s", "samp", "small", "span", "strong",
-    "sub", "sup", "time", "u", "var", "wbr",
-  ]);
-  const VOID_TAGS = new Set([
-    "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
-    "meta", "param", "source", "track", "wbr",
-  ]);
-
-  // Tokenise: split into tags and text
-  const tokens = html.match(/(<[^>]+>|[^<]+)/g) ?? [];
-  const lines: string[] = [];
-
-  for (const token of tokens) {
-    const trimmed = token.trim();
-    if (!trimmed) continue;
-
-    if (!trimmed.startsWith("<")) {
-      // Text node
-      lines.push(indent(depth) + trimmed);
-      continue;
-    }
-
-    const isClosing = trimmed.startsWith("</");
-    const isSelfClosing = trimmed.endsWith("/>") || VOID_TAGS.has(
-      (trimmed.match(/^<(\w+)/)?.[1] ?? "").toLowerCase()
-    );
-    const tagName = (trimmed.match(/^<\/?(\w+)/)?.[1] ?? "").toLowerCase();
-    const isInline = INLINE_TAGS.has(tagName);
-
-    if (isInline) {
-      lines.push(indent(depth) + trimmed);
-      continue;
-    }
-
-    if (isClosing) {
-      depth = Math.max(0, depth - 1);
-      lines.push(indent(depth) + trimmed);
-    } else if (isSelfClosing) {
-      lines.push(indent(depth) + trimmed);
-    } else {
-      lines.push(indent(depth) + trimmed);
-      depth++;
-    }
-  }
-
-  return lines.join("\n");
+  return html
+    .split(/(<pre\b[\s\S]*?<\/pre>)/i)
+    .map((part, i) => (i % 2 ? `${part}\n` : part.replace(BLOCK_END, "$1\n")))
+    .join("");
 }
 
 // ─── HTML5 element preservation ──────────────────────────────────────────────

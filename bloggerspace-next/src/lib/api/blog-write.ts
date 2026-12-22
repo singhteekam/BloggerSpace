@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { ContentOrigin } from "@/types/blog";
 
 export type BlogForEdit = {
   _id: string;
@@ -8,6 +9,7 @@ export type BlogForEdit = {
   tags: string[];
   content: string;
   status: string;
+  contentOrigin?: ContentOrigin;
   authorDetails?: {
     fullName?: string;
     userName?: string;
@@ -24,6 +26,7 @@ export type BlogWritePayload = {
   tags: string[];
   userId: string;
   authorEmail: string;
+  aiAssisted?: boolean;
 };
 
 export type BlogEditPayload = {
@@ -32,6 +35,7 @@ export type BlogEditPayload = {
   content: string;
   category: string;
   tags: string[];
+  aiAssisted?: boolean;
 };
 
 export const blogWriteApi = {

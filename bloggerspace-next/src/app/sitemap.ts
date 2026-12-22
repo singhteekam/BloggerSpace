@@ -1,14 +1,14 @@
 import type { MetadataRoute } from "next";
 import { siteConfig } from "@/lib/constants/site";
-import { REVALIDATE } from "@/lib/constants/revalidate";
+import { CACHE_TAGS, REVALIDATE } from "@/lib/constants/revalidate";
+import { getOrThrow } from "@/lib/api/public-fetch";
 
 const BASE = siteConfig.url;
-const API = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000";
 
-// All publicly indexable pages. Auth/admin/reviewer/dashboard/maintenance routes
-// are intentionally excluded (they carry X-Robots-Tag: noindex).
+// Content and information pages only. Sign-in, sign-up, application forms and every
+// private area are left out: they are not pages a searcher should land on for content.
 const STATIC_ROUTES: MetadataRoute.Sitemap = [
-  { url: BASE,                          changeFrequency: "daily",   priority: 1.0, lastModified: new Date() },
+  { url: BASE,                          changeFrequency: "daily",   priority: 1.0 },
   { url: `${BASE}/blogs`,               changeFrequency: "hourly",  priority: 0.9 },
   { url: `${BASE}/adminblogs`,          changeFrequency: "daily",   priority: 0.8 },
   { url: `${BASE}/community`,           changeFrequency: "hourly",  priority: 0.8 },
@@ -16,57 +16,46 @@ const STATIC_ROUTES: MetadataRoute.Sitemap = [
   { url: `${BASE}/about`,               changeFrequency: "monthly", priority: 0.6 },
   { url: `${BASE}/guidelines`,          changeFrequency: "monthly", priority: 0.5 },
   { url: `${BASE}/aboutdeveloper`,      changeFrequency: "monthly", priority: 0.5 },
-  // Public landing / conversion pages worth ranking
-  { url: `${BASE}/signup`,                       changeFrequency: "monthly", priority: 0.6 },
-  { url: `${BASE}/login`,                        changeFrequency: "monthly", priority: 0.5 },
-  { url: `${BASE}/bloggerspace/apply-reviewer`,  changeFrequency: "monthly", priority: 0.5 },
-  { url: `${BASE}/forgotpassword`,               changeFrequency: "yearly",  priority: 0.3 },
+  { url: `${BASE}/contact`,             changeFrequency: "yearly",  priority: 0.5 },
   { url: `${BASE}/privacypolicy`,       changeFrequency: "yearly",  priority: 0.3 },
   { url: `${BASE}/termsandconditions`,  changeFrequency: "yearly",  priority: 0.3 },
 ];
 
-async function fetchAllBlogSlugs(): Promise<{ slug: string; lastModified?: Date }[]> {
+const CACHE = { revalidate: REVALIDATE.SITEMAP, tags: [CACHE_TAGS.BLOG_INDEX] };
+
+// At request time a backend outage throws, so Next keeps serving the last good
+// sitemap instead of replacing it with one that has lost every article. A build
+// has no earlier copy to keep and must not fail, so there it continues without.
+async function list<T>(path: string): Promise<T[]> {
   try {
-    const res = await fetch(`${API}/api/blogs/sitemap`, {
-      next: { revalidate: REVALIDATE.SITEMAP },
-    });
-    if (!res.ok) return [];
-    const blogs: { slug: string; lastUpdatedAt?: string }[] = await res.json();
-    return blogs.map((b) => ({
-      slug: b.slug,
-      lastModified: b.lastUpdatedAt ? new Date(b.lastUpdatedAt) : undefined,
-    }));
-  } catch {
-    return [];
+    const data = await getOrThrow<T[]>(path, CACHE);
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    if (process.env.NEXT_PHASE === "phase-production-build") return [];
+    throw error;
   }
+}
+
+async function fetchAllBlogSlugs(): Promise<{ slug: string; lastModified?: Date }[]> {
+  const blogs = await list<{ slug: string; lastUpdatedAt?: string }>("/api/blogs/sitemap");
+  return blogs.map((b) => ({
+    slug: b.slug,
+    lastModified: b.lastUpdatedAt ? new Date(b.lastUpdatedAt) : undefined,
+  }));
 }
 
 async function fetchAllAuthorUsernames(): Promise<string[]> {
-  try {
-    const res = await fetch(`${API}/api/blogs/authors/sitemap`, {
-      next: { revalidate: REVALIDATE.SITEMAP },
-    });
-    if (!res.ok) return [];
-    const authors: { userName: string }[] = await res.json();
-    return authors.map((a) => a.userName).filter(Boolean);
-  } catch {
-    return [];
-  }
+  const authors = await list<{ userName: string }>("/api/blogs/authors/sitemap");
+  return authors.map((a) => a.userName).filter(Boolean);
 }
 
 async function fetchAllCommunityPostSlugs(): Promise<{ id: string; slug: string }[]> {
-  try {
-    const res = await fetch(`${API}/api/community/sitemap`, {
-      next: { revalidate: REVALIDATE.SITEMAP },
-    });
-    if (!res.ok) return [];
-    const posts: { communityPostId: string; communityPostSlug: string }[] = await res.json();
-    return posts
-      .filter((p) => p.communityPostId && p.communityPostSlug)
-      .map((p) => ({ id: p.communityPostId, slug: p.communityPostSlug }));
-  } catch {
-    return [];
-  }
+  const posts = await list<{ communityPostId: string; communityPostSlug: string }>(
+    "/api/community/sitemap",
+  );
+  return posts
+    .filter((p) => p.communityPostId && p.communityPostSlug)
+    .map((p) => ({ id: p.communityPostId, slug: p.communityPostSlug }));
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

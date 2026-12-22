@@ -72,8 +72,8 @@ export default function OgImage() {
             {siteConfig.tagline}
           </div>
           <div style={{ fontSize: "28px", color: "#cbd5e1", lineHeight: 1.4, maxWidth: "980px" }}>
-            Every post reviewed by a real person before it goes live — thoughtful writing on
-            technology, careers, and ideas.
+            Articles on technology, careers, and ideas. Community submissions are reviewed before they
+            are published.
           </div>
         </div>
 

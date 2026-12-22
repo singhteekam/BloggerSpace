@@ -4,7 +4,7 @@ export const siteConfig = {
   shortName: "BloggerSpace",
   tagline: "Write. Get reviewed. Get read.",
   description:
-    "BloggerSpace by Teekam Singh — a blogging platform that pairs every post with a real reviewer before publish. A quieter corner of the internet for thoughtful writing on technology, careers, and ideas.",
+    "BloggerSpace by Teekam Singh: articles on technology, careers, and ideas from community writers. Community submissions are reviewed before they are published.",
   url: process.env.NEXT_PUBLIC_FRONTEND_URL ?? "https://singhteekam.in",
   ogImage: "/opengraph-image", // generated 1200×630 card (app/opengraph-image.tsx)
   author: {

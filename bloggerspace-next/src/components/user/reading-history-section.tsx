@@ -18,6 +18,16 @@ function fmt(ts: string) {
   }
 }
 
+// Articles that left the site stay in the history, but do not link to a 404.
+function HistoryRow({ href, children }: { href?: string; children: React.ReactNode }) {
+  if (!href) return <div className="flex items-center gap-3 px-5 py-3 opacity-70">{children}</div>;
+  return (
+    <Link href={href} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/50">
+      {children}
+    </Link>
+  );
+}
+
 export function ReadingHistorySection({ enabled }: { enabled: boolean }) {
   const { data, isLoading } = useQuery({
     queryKey: ["reading-history"],
@@ -52,11 +62,7 @@ export function ReadingHistorySection({ enabled }: { enabled: boolean }) {
       ) : (
         <div className="divide-y divide-border">
           {history.map((h, i) => (
-            <Link
-              key={`${h.slug}-${i}`}
-              href={`/blogs/${h.slug}`}
-              className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/50"
-            >
+            <HistoryRow key={`${h.slug}-${i}`} href={h.available === false ? undefined : `/blogs/${h.slug}`}>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground">{h.title}</p>
                 <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
@@ -65,10 +71,13 @@ export function ReadingHistorySection({ enabled }: { enabled: boolean }) {
                     <Clock className="size-3" />
                     {fmt(h.readAt)}
                   </span>
+                  {h.available === false && <span>No longer available</span>}
                 </p>
               </div>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            </Link>
+              {h.available !== false && (
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              )}
+            </HistoryRow>
           ))}
         </div>
       )}

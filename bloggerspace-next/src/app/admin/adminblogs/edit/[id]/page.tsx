@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { TagsInput } from "@/components/blog/tags-input";
+import { AiApprovalFields, isApprovalNoteReady } from "@/components/admin/ai-approval-fields";
 import { BLOG_CATEGORIES } from "@/lib/utils/blogCategories";
 
 function toSlug(title: string) {
@@ -54,6 +55,9 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
   const [publishing, setPublishing] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  // Declared here or already stored on the article (then it stays recorded).
+  const [aiUsed, setAiUsed] = useState(false);
+  const [approvalNote, setApprovalNote] = useState("");
   const [discardOpen, setDiscardOpen] = useState(false);
   const [discarding, setDiscarding] = useState(false);
 
@@ -83,6 +87,12 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
   const contentKb = (contentBytes / 1024).toFixed(1);
   const sizeWarning = contentBytes > 200 * 1024;
 
+  const aiRecorded = !!blog?.contentOrigin;
+  // Saving a live article as a draft would take it off the site, so that action
+  // is only offered for unpublished ones. Archived articles are read-only.
+  const isLive = blog?.status === "PUBLISHED" || blog?.status === "ADMIN_PUBLISHED";
+  const isArchived = blog?.status === "ARCHIVED";
+
   const authorName = blog?.authorDetails?.fullName || blog?.authorDetails?.email || "Admin";
 
 
@@ -95,6 +105,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
     try {
       const res = await blogWriteApi.generateAI(title.trim());
       setContent(res.data.html);
+      setAiUsed(true);
       setEditorKey((k) => k + 1);
       toast.success("AI content generated! Review before publishing.");
     } catch {
@@ -110,6 +121,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
     content,
     category: category === "Other" ? otherCategory.trim() : category,
     tags,
+    aiAssisted: aiUsed || undefined,
   });
 
   const handleSaveDraft = async () => {
@@ -135,10 +147,14 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
       toast.error("Please specify your custom category.");
       return;
     }
+    if ((aiUsed || aiRecorded) && !isApprovalNoteReady(approvalNote)) {
+      toast.error("Write what you checked before publishing AI-assisted content.");
+      return;
+    }
     setPublishing(true);
     try {
-      await adminApi.publishAdminBlogEdit(blogId, adminId, payload());
-      toast.success("Blog published!");
+      await adminApi.publishAdminBlogEdit(blogId, adminId, { ...payload(), approvalNote });
+      toast.success(isLive ? "Live article updated." : "Blog published!");
       router.push("/admin/manage/adminblogs");
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Publish failed.") : "Error.");
@@ -167,7 +183,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
   }, [adminId, blogId, title, slug, category, otherCategory, tags, content]);
 
   const { autoSaveStatus } = useAutoSave(autoSaveFn, [title, slug, category, tags, content], {
-    canSave: !!title.trim() && !loadingBlog,
+    canSave: !!title.trim() && !loadingBlog && !isLive && !isArchived,
   });
 
   if (loadingBlog) return <EditorSkeleton />;
@@ -297,15 +313,32 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
             </div>
           </div>
 
+          <AiApprovalFields
+            aiUsed={aiUsed}
+            onAiUsedChange={setAiUsed}
+            recorded={aiRecorded}
+            note={approvalNote}
+            onNoteChange={setApprovalNote}
+          />
+
+          {isArchived && (
+            <p className="text-sm text-muted-foreground">
+              This article is archived. Restore it before making changes.
+            </p>
+          )}
+
           {/* Actions */}
           <div className="flex flex-wrap gap-3 pt-2 border-t border-border">
-            <Button variant="outline" size="sm" className="gap-1.5" disabled={saving} onClick={handleSaveDraft}>
-              {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}Save as Draft
+            {!isLive && (
+              <Button variant="outline" size="sm" className="gap-1.5" disabled={saving || isArchived} onClick={handleSaveDraft}>
+                {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}Save as Draft
+              </Button>
+            )}
+            <Button size="sm" className="gap-1.5" disabled={publishing || isArchived} onClick={handlePublish}>
+              {publishing ? <Loader2 className="size-3.5 animate-spin" /> : <Globe className="size-3.5" />}
+              {isLive ? "Update live article" : "Publish"}
             </Button>
-            <Button size="sm" className="gap-1.5" disabled={publishing} onClick={handlePublish}>
-              {publishing ? <Loader2 className="size-3.5 animate-spin" /> : <Globe className="size-3.5" />}Publish
-            </Button>
-            <Button variant="ghost" size="sm" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => setDiscardOpen(true)}>
+            <Button variant="ghost" size="sm" className="gap-1.5 text-destructive hover:text-destructive" disabled={isArchived} onClick={() => setDiscardOpen(true)}>
               <FileMinus className="size-3.5" />Discard
             </Button>
           </div>

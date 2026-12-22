@@ -42,6 +42,8 @@ export type ReviewRecord = {
   LastUpdatedAt?: string;
 };
 
+export type ContentOrigin = "AI_GENERATED" | "AI_ASSISTED";
+
 export type Blog = {
   _id: string;
   blogId: number;
@@ -57,6 +59,8 @@ export type Blog = {
   comments: BlogComment[];
   createdAt: string;
   lastUpdatedAt: string;
+  /** How AI was used, when known. Unset = not recorded (NOT "written by hand"). */
+  contentOrigin?: ContentOrigin;
   feedbackToAuthor?: ReviewFeedback[];
   reviewedBy?: ReviewRecord[];
   gems?: {

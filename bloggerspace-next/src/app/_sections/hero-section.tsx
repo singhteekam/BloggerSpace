@@ -42,8 +42,8 @@ export function HeroSection({ totalBlogs }: { totalBlogs: number }) {
 
         <FadeIn delay={0.3}>
           <p className="max-w-xl text-balance text-base leading-7 text-muted-foreground sm:text-lg">
-            {siteConfig.name} pairs every post with a real reviewer before publish — a quieter
-            corner of the internet for thoughtful writing on technology, careers, and ideas.
+            {siteConfig.name} is a place to read and write about technology, careers, and ideas.
+            Community articles are reviewed before they are published.
           </p>
         </FadeIn>
 

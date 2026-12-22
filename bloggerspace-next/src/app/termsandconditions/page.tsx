@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata({
   keywords: ["terms and conditions", "terms of service", "user agreement"],
 });
 
-const LAST_UPDATED = "2 June 2026";
+const LAST_UPDATED = "22 December 2026";
 
 const SECTIONS = [
   {
@@ -35,8 +35,8 @@ const SECTIONS = [
     body: `You agree not to: (a) post content that is defamatory, obscene, harassing, or hateful; (b) impersonate another person or entity; (c) attempt to gain unauthorised access to the Service or its systems; (d) use automated tools to scrape, crawl, or harvest data without permission; (e) post spam, pyramid schemes, or unsolicited commercial promotions; (f) violate any applicable law or regulation.`,
   },
   {
-    title: "6. Review process",
-    body: `Submitted posts are subject to human review before publication. We reserve the right to approve, request changes to, or decline any submitted post at our discretion. A declined post does not mean you cannot resubmit an improved version. Reviewers are volunteers and community members bound by their own code of conduct.`,
+    title: "6. Review, moderation, and AI tools",
+    body: `Articles submitted by users are reviewed before publication. We may approve, ask for changes to, or decline any article, and you may submit an improved version. We may later withdraw a published article from public view if it no longer meets our guidelines. Comments and community posts appear without prior review, and we may remove them. If you used AI tools to write an article, you must say so when you submit it. Our Editorial Guidelines, which include our AI policy, are part of these terms.`,
   },
   {
     title: "7. Intellectual property",
@@ -44,7 +44,7 @@ const SECTIONS = [
   },
   {
     title: "8. Disclaimers",
-    body: `The Service is provided "as is" without warranty of any kind. We do not guarantee uninterrupted access, error-free operation, or that published content is accurate. Opinions expressed in user-published posts are those of the authors and do not represent the views of ${siteConfig.name}. Optional email and browser push notifications are provided on a best-effort basis; we do not guarantee their timely delivery, and you can disable them at any time from your settings.`,
+    body: `The Service is provided "as is" without warranty of any kind. We do not guarantee uninterrupted access, error-free operation, or that published content is accurate. Articles are general information, not professional, legal, financial, or medical advice. Opinions expressed in user-published posts are those of the authors and do not represent the views of ${siteConfig.name}. The Service may show third-party advertising; we do not endorse or control the advertised products or sites. Optional email and browser push notifications are provided on a best-effort basis; we do not guarantee their timely delivery, and you can disable them at any time from your settings.`,
   },
   {
     title: "9. Limitation of liability",

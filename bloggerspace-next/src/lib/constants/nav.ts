@@ -16,6 +16,7 @@ import {
   MessageSquare,
   BarChart2,
   Wrench,
+  ListChecks,
 } from "lucide-react";
 
 export type NavItem = {
@@ -28,7 +29,7 @@ export type NavItem = {
 
 export const primaryNav: NavItem[] = [
   { title: "Browse", href: "/blogs", icon: Compass, description: "Discover blogs from the community" },
-  { title: "Admin Picks", href: "/adminblogs", icon: Shield, description: "Handpicked by the admin team" },
+  { title: "From the admin", href: "/adminblogs", icon: Shield, description: "Published by BloggerSpace" },
   { title: "Community", href: "/community", icon: Users, description: "Discussions & posts" },
   { title: "Write", href: "/bloggerspace/newblog", icon: Pencil, description: "Start a new blog", authRequired: true },
 ];
@@ -56,6 +57,7 @@ export const reviewerMenuNav: NavItem[] = [
 /** Admin dropdown items */
 export const adminMenuNav: NavItem[] = [
   { title: "Admin Panel", href: "/admin/dashboard", icon: ShieldCheck },
+  { title: "Content Quality", href: "/admin/content-quality", icon: ListChecks },
   { title: "Analytics",   href: "/admin/analytics",  icon: BarChart2 },
   { title: "Redemptions", href: "/admin/redemptions", icon: Gift },
   { title: "Reviews", href: "/admin/reviews", icon: MessageSquare },
@@ -70,14 +72,16 @@ export const adminMenuNav: NavItem[] = [
 export const footerNav = {
   product: [
     { title: "Browse blogs", href: "/blogs" },
-    { title: "Admin Picks", href: "/adminblogs" },
+    { title: "From the admin", href: "/adminblogs" },
     { title: "Community", href: "/community" },
     { title: "Reviews", href: "/reviews" },
   ],
   company: [
     { title: "About", href: "/about" },
     { title: "About the developer", href: "/aboutdeveloper" },
-    { title: "Writing guidelines", href: "/guidelines" },
+    { title: "Editorial guidelines", href: "/guidelines" },
+    { title: "AI policy", href: "/guidelines#ai-policy" },
+    { title: "Contact", href: "/contact" },
   ],
   legal: [
     { title: "Privacy Policy", href: "/privacypolicy" },

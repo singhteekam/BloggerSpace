@@ -31,7 +31,7 @@ export default function AdminMaintenancePage() {
           Controlled by an environment variable
         </p>
         <p className="text-sm text-muted-foreground">
-          Maintenance mode is now toggled from your hosting (Vercel) environment variables — not
+          Maintenance mode is now toggled from your hosting environment variables — not
           from this panel — so the site never has to poll the backend for it.
         </p>
         <div className="mt-4 space-y-2">
@@ -45,7 +45,7 @@ export default function AdminMaintenancePage() {
           </div>
         </div>
         <p className="mt-4 text-xs text-muted-foreground">
-          After changing the variable in Vercel, redeploy (or it applies on the next deployment) for
+          After changing the variable, redeploy (or it applies on the next deployment) for
           it to take effect.
         </p>
       </div>

@@ -43,7 +43,6 @@ export const BASE_KEYWORDS = [
   "content writing platform",
   "article publishing platform",
   "reviewed blogs",
-  "peer reviewed blog posts",
   "quality blogs",
   "read blogs",
   "read articles online",

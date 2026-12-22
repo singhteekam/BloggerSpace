@@ -113,12 +113,19 @@ export default function SavedBlogsPage() {
                 <div className="mb-1">
                   <Badge variant="secondary" className="text-xs">{blog.category}</Badge>
                 </div>
-                <Link
-                  href={`/blogs/${blog.slug}`}
-                  className="font-medium text-foreground hover:text-primary transition-colors line-clamp-1"
-                >
-                  {blog.title}
-                </Link>
+                {blog.available === false ? (
+                  <>
+                    <p className="font-medium text-muted-foreground line-clamp-1">{blog.title}</p>
+                    <p className="text-xs text-muted-foreground">This article is no longer available.</p>
+                  </>
+                ) : (
+                  <Link
+                    href={`/blogs/${blog.slug}`}
+                    className="font-medium text-foreground hover:text-primary transition-colors line-clamp-1"
+                  >
+                    {blog.title}
+                  </Link>
+                )}
                 {blog.tags?.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {blog.tags.slice(0, 3).map((tag) => (
@@ -134,9 +141,11 @@ export default function SavedBlogsPage() {
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                <Button asChild variant="outline" size="sm">
-                  <Link href={`/blogs/${blog.slug}`}>Read</Link>
-                </Button>
+                {blog.available !== false && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/blogs/${blog.slug}`}>Read</Link>
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"

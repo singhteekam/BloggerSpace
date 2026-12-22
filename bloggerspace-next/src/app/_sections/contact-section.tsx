@@ -7,17 +7,20 @@ import { GitHubIcon } from "@/components/icons/brand-icons";
 import { CONTACT_LOOKING_FOR } from "@/lib/constants/home";
 import { ContactForm } from "./contact-form";
 
-export function ContactSection() {
+/** `asPage` makes the heading the page's h1 (used by /contact). */
+export function ContactSection({ asPage = false }: { asPage?: boolean }) {
+  const Heading = asPage ? "h1" : "h2";
   return (
     <section id="contact" className="bg-muted/30 py-20">
       <div className="mx-auto max-w-5xl px-6">
         <ScrollReveal className="mb-12 text-center">
           <Badge variant="secondary" className="mb-4">Contact us</Badge>
-          <h2 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
-            Get in touch
-          </h2>
+          <Heading className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+            {asPage ? "Contact BloggerSpace" : "Get in touch"}
+          </Heading>
           <p className="mx-auto mt-4 max-w-md text-balance text-muted-foreground">
-            Found a bug? Have a suggestion? Want to collaborate? We&apos;d love to hear from you.
+            Found a mistake or a bug? Have a suggestion? Messages go straight to Teekam Singh, who runs
+            this site.
           </p>
         </ScrollReveal>
 

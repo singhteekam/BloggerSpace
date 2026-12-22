@@ -593,3 +593,31 @@ a img, button img, [role="button"] img {
     pointer-events: none;
   }
 }
+
+/* ─── Quiz articles ("JavaScript Code Snippets") ──────────────────────────── */
+@layer components {
+  .blog-prose .question-card {
+    margin: 1.5em 0;
+    padding: 1.25em;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--card);
+
+    h3 { margin-top: 0; }
+    pre { margin: 0.75em 0; }
+  }
+  .blog-prose .question-card .options {
+    list-style: none;
+    padding-left: 0;
+
+    li { list-style: none; margin: 0.25em 0; }
+    input { margin-right: 0.5em; accent-color: var(--primary); }
+    li:has(input[checked]) { font-weight: 600; color: var(--primary); }
+  }
+  .blog-prose .question-card .explanation {
+    margin-top: 0.75em;
+    padding-top: 0.75em;
+    border-top: 1px solid var(--border);
+    font-size: 0.95em;
+  }
+}

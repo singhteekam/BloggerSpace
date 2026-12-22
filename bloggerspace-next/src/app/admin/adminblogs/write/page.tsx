@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { TagsInput } from "@/components/blog/tags-input";
+import { AiApprovalFields, isApprovalNoteReady } from "@/components/admin/ai-approval-fields";
 
 function toSlug(title: string) {
   return title.toLowerCase().replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-").replace(/-+/g, "-");
@@ -46,6 +47,9 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
   const [publishing, setPublishing] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  // Declared here or already stored on the article (then it stays recorded).
+  const [aiUsed, setAiUsed] = useState(false);
+  const [approvalNote, setApprovalNote] = useState("");
   const draftIdRef = useRef<string | undefined>(undefined);
 
   const contentBytes = new Blob([content]).size;
@@ -62,6 +66,7 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
     try {
       const res = await blogWriteApi.generateAI(title.trim());
       setContent(res.data.html);
+      setAiUsed(true);
       setEditorKey((k) => k + 1);
       toast.success("AI content generated! Review before publishing.");
     } catch {
@@ -79,6 +84,7 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
     content,
     category: effectiveCategory(),
     tags,
+    aiAssisted: aiUsed || undefined,
   });
 
   const handleSaveDraft = async () => {
@@ -105,12 +111,16 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
       toast.error("Please specify your custom category.");
       return;
     }
+    if (aiUsed && !isApprovalNoteReady(approvalNote)) {
+      toast.error("Write what you checked before publishing AI-assisted content.");
+      return;
+    }
     setPublishing(true);
     try {
       if (draftIdRef.current) {
-        await adminApi.publishAdminBlogEdit(draftIdRef.current, adminId, payload());
+        await adminApi.publishAdminBlogEdit(draftIdRef.current, adminId, { ...payload(), approvalNote });
       } else {
-        await adminApi.createAdminBlog(adminId, payload());
+        await adminApi.createAdminBlog(adminId, { ...payload(), approvalNote });
       }
       toast.success("Blog published!");
       router.push("/admin/manage/adminblogs");
@@ -236,6 +246,14 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
               </Button>
             </div>
           </div>
+
+          <AiApprovalFields
+            aiUsed={aiUsed}
+            onAiUsedChange={setAiUsed}
+            recorded={false}
+            note={approvalNote}
+            onNoteChange={setApprovalNote}
+          />
 
           {/* Actions */}
           <div className="flex flex-wrap gap-3 pt-2 border-t border-border">

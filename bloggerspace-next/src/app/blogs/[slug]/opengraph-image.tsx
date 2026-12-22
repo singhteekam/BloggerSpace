@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { fetchBlogBySlug } from "@/lib/api/blogs";
 import { siteConfig } from "@/lib/constants/site";
+import { articleAuthorName } from "@/lib/utils/json-ld";
 
 // Cache the generated card for 7 days (604800s). Without this, the uncached blog
 // fetch makes the image DYNAMIC → it regenerates on every social/crawler fetch,
@@ -17,10 +18,7 @@ export default async function OgImage({ params }: { params: Promise<{ slug: stri
   const { slug } = await params;
   const data = await fetchBlogBySlug(slug);
   const title = data?.blog.title ?? siteConfig.name;
-  const author =
-    data?.blog.authorDetails?.fullName ??
-    data?.blog.authorDetails?.userName ??
-    "BloggerSpace";
+  const author = data ? articleAuthorName(data.blog) : siteConfig.name;
   const category = data?.blog.category ?? "";
 
   return new ImageResponse(

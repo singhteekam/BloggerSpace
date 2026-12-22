@@ -13,6 +13,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { useAdminConfig } from "@/hooks/use-admin-config";
+import { isApprovalNoteReady, MIN_APPROVAL_NOTE } from "@/components/admin/ai-approval-fields";
 import { adminApi, type GemsInfo, type ReviewHistoryEntry } from "@/lib/api/admin";
 import { GemsDialog } from "@/components/admin/gems-dialog";
 import { ReviewHistoryTimeline } from "@/components/admin/review-history-timeline";
@@ -147,6 +148,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
 
   const handlePublish = async () => {
     if (rating === 0) { toast.error("Please give a rating before publishing."); return; }
+    if (!isApprovalNoteReady(remarks)) { toast.error("Write what you checked before publishing."); return; }
     if (!user || !title || !category || !content) return;
     if (category === "Other" && !otherCategory.trim()) {
       toast.error("Please specify your custom category.");
@@ -161,7 +163,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
         category,
         tags,
         rating,
-        reviewRemarks: remarks || "Approved by admin.",
+        reviewRemarks: remarks.trim(),
         userId: user._id,
         role: "Admin",
         email: user.email,
@@ -306,19 +308,23 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
                 </div>
               </div>
               <div>
-                <p className="mb-1.5 text-sm font-medium">Review remarks (optional)</p>
+                <label htmlFor="reviewRemarks" className="mb-1.5 block text-sm font-medium">Review remarks *</label>
                 <textarea
+                  id="reviewRemarks"
                   rows={3}
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  placeholder="Final notes for the author…"
+                  placeholder="What you checked, and any notes for the author…"
                   className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring placeholder:text-muted-foreground"
                 />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Required, at least {MIN_APPROVAL_NOTE} characters. Stored as your editorial approval.
+                </p>
               </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-              <Button size="sm" disabled={isPublishing || rating === 0} onClick={handlePublish} className="gap-1.5">
+              <Button size="sm" disabled={isPublishing || rating === 0 || !isApprovalNoteReady(remarks)} onClick={handlePublish} className="gap-1.5">
                 {isPublishing ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCheck className="size-3.5" />}
                 Publish
               </Button>

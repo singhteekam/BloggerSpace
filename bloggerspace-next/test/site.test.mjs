@@ -1,0 +1,170 @@
+// What a crawler receives: status codes, redirects, sitemap, canonicals, ads.
+// Run `npm run test:build` first.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import test, { after, before } from "node:test";
+import { createStub, FRONTEND_URL, testEnv } from "./helpers/stub-backend.mjs";
+
+const PORT = 3055;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const AD_SCRIPT = /<script[^>]+pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-8423788364292375[^>]*>/g;
+const stub = createStub();
+let next;
+
+const get = (path) => fetch(ORIGIN + path, { redirect: "manual" });
+const status = async (path) => (await get(path)).status;
+const html = async (path) => (await get(path)).text();
+const adScripts = (page) => (page.match(AD_SCRIPT) ?? []).length;
+
+before(async () => {
+  assert.ok(existsSync(".next/STUB_BUILD"), "Run `npm run test:build` first.");
+  await stub.start();
+  next = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env: testEnv });
+  for (let i = 0; i < 120; i++) {
+    try { await fetch(`${ORIGIN}/ads.txt`); return; } catch { await new Promise((r) => setTimeout(r, 500)); }
+  }
+  throw new Error("next start did not answer");
+});
+after(async () => { next?.kill(); await stub.stop(); });
+
+test("public pages answer 200", async () => {
+  for (const path of ["/", "/blogs", "/blogs?page=2", "/blogs?category=Testing", "/blogs/published-1", "/adminblogs",
+    "/user/testauthor", "/community", "/community/123456/a-question", "/about", "/contact", "/guidelines",
+    "/privacypolicy", "/termsandconditions", "/reviews", "/login"]) {
+    assert.equal(await status(path), 200, path);
+  }
+});
+
+test("missing and archived content answers a real 404", async () => {
+  for (const path of ["/blogs/no-such-article", "/blogs/archived-article", "/user/nobody", "/community/1/no-such-post",
+    "/blogs?page=9999", "/blogs?page=abc", "/blogs?page=0", "/blogs?category=Unknown", "/blogs?tag=unknown",
+    "/no-such-page", "/no/such/page"]) {
+    assert.equal(await status(path), 404, path);
+  }
+});
+
+test("the 404 page helps, is not indexable and has no ads", async () => {
+  for (const path of ["/blogs/no-such-article", "/no-such-page", "/no/such/page"]) {
+    const page = await html(path);
+    assert.match(page, /name="robots" content="noindex/, path);
+    assert.doesNotMatch(page, /name="robots" content="index/, path);
+    assert.equal(adScripts(page), 0, path);
+  }
+  // Unmatched URLs are fully server-rendered. When a page calls notFound(), Next
+  // sends the 404 status with a shell and the browser renders the same component.
+  const page = await html("/no/such/page");
+  assert.match(page, /find that page/);
+  for (const href of ["/blogs", "/community", "/guidelines", "/about"]) assert.ok(page.includes(`href="${href}"`), href);
+});
+
+test("a backend outage is an error, never a 404 or an empty listing", async () => {
+  stub.state.down = true;
+  try {
+    assert.equal(await status("/blogs/never-requested-before"), 500);
+    assert.equal(await status("/never-requested-legacy"), 500);
+    assert.equal(await status("/blogs?q=outage"), 500);
+  } finally { stub.state.down = false; }
+  assert.equal(await status("/blogs/never-requested-before"), 404, "the failure must not be cached");
+});
+
+test("legacy article URLs move once and permanently", async () => {
+  const res = await get("/published-2");
+  assert.equal(res.status, 308);
+  assert.equal(new URL(res.headers.get("location"), ORIGIN).pathname, "/blogs/published-2");
+  assert.equal(await status("/blogs/published-2"), 200);
+  assert.equal(await status("/archived-article"), 404);
+  stub.state.hits.length = 0;
+  assert.equal(await status("/wp-login.php"), 404);
+  assert.deepEqual(stub.state.hits.filter((h) => h.includes("wp-login")), []);
+});
+
+test("a community post has one address", async () => {
+  const res = await get("/community/999/a-question");
+  assert.equal(res.status, 308);
+  assert.equal(new URL(res.headers.get("location"), ORIGIN).pathname, "/community/123456/a-question");
+});
+
+test("canonicals and robots", async () => {
+  const canonical = (page) => page.match(/<link rel="canonical" href="([^"]+)"/)?.[1].replaceAll("&amp;", "&");
+  for (const [path, want] of [
+    ["/", FRONTEND_URL], ["/blogs", "/blogs"], ["/blogs?page=2", "/blogs?page=2"], ["/blogs/published-1", "/blogs/published-1"],
+    ["/community/123456/a-question", "/community/123456/a-question"], ["/contact", "/contact"],
+  ]) {
+    const got = canonical(await html(path));
+    assert.equal(got?.replace(/\/$/, ""), want.startsWith("http") ? want : FRONTEND_URL + want, path);
+  }
+  assert.doesNotMatch(await html("/blogs?page=2"), /name="robots" content="noindex/);
+  for (const path of ["/blogs?q=article", "/blogs?category=Testing"]) {
+    assert.match(await html(path), /name="robots" content="noindex, follow"/, path);
+  }
+  assert.match((await get("/forgotpassword")).headers.get("x-robots-tag"), /noindex/);
+});
+
+test("listing pages link to each other and to articles", async () => {
+  const page = await html("/blogs");
+  assert.match(page, /<a[^>]+href="\/blogs\?page=2"/);
+  assert.match(page, /<a[^>]+href="\/blogs\/published-1"/);
+  assert.match(await html("/blogs?page=2"), /<a[^>]+href="\/blogs"[^>]*aria-label="Page 1"|<a[^>]+aria-label="Page 1"[^>]*href="\/blogs"/);
+  assert.match(await html("/"), /<a[^>]+href="\/blogs\/published-1"/);
+});
+
+test("the sitemap lists public content only", async () => {
+  const xml = await html("/sitemap.xml");
+  for (const path of ["/blogs/published-1", "/blogs/published-8", "/contact", "/user/testauthor", "/community/123456/a-question"]) {
+    assert.ok(xml.includes(`<loc>${FRONTEND_URL}${path}</loc>`), path);
+  }
+  assert.doesNotMatch(xml, /archived-article|\/login|\/signup|\/forgotpassword|\/admin\/|\/bloggerspace\//);
+});
+
+test("ads.txt is served as text with our publisher", async () => {
+  const res = await get("/ads.txt");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type"), /^text\/plain/);
+  assert.equal((await res.text()).trim(), "google.com, pub-8423788364292375, DIRECT, f08c47fec0942fa0");
+});
+
+test("the ad script loads once on content pages and nowhere else", async () => {
+  for (const path of ["/", "/blogs", "/blogs/published-1", "/adminblogs"]) assert.equal(adScripts(await html(path)), 1, path);
+  for (const path of ["/login", "/signup", "/forgotpassword", "/contact", "/privacypolicy", "/admin/login", "/admin/dashboard",
+    "/bloggerspace/profile", "/reviewer/dashboard", "/community", "/blogs?q=zzzz", "/no-such-page"]) {
+    assert.equal(adScripts(await html(path)), 0, path);
+  }
+});
+
+test("AI use is disclosed where it was recorded", async () => {
+  assert.match(await html("/blogs/published-8"), /drafted with an AI tool/);
+  assert.doesNotMatch(await html("/blogs/published-1"), /drafted with an AI tool/);
+});
+
+test("archive and restore reach every cached page", async () => {
+  const revalidate = (secret = "test-secret") =>
+    fetch(`${ORIGIN}/api/revalidate`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-revalidate-secret": secret },
+      // The same call the backend makes in blogArchiveController.
+      body: JSON.stringify({ slug: "published-3", username: "testauthor", paths: ["/", "/blogs", "/adminblogs", "/sitemap.xml"], tags: ["blog-lists"] }),
+    });
+  const linked = async () => {
+    const out = {};
+    for (const path of ["/", "/blogs", "/blogs/published-1", "/user/testauthor", "/sitemap.xml"]) out[path] = (await html(path)).includes("/blogs/published-3");
+    return out;
+  };
+  const all = (value) => ({ "/": value, "/blogs": value, "/blogs/published-1": value, "/user/testauthor": value, "/sitemap.xml": value });
+  const target = stub.state.articles.find((a) => a.slug === "published-3");
+
+  assert.equal(await status("/blogs/published-3"), 200);
+  assert.deepEqual(await linked(), all(true));
+  assert.equal((await revalidate("wrong")).status, 401);
+
+  target.status = "ARCHIVED";
+  assert.equal((await revalidate()).status, 200);
+  assert.equal(await status("/blogs/published-3"), 404);
+  assert.equal(await status("/published-3"), 404);
+  assert.deepEqual(await linked(), all(false));
+
+  target.status = "PUBLISHED";
+  await revalidate();
+  assert.equal(await status("/blogs/published-3"), 200);
+  assert.deepEqual(await linked(), all(true));
+});

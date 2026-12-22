@@ -1,5 +1,6 @@
 import { api } from "./client";
 import type { AuthUser } from "./auth";
+import type { ContentOrigin } from "@/types/blog";
 
 export type AdminAuthResponse = {
   message: string;
@@ -26,6 +27,9 @@ export type AdminBlog = {
   reviewedBy?: { reviewerId: string; reviewerName?: string }[];
   gems?: GemsInfo;
   blogScore?: number;
+  contentOrigin?: ContentOrigin;
+  editorialApproval?: { approvedBy?: string; approvedAt?: string; note?: string };
+  archive?: { archivedFrom?: string; archivedAt?: string; archivedBy?: string; reason?: string };
 };
 
 export type ReviewHistoryEntry = {
@@ -123,6 +127,10 @@ export type AdminBlogWritePayload = {
   content: string;
   category: string;
   tags: string[];
+  /** AI tools were used. Recorded once; the server never clears it. */
+  aiAssisted?: boolean;
+  /** What the approving editor checked. The server requires it for AI content. */
+  approvalNote?: string;
 };
 
 export type PublishPayload = {
@@ -352,6 +360,19 @@ export const adminApi = {
   discardAdminBlog: (blogId: string, userId: string) =>
     api.post<{ message: string }>(`/api/admin/blogs/adminblogdiscard/${blogId}`, {}, { params: p(userId) }),
 
+  // ── Archive (reversible; takes the article off the public site) ────
+  getArchivedBlogs: (page = 1) =>
+    api.get<{ blogs: AdminBlog[]; total: number; page: number; pages: number }>(
+      "/api/admin/blogs/archived",
+      { params: { page } },
+    ),
+
+  archiveBlog: (blogId: string, reason: string) =>
+    api.post<{ message: string }>(`/api/admin/blogs/archive/${blogId}`, { reason }),
+
+  restoreBlog: (blogId: string, reason?: string) =>
+    api.post<{ message: string }>(`/api/admin/blogs/restore/${blogId}`, { reason }),
+
   deleteBlogPermanently: (blogId: string, userId: string) =>
     api.delete<{ message: string }>(`/api/admin/blogs/delete/${blogId}`, { params: p(userId) }),
 
@@ -389,7 +410,7 @@ export const adminApi = {
 
   // ── Saved blogs ───────────────────────────────────────────────────
   getAdminSavedBlogs: (userId: string) =>
-    api.get<{ title: string; slug: string; category: string; tags: string[] }[]>("/api/admin/savedblogs", { params: p(userId) }),
+    api.get<{ title: string; slug: string; category: string; tags: string[]; available?: boolean }[]>("/api/admin/savedblogs", { params: p(userId) }),
 
   addAdminSavedBlog: (userId: string, payload: { title: string; slug: string; category: string; tags: string[] }) =>
     api.patch<{ message: string }>("/api/admin/savedblogs/add", payload, { params: p(userId) }),

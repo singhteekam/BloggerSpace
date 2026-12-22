@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Eye, MessageSquare, Heart, Clock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { LinkPending } from "@/components/layout/link-pending";
 import { htmlToText, formatDate, readingTime } from "@/lib/utils/html";
+import { articleAuthorName } from "@/lib/utils/json-ld";
 import type { Blog } from "@/types/blog";
 
 type BlogCardProps = {
@@ -13,12 +15,11 @@ export function BlogCard({ blog }: BlogCardProps) {
   const excerpt = htmlToText(blog.content, 140);
   const readTime = readingTime(blog.content);
   const date = formatDate(blog.createdAt || blog.lastUpdatedAt);
-  const authorName = blog.status === "ADMIN_PUBLISHED"
-    ? "Admin"
-    : (blog.authorDetails?.fullName ?? blog.authorDetails?.userName ?? "Anonymous");
+  const authorName = articleAuthorName(blog);
 
   return (
-    <Link href={`/blogs/${blog.slug}`} className="group block h-full">
+    <Link href={`/blogs/${blog.slug}`} className="group relative block h-full">
+      <LinkPending className="z-10" />
       <Card className="flex h-full flex-col gap-0 overflow-hidden p-0 transition-shadow hover:shadow-md">
         {/* Category strip */}
         <div className="border-b border-border px-5 py-3">

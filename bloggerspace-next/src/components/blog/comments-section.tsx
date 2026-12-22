@@ -242,7 +242,7 @@ function CommentCard({
 
   const displayName = comment.isAdmin
     ? "Admin"
-    : comment.userName ?? comment.userEmail ?? "Unknown";
+    : comment.userName ?? "Anonymous";
 
   const handleLike = async () => {
     if (!userId) { toast.error("Sign in to like comments."); return; }
@@ -399,7 +399,7 @@ function ReplyCard({
 
   const displayName = reply.isAdmin
     ? "Admin"
-    : (reply.replyCommentUser.userName ?? reply.replyCommentUser.email ?? "Unknown");
+    : (reply.replyCommentUser?.userName ?? "Anonymous");
 
   const handleLike = async () => {
     if (!userId) { toast.error("Sign in to like."); return; }

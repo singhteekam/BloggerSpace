@@ -3,10 +3,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Loader2 } from "lucide-react";
 import { BlogCard } from "@/components/blog/blog-card";
+import { BLOGS_PER_PAGE } from "@/lib/api/blogs";
 import type { Blog } from "@/types/blog";
 
 const BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000";
-const LIMIT = 9;
+// Must equal the size of the server-rendered first page, or "page 2" skips articles.
+const LIMIT = BLOGS_PER_PAGE;
 
 async function fetchPage(url: string): Promise<{ blogs: Blog[]; hasMore: boolean }> {
   try {

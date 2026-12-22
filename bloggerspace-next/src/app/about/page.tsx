@@ -12,7 +12,7 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 export const metadata: Metadata = pageMetadata({
   title: "About",
   description:
-    "Learn about BloggerSpace by Teekam Singh — why it was built, how the review-before-publish model works, and what makes it different from every other blogging platform.",
+    "What BloggerSpace is, who runs it, how articles are reviewed before they are published, how AI tools are used, and how the site pays its costs.",
   path: "/about",
   keywords: ["about bloggerspace", "about teekam singh", "what is bloggerspace", "how bloggerspace works"],
 });
@@ -28,13 +28,13 @@ const STEPS = [
     number: "02",
     icon: UserCheck,
     title: "Get reviewed",
-    body: "A real human reviewer reads your draft, leaves structured feedback, and approves it for publish — no bots.",
+    body: "A reviewer or the admin reads your draft and sends feedback if it needs changes. An admin approves it for publishing.",
   },
   {
     number: "03",
     icon: BookMarked,
     title: "Get read",
-    body: "Approved posts appear in the feed, discoverable by topic and tag. Quality rises, noise drops.",
+    body: "Approved articles appear on the site, where readers can find them by topic, tag, or search.",
   },
 ] as const;
 
@@ -42,12 +42,12 @@ const VALUES = [
   {
     icon: ShieldCheck,
     title: "Quality over volume",
-    body: "Every post is reviewed before it goes live. We'd rather have ten great articles than a thousand average ones.",
+    body: "We'd rather have ten useful articles than a thousand average ones, so we remove or rewrite older ones that fall short.",
   },
   {
     icon: UserCheck,
-    title: "Human curation",
-    body: "Our reviewers are writers themselves. They give feedback that makes your work better, not just a thumbs-up.",
+    title: "A person decides",
+    body: "AI tools may help with a draft. A person has to approve it before it can be published.",
   },
   {
     icon: Users,
@@ -83,8 +83,8 @@ export default function AboutPage() {
         </FadeIn>
         <FadeIn delay={0.2}>
           <p className="mx-auto mt-6 max-w-2xl text-balance text-base leading-7 text-muted-foreground sm:text-lg">
-            BloggerSpace is a writing platform where every post is reviewed by a real human before
-            it&apos;s published. We exist because the internet needs more signal and less noise.
+            BloggerSpace publishes articles on technology, careers, and ideas. Some are written by
+            community authors, and some are published by the site itself.
           </p>
         </FadeIn>
       </section>
@@ -147,6 +147,45 @@ export default function AboutPage() {
 
       <Separator />
 
+      {/* Who runs it */}
+      <section className="mx-auto max-w-3xl px-6 py-16 sm:py-20">
+        <ScrollReveal>
+          <h2 className="font-serif text-3xl font-semibold tracking-tight">Who runs this site</h2>
+          <div className="mt-5 space-y-4 text-sm leading-7 text-muted-foreground">
+            <p>
+              BloggerSpace is built and run by{" "}
+              <Link href="/aboutdeveloper" className="text-primary underline-offset-4 hover:underline">
+                Teekam Singh
+              </Link>
+              , a full-stack developer. It is an independent site, not a company or a news
+              organisation. Community members write articles and some help as reviewers.
+            </p>
+            <p>
+              Articles under a person&apos;s name were submitted by that person. Articles under
+              &ldquo;BloggerSpace&rdquo; were published by the site admin, and some of those were
+              drafted with AI tools. Our{" "}
+              <Link href="/guidelines#ai-policy" className="text-primary underline-offset-4 hover:underline">
+                AI policy
+              </Link>{" "}
+              explains how that works.
+            </p>
+            <p>
+              The site is free to read. We may show ads from Google AdSense to cover its costs.
+              Advertisers do not choose, see, or approve what we publish.
+            </p>
+            <p>
+              Found a mistake?{" "}
+              <Link href="/contact" className="text-primary underline-offset-4 hover:underline">
+                Tell us
+              </Link>{" "}
+              and we will check it.
+            </p>
+          </div>
+        </ScrollReveal>
+      </section>
+
+      <Separator />
+
       {/* CTA */}
       <section className="mx-auto max-w-4xl px-6 py-16 text-center sm:py-20">
         <ScrollReveal>
@@ -154,8 +193,7 @@ export default function AboutPage() {
             Ready to write?
           </h2>
           <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-muted-foreground">
-            Create a free account, write your first post, and let our reviewers help you get it
-            right.
+            Create a free account, write your first article, and send it for review.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button asChild size="lg" className="group">

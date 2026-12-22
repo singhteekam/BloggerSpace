@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:build": "node test/build.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.75",

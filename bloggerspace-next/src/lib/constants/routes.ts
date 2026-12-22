@@ -25,6 +25,7 @@ export const ROUTES = {
   ABOUT:              "/about",
   ABOUT_DEVELOPER:    "/aboutdeveloper",
   GUIDELINES:         "/guidelines",
+  CONTACT:            "/contact",
   PRIVACY_POLICY:     "/privacypolicy",
   TERMS:              "/termsandconditions",
 
@@ -80,6 +81,8 @@ export const ROUTES = {
   ADMIN_MANAGE_TEAM:        "/admin/manage/team",
   ADMIN_MANAGE_TEAM_MEMBER: (userId: string) => `/admin/manage/team/${userId}`,
   ADMIN_MANAGE_ADMIN_BLOGS: "/admin/manage/adminblogs",
+  ADMIN_CONTENT_QUALITY:    "/admin/content-quality",
+  ADMIN_CONTENT_ARTICLE:    (id: string) => `/admin/content-quality/${id}`,
   ADMIN_MANAGE_MAINTENANCE: "/admin/manage/maintenance",
   ADMIN_BLOG_EDIT:          (id: string) => `/admin/blogs/edit/${id}`,
   ADMIN_BLOG_WRITE:         "/admin/adminblogs/write",

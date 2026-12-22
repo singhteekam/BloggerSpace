@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 export const metadata: Metadata = pageMetadata({
   title: "Create Account",
   description:
-    "Join BloggerSpace by Teekam Singh — write thoughtful articles, get reviewed by real people before you publish, and build your readership. Free to sign up.",
+    "Join BloggerSpace by Teekam Singh — write articles, get feedback from a reviewer before publishing, and build your readership. Free to sign up.",
   path: "/signup",
   keywords: [
     "bloggerspace sign up",

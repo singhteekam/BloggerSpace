@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard, FileText, Users, MessageSquare, Settings, ShieldCheck, PenLine,
+  LayoutDashboard, FileText, Users, MessageSquare, Settings, ShieldCheck, PenLine, ListChecks,
 } from "lucide-react";
 
 const nav = [
   { href: "/admin/dashboard", icon: LayoutDashboard, label: "Overview" },
   { href: "/admin/manage/blogs", icon: FileText, label: "Blog Management" },
   { href: "/admin/manage/adminblogs", icon: PenLine, label: "Admin Blogs" },
+  { href: "/admin/content-quality", icon: ListChecks, label: "Content Quality" },
   { href: "/admin/manage/team", icon: Users, label: "Team" },
   { href: "/admin/manage/community", icon: MessageSquare, label: "Community" },
   { href: "/admin/manage/maintenance", icon: Settings, label: "Maintenance" },
@@ -56,7 +57,7 @@ export default function AdminManageLayout({ children }: { children: React.ReactN
               <Link
                 key={href}
                 href={href}
-                className={`flex flex-col items-center gap-0.5 rounded-lg px-3 py-2 text-[10px] transition-colors ${
+                className={`flex min-w-0 flex-col items-center gap-0.5 rounded-lg px-1 py-2 text-[10px] transition-colors ${
                   active ? "text-primary" : "text-muted-foreground"
                 }`}
               >

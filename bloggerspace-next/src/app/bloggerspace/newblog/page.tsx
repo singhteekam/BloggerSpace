@@ -87,6 +87,8 @@ function NewBlogForm() {
   const [editAuthorName, setEditAuthorName] = useState<string | null>(null);
 
   const [otherCategory, setOtherCategory] = useState("");
+  const [aiUsed, setAiUsed] = useState(false);
+  const [aiRecorded, setAiRecorded] = useState(false);
 
   const {
     register,
@@ -104,14 +106,16 @@ function NewBlogForm() {
     if (!user || !editId || !titleValue || !categoryValue) return;
     const effectiveCategory = categoryValue === "Other" ? otherCategory.trim() : categoryValue;
     if (!effectiveCategory) return;
-    await blogWriteApi.update(editId, {
+    // Draft endpoint: `update` would submit the blog for review and email reviewers.
+    await blogWriteApi.updateDraft(editId, {
       slug: toSlug(titleValue),
       title: titleValue,
       content,
       category: effectiveCategory,
       tags,
+      aiAssisted: aiUsed || undefined,
     });
-  }, [user, editId, titleValue, categoryValue, otherCategory, content, tags]);
+  }, [user, editId, titleValue, categoryValue, otherCategory, content, tags, aiUsed]);
 
   // Only DRAFT and AWAITING_AUTHOR are user-editable; everything else (PENDING_REVIEW,
   // UNDER_REVIEW, PUBLISHED, …) means the blog has already moved past the author's hands.
@@ -168,6 +172,7 @@ function NewBlogForm() {
         setSlug(blog.slug);
         setContent(blog.content);
         setBlogStatus(blog.status ?? null);
+        setAiRecorded(!!blog.contentOrigin);
         setEditorKey((k) => k + 1);
         const author = blog.authorDetails;
         if (author) {
@@ -187,6 +192,7 @@ function NewBlogForm() {
     try {
       const res = await blogWriteApi.generateAI(titleValue.trim());
       setContent(res.data.html);
+      setAiUsed(true);
       setEditorKey((k) => k + 1);
       toast.success("AI content generated! Review and edit before submitting.");
     } catch {
@@ -205,6 +211,7 @@ function NewBlogForm() {
     tags,
     userId: user!._id,
     authorEmail: user!.email,
+    aiAssisted: aiUsed || undefined,
   });
 
   const saveDraft = handleSubmit(async (data) => {
@@ -213,7 +220,7 @@ function NewBlogForm() {
     setIsSavingDraft(true);
     try {
       if (editId) {
-        await blogWriteApi.updateDraft(editId, { slug, title: data.title, content, category: effectiveCategory, tags });
+        await blogWriteApi.updateDraft(editId, { slug, title: data.title, content, category: effectiveCategory, tags, aiAssisted: aiUsed || undefined });
         toast.success("Changes saved as draft.");
       } else {
         await blogWriteApi.saveDraft(buildPayload(data));
@@ -245,7 +252,7 @@ function NewBlogForm() {
     setIsSubmitting(true);
     try {
       if (editId) {
-        await blogWriteApi.update(editId, { slug, title: data.title, content, category: effectiveCategory, tags });
+        await blogWriteApi.update(editId, { slug, title: data.title, content, category: effectiveCategory, tags, aiAssisted: aiUsed || undefined });
         toast.success("Blog submitted for review.");
       } else {
         await blogWriteApi.create(buildPayload(data));
@@ -414,6 +421,26 @@ function NewBlogForm() {
             </Button>
           </div>
         </div>
+
+        {/* AI declaration */}
+        <label className="flex items-start gap-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={aiUsed || aiRecorded}
+            disabled={aiRecorded || !isEditable}
+            onChange={(e) => setAiUsed(e.target.checked)}
+          />
+          <span>
+            <span className="font-medium text-foreground">I used an AI tool to write part of this article</span>
+            <span className="block text-xs text-muted-foreground">
+              This is allowed. We show readers a short note.{" "}
+              <Link href="/guidelines#ai-policy" className="text-primary underline-offset-4 hover:underline">
+                AI policy
+              </Link>
+            </span>
+          </span>
+        </label>
 
         {/* Gems reward hint */}
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/30 dark:bg-amber-900/10">

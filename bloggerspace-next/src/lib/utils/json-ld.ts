@@ -59,9 +59,18 @@ export function personJsonLd() {
   };
 }
 
+/**
+ * The byline. One function for the visible page, its metadata and its structured
+ * data: they must never name different authors.
+ */
+export function articleAuthorName(blog: Blog): string {
+  if (blog.status === "ADMIN_PUBLISHED") return siteConfig.name;
+  return blog.authorDetails?.fullName ?? blog.authorDetails?.userName ?? "Anonymous";
+}
+
 export function articleJsonLd(blog: Blog) {
-  const authorName =
-    blog.authorDetails?.fullName ?? blog.authorDetails?.userName ?? "BloggerSpace";
+  const isEditorial = blog.status === "ADMIN_PUBLISHED";
+  const userName = isEditorial ? undefined : blog.authorDetails?.userName;
   return {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -70,7 +79,13 @@ export function articleJsonLd(blog: Blog) {
     datePublished: blog.createdAt,
     dateModified: blog.lastUpdatedAt || blog.createdAt,
     keywords: blog.tags?.join(", ") || blog.category || undefined,
-    author: { "@type": "Person", name: authorName },
+    author: isEditorial
+      ? { "@id": `${siteConfig.url}/#organization`, "@type": "Organization", name: siteConfig.fullName, url: siteConfig.url }
+      : {
+          "@type": "Person",
+          name: articleAuthorName(blog),
+          ...(userName ? { url: `${siteConfig.url}/user/${userName}` } : {}),
+        },
     publisher: { "@type": "Organization", name: siteConfig.name, url: siteConfig.url },
   };
 }

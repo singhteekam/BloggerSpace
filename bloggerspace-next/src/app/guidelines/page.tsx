@@ -8,11 +8,11 @@ import { FadeIn } from "@/components/animated/fade-in";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Writing Guidelines",
+  title: "Editorial Guidelines and AI Policy",
   description:
-    "Everything you need to write a great blog post on BloggerSpace — content quality, formatting, tone, and community rules for getting your article reviewed and published.",
+    "How articles are reviewed on BloggerSpace, what we accept, how AI tools may be used, how we correct mistakes, and how comments are moderated.",
   path: "/guidelines",
-  keywords: ["writing guidelines", "blog writing tips", "how to write a blog", "content rules", "submission guidelines"],
+  keywords: ["editorial guidelines", "ai content policy", "writing guidelines", "blog writing tips", "how to write a blog", "content rules", "submission guidelines"],
 });
 
 const SECTIONS = [
@@ -24,7 +24,7 @@ const SECTIONS = [
       { ok: true, text: "Factual claims backed by evidence or clearly labeled as opinion" },
       { ok: true, text: "Well-structured: intro, body, conclusion" },
       { ok: false, text: "AI-generated text submitted as your own without disclosure" },
-      { ok: false, text: "Plagiarism in any form — we check" },
+      { ok: false, text: "Plagiarism in any form" },
       { ok: false, text: "Thin, filler, or low-effort content" },
     ],
   },
@@ -71,18 +71,18 @@ export default function GuidelinesPage() {
       <section className="mx-auto max-w-4xl px-6 py-16 text-center sm:py-24">
         <FadeIn>
           <p className="mb-4 font-mono text-xs uppercase tracking-[0.25em] text-primary">
-            Writers
+            Editorial
           </p>
         </FadeIn>
         <FadeIn delay={0.1} duration={0.7}>
           <h1 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
-            Writing guidelines
+            Editorial guidelines
           </h1>
         </FadeIn>
         <FadeIn delay={0.2}>
           <p className="mx-auto mt-5 max-w-xl text-balance text-base leading-7 text-muted-foreground sm:text-lg">
-            Every post on BloggerSpace is reviewed by a human before it&apos;s published. These
-            guidelines tell you what our reviewers are looking for — read them before you write.
+            What we publish, how an article gets approved, and how AI tools may be used. Read this
+            before you submit.
           </p>
         </FadeIn>
       </section>
@@ -116,16 +116,82 @@ export default function GuidelinesPage() {
 
       <Separator />
 
+      {/* AI policy, corrections, moderation */}
+      <section className="mx-auto max-w-3xl space-y-12 px-6 py-16 sm:py-20">
+        <div id="ai-policy" className="scroll-mt-24">
+          <h2 className="font-serif text-2xl font-semibold tracking-tight">AI policy</h2>
+          <div className="mt-4 space-y-4 text-sm leading-7 text-muted-foreground">
+            <p>
+              <strong className="text-foreground">AI may help with a draft.</strong> Authors can use
+              AI tools, and the admin uses one to prepare drafts for some articles published under
+              the BloggerSpace name.
+            </p>
+            <p>
+              <strong className="text-foreground">A person approves it.</strong> An AI draft stays
+              unpublished until an admin has read it, recorded what they checked, and approved it.
+              Nothing is published automatically.
+            </p>
+            <p>
+              <strong className="text-foreground">We tell readers.</strong> When AI use is recorded
+              for an article, a note appears under its title. Authors are asked to declare it when
+              they submit.
+            </p>
+            <p>
+              <strong className="text-foreground">Older articles.</strong>{" "}
+              We did not always record
+              AI use. Some earlier articles were made with AI tools, were checked less than we now
+              require, and carry no note. We are going through them and will improve or withdraw the
+              ones that don&apos;t meet these guidelines.
+            </p>
+            <p>
+              <strong className="text-foreground">What is not allowed.</strong> Invented facts,
+              sources, quotes, test results, or personal experience, whether a person or an AI tool
+              wrote them.
+            </p>
+          </div>
+        </div>
+
+        <div id="corrections" className="scroll-mt-24">
+          <h2 className="font-serif text-2xl font-semibold tracking-tight">Corrections</h2>
+          <p className="mt-4 text-sm leading-7 text-muted-foreground">
+            If something is wrong or out of date,{" "}
+            <Link href="/contact" className="text-primary underline-offset-4 hover:underline">
+              contact us
+            </Link>{" "}
+            with the article&apos;s address. We check it and correct the article, or withdraw it if it
+            can&apos;t be fixed.
+          </p>
+        </div>
+
+        <div id="moderation" className="scroll-mt-24">
+          <h2 className="font-serif text-2xl font-semibold tracking-tight">
+            Comments and community posts
+          </h2>
+          <p className="mt-4 text-sm leading-7 text-muted-foreground">
+            Comments, replies, and community posts appear immediately. They are not reviewed first.
+            The admin can delete anything that is spam, abusive, illegal, or off-topic, and can
+            suspend the account behind it. To report something, use the{" "}
+            <Link href="/contact" className="text-primary underline-offset-4 hover:underline">
+              contact page
+            </Link>
+            .
+          </p>
+        </div>
+      </section>
+
+      <Separator />
+
       {/* Review process note */}
       <section className="mx-auto max-w-3xl px-6 py-14">
         <ScrollReveal>
           <div className="rounded-2xl border border-border bg-muted/30 p-6 sm:p-8">
             <h2 className="font-serif text-xl font-semibold">The review process</h2>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              After submitting your post, a reviewer is assigned within 24–48 hours. They may
-              approve it, request changes, or (rarely) decline it with a reason. If changes are
-              requested, you&apos;ll receive structured feedback and can resubmit. We aim for two rounds
-              of review max before a decision is made.
+              A submitted article waits in a queue until a reviewer or the admin picks it up. They
+              can approve it, ask for changes, or decline it. If changes are needed you get written
+              feedback and can submit again. An admin makes the final decision and gives the
+              approval. We are a small site, so we can&apos;t promise how long this takes. You are
+              told by email when the status changes.
             </p>
             <Button asChild className="mt-5 group" size="sm">
               <Link href="/signup">

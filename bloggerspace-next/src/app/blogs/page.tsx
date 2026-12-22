@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { FileText, Search } from "lucide-react";
 import { BlogCard } from "@/components/blog/blog-card";
 import { BlogSearch } from "@/components/blog/blog-search";
 import { CategoryTabs } from "@/components/blog/category-tabs";
 import { Pagination } from "@/components/blog/pagination";
+import { AdSenseScript } from "@/components/ads/adsense-script";
 import {
   fetchBlogs,
   fetchFilteredBlogs,
@@ -16,48 +18,75 @@ import {
 // query/tag/category combination. SSR is cheaper and gives always-fresh results.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Browse Blogs",
-  description:
-    "Browse reviewed, high-quality blogs on technology, programming, careers, and ideas from the BloggerSpace community by Teekam Singh. Every article is checked by a real reviewer before it's published.",
-  path: "/blogs",
-  keywords: [
-    "browse blogs",
-    "read blogs online",
-    "tech blogs",
-    "programming blogs",
-    "developer blogs",
-    "career blogs",
-    "latest blog posts",
-    "trending blogs",
-    "reviewed articles",
-    "free blogs to read",
-  ],
-});
+type Search = { page?: string; category?: string; tag?: string; q?: string };
+type Props = { searchParams: Promise<Search> };
 
-type Props = {
-  searchParams: Promise<{ page?: string; category?: string; tag?: string; q?: string }>;
-};
+/** "abc", "0", "1.5" → null: those addresses are not pages of this listing. */
+function parsePage(value: string | undefined): number | null {
+  if (value === undefined) return 1;
+  return /^[1-9]\d{0,5}$/.test(value) ? Number(value) : null;
+}
+
+const splitList = (value?: string) => (value ? value.split(",").filter(Boolean) : []);
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { page: pageStr, category, tag, q } = await searchParams;
+  const page = parsePage(pageStr) ?? 1;
+  const isFiltered = Boolean(q?.trim() || category || tag);
+
+  const params = new URLSearchParams({
+    ...(q && { q }),
+    ...(category && { category }),
+    ...(tag && { tag }),
+    ...(page > 1 && { page: String(page) }),
+  }).toString();
+
+  const base = pageMetadata({
+    title: page > 1 ? `Browse Articles – Page ${page}` : "Browse Articles",
+    description:
+      "Browse articles on technology, programming, careers, and ideas published on BloggerSpace by Teekam Singh and its community of writers.",
+    // Every page is its own canonical: pointing page 2 at page 1 hides the
+    // articles that are only linked from page 2.
+    path: params ? `/blogs?${params}` : "/blogs",
+    keywords: ["browse blogs", "tech blogs", "programming blogs", "career blogs", "latest blog posts"],
+  });
+
+  // Search and filter views re-list the same articles. They stay crawlable
+  // (follow) so the articles are found, but are not separate search results.
+  return isFiltered ? { ...base, robots: { index: false, follow: true } } : base;
+}
 
 export default async function BlogsPage({ searchParams }: Props) {
   const { page: pageStr, category, tag, q } = await searchParams;
-  const page = Math.max(1, Number(pageStr ?? 1));
+  const page = parsePage(pageStr);
+  if (page === null) notFound();
 
-  const selectedCategories = category ? category.split(",").filter(Boolean) : [];
-  const selectedTags = tag ? tag.split(",").filter(Boolean) : [];
+  const selectedCategories = splitList(category);
+  const selectedTags = splitList(tag);
+  const search = q?.trim();
 
-  const [categoriesResult, tagsResult, blogsResult] = await Promise.allSettled([
+  // A failed listing request throws: an outage must not look like "no articles".
+  const [categories, tags, { blogs, total, pages: totalPages }] = await Promise.all([
     fetchDistinctCategories(),
     fetchDistinctTags(),
-    q?.trim() || selectedTags.length || selectedCategories.length
-      ? fetchFilteredBlogs({ search: q?.trim(), tag: selectedTags.length ? selectedTags : undefined, category: selectedCategories.length ? selectedCategories : undefined, page })
+    search || selectedTags.length || selectedCategories.length
+      ? fetchFilteredBlogs({
+          search,
+          tag: selectedTags.length ? selectedTags : undefined,
+          category: selectedCategories.length ? selectedCategories : undefined,
+          page,
+        })
       : fetchBlogs(page),
   ]);
 
-  const categories = categoriesResult.status === "fulfilled" ? categoriesResult.value : [];
-  const tags = tagsResult.status === "fulfilled" ? tagsResult.value : [];
-  const blogsData = blogsResult.status === "fulfilled" ? blogsResult.value : { blogs: [], total: 0, page, pages: 0 };
-  const { blogs, total, pages: totalPages } = blogsData;
+  if (blogs.length === 0) {
+    // Past the last page, or a category/tag that no public article uses.
+    // An empty text search or filter combination is a normal answer, not a 404.
+    const unknown = (selected: string[], known: string[]) =>
+      known.length > 0 &&
+      selected.some((s) => !known.some((k) => k.trim().toLowerCase() === s.trim().toLowerCase()));
+    if (page > 1 || unknown(selectedCategories, categories) || unknown(selectedTags, tags)) notFound();
+  }
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-10">
@@ -67,7 +96,7 @@ export default async function BlogsPage({ searchParams }: Props) {
           Browse blogs
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Every post is reviewed by a human before it goes live.
+          Articles on technology, careers, and ideas from the BloggerSpace community.
         </p>
       </div>
 
@@ -121,6 +150,7 @@ export default async function BlogsPage({ searchParams }: Props) {
       {/* Results */}
       {blogs.length > 0 ? (
         <>
+          <AdSenseScript />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {blogs.map((blog) => (
               <BlogCard key={String(blog._id)} blog={blog} />
@@ -132,6 +162,7 @@ export default async function BlogsPage({ searchParams }: Props) {
               <Pagination
                 page={page}
                 totalPages={totalPages}
+                basePath="/blogs"
                 preservedParams={new URLSearchParams({ ...(q && { q }), ...(category && { category }), ...(tag && { tag }) }).toString()}
               />
             </div>

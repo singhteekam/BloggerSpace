@@ -5,7 +5,6 @@ const clientSchema = z.object({
   NEXT_PUBLIC_FRONTEND_URL: z.string().url(),
   NEXT_PUBLIC_SITE_ENV: z.enum(["development", "staging", "production"]).default("development"),
   NEXT_PUBLIC_SENTRY_DSN: z.string().optional(),
-  NEXT_PUBLIC_ADSENSE_ID: z.string().optional(),
 });
 
 const raw = {
@@ -13,7 +12,6 @@ const raw = {
   NEXT_PUBLIC_FRONTEND_URL: process.env.NEXT_PUBLIC_FRONTEND_URL,
   NEXT_PUBLIC_SITE_ENV: process.env.NEXT_PUBLIC_SITE_ENV,
   NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  NEXT_PUBLIC_ADSENSE_ID: process.env.NEXT_PUBLIC_ADSENSE_ID,
 };
 
 const parsed = clientSchema.safeParse(raw);

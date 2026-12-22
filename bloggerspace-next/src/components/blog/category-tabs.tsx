@@ -34,10 +34,10 @@ function MultiSelect({
 }) {
   const displayLabel =
     selected.length === 0
-      ? `All ${label.toLowerCase()}s`
+      ? `All ${plural(label)}`
       : selected.length === 1
         ? `${prefix ?? ""}${selected[0]}`
-        : `${selected.length} ${label.toLowerCase()}s`;
+        : `${selected.length} ${plural(label)}`;
 
   return (
     <div className="flex min-w-40 flex-1 flex-col gap-1.5 sm:max-w-55">
@@ -65,7 +65,7 @@ function MultiSelect({
               selected.length === 0 ? "font-medium text-foreground" : "text-muted-foreground"
             }`}
           >
-            All {label.toLowerCase()}s
+            All {plural(label)}
           </button>
           <div className="my-1 h-px bg-border" />
           {options.map((opt, i) => {
@@ -92,6 +92,8 @@ function MultiSelect({
     </div>
   );
 }
+
+const plural = (label: string) => (label.toLowerCase() === "category" ? "categories" : `${label.toLowerCase()}s`);
 
 export function CategoryTabs({
   categories,

@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import {
   SiNextdotjs, SiReact, SiTypescript, SiTailwindcss,
-  SiNodedotjs, SiExpress, SiMongodb, SiVercel,
+  SiNodedotjs, SiExpress, SiMongodb,
   SiFirebase, SiJsonwebtokens, SiAxios,
 } from "react-icons/si";
 import { GitHubIcon, LinkedInIcon, InstagramIcon } from "@/components/icons/brand-icons";
@@ -28,8 +28,8 @@ export const HERO_FEATURE_CARDS: { icon: IconType; title: string; body: string }
   },
   {
     icon: ShieldCheck,
-    title: "Reviewed by humans",
-    body: "Every blog passes a real reviewer before going live — quality over volume.",
+    title: "Reviewed before publishing",
+    body: "Community submissions are read by a reviewer or the admin, who can ask for changes first.",
   },
   {
     icon: BookOpen,
@@ -39,11 +39,14 @@ export const HERO_FEATURE_CARDS: { icon: IconType; title: string; body: string }
 ];
 
 // ── Stats ────────────────────────────────────────────────────────────────────
-export const HOMEPAGE_STATS: { label: string; value: (total: number) => string; icon: IconType }[] = [
-  { label: "Published blogs", value: (total) => (total > 0 ? `${total}+` : "500+"), icon: BookOpen },
-  { label: "Active writers",  value: () => "20+", icon: Pencil },
-  { label: "Reviewers",       value: () => "5+",  icon: ShieldCheck },
-  { label: "Community posts", value: () => "10+", icon: MessageSquare },
+// Live counts only. A figure we cannot read from the backend is left out; never
+// put an estimate here.
+export type HomeStats = { articles: number; topics: number; discussions: number };
+
+export const HOMEPAGE_STATS: { label: string; key: keyof HomeStats; icon: IconType }[] = [
+  { label: "Published articles",    key: "articles",    icon: BookOpen },
+  { label: "Topics",                key: "topics",      icon: Pencil },
+  { label: "Community discussions", key: "discussions", icon: MessageSquare },
 ];
 
 // ── How it works ─────────────────────────────────────────────────────────────
@@ -58,7 +61,7 @@ export const HOW_IT_WORKS_STEPS: { number: string; icon: IconType; title: string
     number: "02",
     icon: ShieldCheck,
     title: "Get reviewed",
-    body: "A real human reviewer reads your draft, leaves structured feedback, and approves it for publish — no bots, no AI scoring.",
+    body: "A reviewer or the admin reads your draft, sends feedback if it needs changes, and an admin approves it for publishing.",
   },
   {
     number: "03",
@@ -98,7 +101,7 @@ export const ACTION_CARDS: { icon: IconType; title: string; body: string; href: 
 
 // ── Gems section ─────────────────────────────────────────────────────────────
 export const WRITER_BULLETS = [
-  "Submit a draft for human editorial review",
+  "Submit a draft for editorial review",
   "Gems land on your profile when your blog goes live",
   "Admin rates each published blog 0–10 for quality",
   "Scores accumulate into your public Creator Score",
@@ -144,7 +147,6 @@ export const TECH_STACK: { label: string; Icon: IconType; iconColor: string }[] 
   { label: "Node.js",      Icon: SiNodedotjs,     iconColor: "text-green-600" },
   { label: "Express",      Icon: SiExpress,       iconColor: "text-gray-600 dark:text-gray-300" },
   { label: "MongoDB",      Icon: SiMongodb,       iconColor: "text-emerald-600" },
-  { label: "Vercel",       Icon: SiVercel,        iconColor: "text-gray-800 dark:text-gray-100" },
   { label: "Firebase",     Icon: SiFirebase,      iconColor: "text-orange-400" },
   { label: "JWT",          Icon: SiJsonwebtokens, iconColor: "text-pink-500" },
   { label: "Axios",        Icon: SiAxios,         iconColor: "text-purple-400" },
@@ -185,6 +187,7 @@ export const DEVELOPER_PROJECTS: {
 
 // ── Contact ──────────────────────────────────────────────────────────────────
 export const CONTACT_LOOKING_FOR = [
+  "Corrections to an article",
   "Bug reports",
   "Feature suggestions",
   "Writing collaborations",

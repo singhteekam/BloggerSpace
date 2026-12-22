@@ -48,8 +48,8 @@ A full-stack blogging platform where every post is reviewed by a real human befo
 | Auth | JWT (access + refresh tokens), Firebase Auth |
 | Email | Nodemailer |
 | Storage | GitHub raw CDN for user-uploaded images |
-| Deployment | Vercel (frontend), self-hosted VPS (backend) |
-| Analytics | Vercel Analytics + Speed Insights |
+| Deployment | Firebase App Hosting (frontend), Firebase Functions (backend) |
+| Analytics | Own visit counter (backend); Vercel Analytics only when hosted on Vercel |
 
 ---
 
