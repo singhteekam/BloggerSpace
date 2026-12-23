@@ -17,12 +17,9 @@ import { LatestArticlesSection } from "./_sections/latest-articles-section";
 import { RecommendedSection } from "./_sections/recommended-section";
 import { PushCtaSection } from "./_sections/push-cta-section";
 
-// Home shell ISR window = 7 days (604800s), lowered in practice by the 5-minute window of
-// the article data it shows. That data carries the "blog-index" tag, so a publish,
-// edit or archive refreshes this page. Per-user blocks are client-rendered.
-// NOTE: Next 16 needs this to be a LITERAL — keep in sync with REVALIDATE.HOME in
-// lib/constants/revalidate.ts (reference table).
-export const revalidate = 604800;
+// Rendered per request, from data that is cached for 5 minutes (REVALIDATE.CONTENT). A page
+// stored at build time would come back with old counts each time a new instance starts.
+export const dynamic = "force-dynamic";
 
 const shareTitle = `${siteConfig.fullName} — ${siteConfig.tagline}`;
 const shareDescription =
@@ -48,17 +45,13 @@ export const metadata: Metadata = {
   },
 };
 
-// During a build there is no earlier copy of the page to keep, so an unreachable
-// backend must not fail the build. At request time the error is allowed through:
-// Next then keeps serving the last good homepage instead of an empty one.
-const isBuild = process.env.NEXT_PHASE === "phase-production-build";
-
+// The homepage also stands without the article list, so a backend outage hides the list and
+// the counts instead of taking the page down. Nothing of this answer is cached.
 async function loadLatest() {
   try {
     return await fetchBlogs(1);
-  } catch (error) {
-    if (isBuild) return { blogs: [], total: 0, page: 1, pages: 0 };
-    throw error;
+  } catch {
+    return { blogs: [], total: 0, page: 1, pages: 0 };
   }
 }
 

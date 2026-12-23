@@ -4,6 +4,10 @@ import path from "node:path";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
 
+  // How long a CDN may hand out an old copy while it fetches a new one. The default is a year:
+  // the first visitor of a quiet page could then get a copy from months ago.
+  expireTime: 600,
+
   // Outer monorepo has its own package-lock.json — pin Turbopack to this app's
   // directory so it doesn't infer the parent as the workspace root.
   turbopack: {

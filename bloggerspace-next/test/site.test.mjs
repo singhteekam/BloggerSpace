@@ -70,6 +70,7 @@ test("a backend outage is an error, never a 404 or an empty listing", async () =
     assert.equal(await status("/blogs/never-requested-before"), 500);
     assert.equal(await status("/never-requested-legacy"), 500);
     assert.equal(await status("/blogs?q=outage"), 500);
+    assert.equal(await status("/"), 200, "the homepage stands without its article list");
   } finally { stub.state.down = false; }
   assert.equal(await status("/blogs/never-requested-before"), 404, "the failure must not be cached");
 });
@@ -139,8 +140,11 @@ test("the ad script loads once on content pages and nowhere else", async () => {
 });
 
 test("AI use is disclosed where it was recorded", async () => {
-  assert.match(await html("/blogs/published-8"), /drafted with an AI tool/);
-  assert.doesNotMatch(await html("/blogs/published-1"), /drafted with an AI tool/);
+  const page = await html("/blogs/published-8");
+  const note = page.search(/drafted with an AI tool|AI tools assisted/);
+  assert.ok(note > page.indexOf("blog-prose") && note < page.indexOf("BloggerSpace author"), "between the text and the author section");
+  assert.match(page, /href="\/guidelines#ai-policy"/);
+  assert.doesNotMatch(await html("/blogs/published-1"), /drafted with an AI tool|AI tools assisted/);
 });
 
 test("the hosting CDN may keep content for minutes only", async () => {
@@ -149,7 +153,11 @@ test("the hosting CDN may keep content for minutes only", async () => {
     const header = (await fetch(ORIGIN + path)).headers.get("cache-control") ?? "";
     const seconds = Number(/s-maxage=(\d+)/.exec(header)?.[1] ?? 0);
     assert.ok(seconds <= 300, `${path}: ${header}`);
+    assert.ok(Number(/stale-while-revalidate=(\d+)/.exec(header)?.[1] ?? 0) <= 600, `${path}: ${header}`);
   }
+  // A page stored at build time comes back with every new instance.
+  const stored = Object.keys(JSON.parse(readFileSync(".next/prerender-manifest.json", "utf8")).routes);
+  assert.deepEqual(stored.filter((r) => r === "/" || r === "/sitemap.xml" || /^\/(blogs|user)\//.test(r)), []);
 });
 
 test("archive and restore reach every cached page", async () => {

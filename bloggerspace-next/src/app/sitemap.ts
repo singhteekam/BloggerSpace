@@ -7,6 +7,9 @@ import { fetchApprovedReviews } from "@/lib/api/reviews";
 
 const BASE = siteConfig.url;
 
+// Not stored at build time: every new instance would start with that old list.
+export const dynamic = "force-dynamic";
+
 // Content and information pages only. Sign-in, sign-up, application forms and every
 // private area are left out: they are not pages a searcher should land on for content.
 const STATIC_ROUTES: MetadataRoute.Sitemap = [
@@ -23,17 +26,11 @@ const STATIC_ROUTES: MetadataRoute.Sitemap = [
 
 const CACHE = { revalidate: REVALIDATE.SITEMAP, tags: [CACHE_TAGS.BLOG_INDEX] };
 
-// At request time a backend outage throws, so Next keeps serving the last good
-// sitemap instead of replacing it with one that has lost every article. A build
-// has no earlier copy to keep and must not fail, so there it continues without.
+// A backend outage is an error (5xx), so crawlers keep the list they have. An answer without
+// articles would tell them that everything is gone.
 async function list<T>(path: string): Promise<T[]> {
-  try {
-    const data = await getOrThrow<T[]>(path, CACHE);
-    return Array.isArray(data) ? data : [];
-  } catch (error) {
-    if (process.env.NEXT_PHASE === "phase-production-build") return [];
-    throw error;
-  }
+  const data = await getOrThrow<T[]>(path, CACHE);
+  return Array.isArray(data) ? data : [];
 }
 
 async function fetchAllBlogSlugs(): Promise<{ slug: string; lastModified?: Date }[]> {
@@ -60,12 +57,7 @@ async function fetchAllCommunityPostSlugs(): Promise<{ id: string; slug: string 
 
 // /adminblogs is a 404 while the list is empty, so it is listed only when it has articles.
 async function hasAdminArticles(): Promise<boolean> {
-  try {
-    return (await fetchAdminPublishedBlogs(1)).blogs.length > 0;
-  } catch (error) {
-    if (process.env.NEXT_PHASE === "phase-production-build") return false;
-    throw error;
-  }
+  return (await fetchAdminPublishedBlogs(1)).blogs.length > 0;
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

@@ -33,13 +33,10 @@ export const revalidate = 604800;
 
 type Props = { params: Promise<{ slug: string }> };
 
-export async function generateStaticParams() {
-  try {
-    const { blogs } = await fetchBlogs(1);
-    return blogs.map((b) => ({ slug: b.slug }));
-  } catch {
-    return [];
-  }
+// Empty on purpose: pages are cached at their first visit, never stored at build time. Each new
+// instance would otherwise bring back the build's copy, even of an article archived since.
+export function generateStaticParams() {
+  return [];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -182,7 +179,6 @@ export default async function BlogDetailPage({ params }: Props) {
                 </div>
               )}
 
-              <AiDisclosure origin={blog.contentOrigin} />
             </header>
 
             <Separator />
@@ -193,6 +189,7 @@ export default async function BlogDetailPage({ params }: Props) {
                 className="blog-prose"
                 dangerouslySetInnerHTML={{ __html: wrapTables(blog.content) }}
               />
+              <AiDisclosure origin={blog.contentOrigin} />
             </article>
 
             {/* Like + Save actions */}

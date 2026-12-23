@@ -161,9 +161,8 @@ export default function AboutPage() {
               organisation. Community members write articles and some help as reviewers.
             </p>
             <p>
-              Articles under a person&apos;s name were submitted by that person. Articles under
-              &ldquo;BloggerSpace&rdquo; were published by the site admin, and some of those were
-              drafted with AI tools. Our{" "}
+              Articles appear under their author&apos;s name. Many were prepared with help from AI
+              tools, and those say so at the end. Our{" "}
               <Link href="/guidelines#ai-policy" className="text-primary underline-offset-4 hover:underline">
                 AI policy
               </Link>{" "}

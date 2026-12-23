@@ -449,15 +449,19 @@ follow/review, purging the affected page. A new rollout clears the CDN at once.
 | Route | Render | Window | Notes |
 |---|---|---|---|
 | `/blogs/[slug]` | ISR | 5 min (data) | primary SEO surface ; edits purge on-demand |
-| `/` (home) | ISR | 5 min (data) | latest articles + counts; refreshed by the `blog-index` tag when an article changes; recommended is client-rendered |
+| `/` (home) | **dynamic** | 5 min (data) | latest articles + counts; refreshed by the `blog-index` tag when an article changes; recommended is client-rendered |
 | `opengraph-image` (per blog) | ISR | **7d** | cached, served from CDN (was dynamic → regenerated per crawl) |
 | `/user/[username]` | ISR (fetch) | 5 min | first page; follow/edit purge on-demand |
-| `sitemap.xml` | ISR (fetch) | 5 min | regenerates on demand and by time — **this is the live sitemap** Google crawls |
+| `sitemap.xml` | **dynamic** | 5 min (data) | 5xx during a backend outage, never an empty list — **this is the live sitemap** Google crawls |
 | `/blogs` (listing) | **dynamic** (`force-dynamic`) | — | reads `searchParams` (filters/search) → can't ISR; kept SSR for SEO; paginated (6/page) |
+
+**Nothing with article data is stored at build time** (`/`, sitemap and articles): each new server
+instance would start with that old copy. `expireTime` (10 min) in `next.config.ts` limits how long the
+CDN may hand out an old page.
 
 **Where windows live:** fetch-level ones (`CONTENT`, `PROFILE`, `SITEMAP`) are the single source of
 truth in [`src/lib/constants/revalidate.ts`](bloggerspace-next/src/lib/constants/revalidate.ts).
-Route-level ones (`BLOG_DETAIL`, `HOME`, `OG_IMAGE`) **must be literals** in their page files
+Route-level ones (`BLOG_DETAIL`, `OG_IMAGE`) **must be literals** in their page files
 (Next 16 rejects an imported constant for `export const revalidate`) — that file documents
 them with a "⚠️ also set in …" pointer so they don't drift.
 

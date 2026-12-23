@@ -123,8 +123,7 @@ export default function GuidelinesPage() {
           <div className="mt-4 space-y-4 text-sm leading-7 text-muted-foreground">
             <p>
               <strong className="text-foreground">AI may help with a draft.</strong> Authors can use
-              AI tools, and the admin uses one to prepare drafts for some articles published under
-              the BloggerSpace name.
+              AI tools, and the site owner uses them to prepare many of the articles here.
             </p>
             <p>
               <strong className="text-foreground">A person approves it.</strong> An AI draft stays
@@ -133,15 +132,14 @@ export default function GuidelinesPage() {
             </p>
             <p>
               <strong className="text-foreground">We tell readers.</strong> When AI use is recorded
-              for an article, a note appears under its title. Authors are asked to declare it when
-              they submit.
+              for an article, a note at the end of the article says so, before the author section.
+              Authors are asked to declare it when they submit.
             </p>
             <p>
               <strong className="text-foreground">Older articles.</strong>{" "}
               We did not always record
-              AI use. Some earlier articles were made with AI tools, were checked less than we now
-              require, and carry no note. We are going through them and will improve or withdraw the
-              ones that don&apos;t meet these guidelines.
+              AI use, and some earlier articles were checked less than we now require. In December
+              2026 we improved some of them and withdrew the others from public view.
             </p>
             <p>
               <strong className="text-foreground">What is not allowed.</strong> Invented facts,

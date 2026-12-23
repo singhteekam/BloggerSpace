@@ -26,14 +26,14 @@
 //    configuration export"). They are documented here for reference but MUST be
 //    edited as a literal in their own file. Keep the two in sync:
 //      → BLOG_DETAIL  → app/blogs/[slug]/page.tsx          `export const revalidate = 604800`
-//      → HOME         → app/page.tsx                        `export const revalidate = 604800`
 //      → OG_IMAGE     → app/blogs/[slug]/opengraph-image.tsx `export const revalidate = 604800`
 // ─────────────────────────────────────────────────────────────────────────────
 
 const DAY = 86400; // 24h, in seconds
 
 // Firebase App Hosting puts a CDN in front of the site. It keeps a page for this long, and
-// on-demand revalidation cannot clear it: with a 24h window, archived articles, the homepage
+// on-demand revalidation cannot clear it (`expireTime` in
+// next.config.ts limits how long it may still serve an old copy): with a 24h window, archived articles, the homepage
 // and the sitemap stayed old for a day. So everything a visitor or crawler sees uses this.
 const CDN = 300; // 5 minutes, in seconds
 
@@ -63,13 +63,6 @@ export const REVALIDATE = {
    * saving. SEO unaffected.  ⚠️ Also set in app/blogs/[slug]/page.tsx.
    */
   BLOG_DETAIL: 7 * DAY,
-
-  /**
-   * Homepage `/` shell. 7 days. Only the blog COUNT is server-cached here — the
-   * per-user "Your Profile" card and Recommended blogs are CLIENT-rendered (always
-   * live). We no longer purge `/` on content actions.  ⚠️ Also set in app/page.tsx.
-   */
-  HOME: 7 * DAY,
 
   /**
    * OG share images (`opengraph-image`). 7 days — each is generated once then
