@@ -79,7 +79,13 @@ function matches(doc, filter = {}) {
 }
 function project(doc, select) {
   if (!select || typeof select !== "string") return doc;
-  const keys = select.split(/\s+/).filter(Boolean);
+  const all = select.split(/\s+/).filter(Boolean);
+  // "+x" only adds a hidden field to the default ones. MongoDB refuses "x" together with "x.y".
+  const keys = all.filter((k) => !k.startsWith("+"));
+  const plain = all.map((k) => k.replace(/^\+/, ""));
+  const clash = plain.find((k) => plain.some((other) => other.startsWith(k + ".")));
+  if (clash) throw new Error(`Path collision at ${clash}`);
+  if (!keys.length) return doc;
   if (keys.every((k) => k.startsWith("-"))) {
     const out = { ...doc };
     for (const k of keys) delete out[k.slice(1)];
