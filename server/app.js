@@ -347,9 +347,19 @@ exports.editorialQueueTick = onSchedule(
   { schedule: "every 10 minutes", timeZone: "Asia/Kolkata", memory: "256MiB", timeoutSeconds: 120, maxInstances: 1 },
   async () => {
     try {
-      console.log("editorialQueueTick:", JSON.stringify(await require("./services/editorialQueue").tick()));
+      // An idle check leaves no log line. The studio shows when the scheduler last ran.
+      const r = await require("./services/editorialQueue").tick();
+      if (!r?.idle) console.log("editorialQueueTick:", JSON.stringify(r));
     } catch (err) {
       console.error("editorialQueueTick failed:", err);
+    }
+    // Separate on purpose: improving and publishing never depend on each other. Does
+    // nothing while publishing is locked or its automation is off.
+    try {
+      const r = await require("./services/publishing").publishDue();
+      if (r.due) console.log("publishDue:", JSON.stringify(r));
+    } catch (err) {
+      console.error("publishDue failed:", err);
     }
   },
 );

@@ -141,7 +141,7 @@ test("a lost run gives its article back, failures stop after three tries, and a 
   }
   assert.equal(job().state, "FAILED");
   assert.equal(editorial(b), "FAILED");
-  assert.equal((await admin("POST", "/control/retryFailed")).json.message, "1 articles are back in the queue.");
+  assert.equal((await admin("POST", "/control/retryFailed")).json.message, "1 blog is back in the queue.");
   answer = () => new Response("{}", { status: 429, headers: { "retry-after": "7200" } });
   assert.equal((await admin("POST", "/run", {})).status, 409);
   assert.ok(rows(models.EditorialSettings)[0].waitUntil - Date.now() > 7000 * 1000);

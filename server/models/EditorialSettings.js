@@ -9,6 +9,22 @@ const triggerSchema = new mongoose.Schema({
   token: String, // AES-256-GCM, see utils/editorialSecrets.js. Never sent to a browser.
   label: String, aiModel: String, effort: String, // only used by CUSTOM
   addedAt: Date, lastOkAt: Date, lastError: String,
+  lastContactAt: Date, // a run of this task has really reached the site: the only proof that the connection works
+}, { _id: false });
+
+// Publishing is separate from improving. Both switches start in the safe position, and a
+// document written before they existed counts as locked and off.
+const publishingSchema = new mongoose.Schema({
+  locked: { type: Boolean, default: true },
+  automation: { type: Boolean, default: false }, // publish confirmed plan entries when they are due
+  changedAt: Date, changedBy: mongoose.Schema.Types.ObjectId, reason: String,
+  perDay: { type: Number, default: 5 },
+  maxPerDay: { type: Number, default: 5 },
+  times: { type: [String], default: ["09:00", "11:30", "14:00", "17:00", "20:00"] },
+  weekdays: { type: [Number], default: [0, 1, 2, 3, 4, 5, 6] }, // 0 = Sunday
+  minGap: { type: Number, default: 60 }, // minutes
+  spreadCategories: { type: Boolean, default: true },
+  spreadAuthors: { type: Boolean, default: true },
 }, { _id: false });
 
 const editorialSettingsSchema = new mongoose.Schema({
@@ -25,11 +41,15 @@ const editorialSettingsSchema = new mongoose.Schema({
   hours: { type: new mongoose.Schema({ from: Number, to: Number }, { _id: false }), default: { from: 0, to: 24 } },
   weekends: { type: Boolean, default: true },
   campaignDays: { type: Number, default: 15 },
-  campaignStartedAt: Date,
+  duplicatesFirst: { type: Boolean, default: true }, // settle likely duplicates before rewriting anything
+  campaignStartedAt: Date, // may lie in the future: automation waits for it
+  pauseAfterRun: { type: Boolean, default: false },
+  dayTargets: { type: mongoose.Schema.Types.Mixed, default: {} }, // day → target that was valid then, for planned against done
   campaignFinishedAt: Date,
   waitUntil: Date, // set after a run could not start, usually the plan's usage limit
   failedStarts: { type: Number, default: 0 },
   savedPresets: { type: [new mongoose.Schema({ id: String, name: String, preset: String, options: mongoose.Schema.Types.Mixed }, { _id: false })], default: [] },
+  publishing: { type: publishingSchema, default: () => ({}) },
   triggers: { type: Map, of: triggerSchema, default: {} },
   lastTickAt: Date,
 }, { minimize: false });

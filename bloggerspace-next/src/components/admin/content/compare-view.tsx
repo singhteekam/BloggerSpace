@@ -67,7 +67,7 @@ function markChanges(html: string, other: string): string {
 type Mode = "before" | "after" | "changes" | "side";
 
 /** Phones: Original, Improved, Changes. Large screens: both side by side as well, scrolling together. */
-export function CompareView({ before, after, beforeLabel, afterLabel }: { before: string; after: string; beforeLabel: string; afterLabel: string }) {
+export function CompareView({ before, after, beforeLabel, afterLabel, tools }: { before: string; after: string; beforeLabel: string; afterLabel: string; tools?: React.ReactNode }) {
   const [chosen, setMode] = useState<Mode | null>(null);
   const [full, setFull] = useState(false);
   const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
@@ -83,13 +83,13 @@ export function CompareView({ before, after, beforeLabel, afterLabel }: { before
     if (leader.current !== i || !from || !to) return;
     to.scrollTop = (from.scrollTop / Math.max(1, from.scrollHeight - from.clientHeight)) * (to.scrollHeight - to.clientHeight);
   };
-  const tab = (m: Mode, label: string, className?: string) => <Button size="sm" className={cn("px-3", className)} variant={mode === m ? "secondary" : "ghost"} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</Button>;
+  const tab = (m: Mode, label: string, className?: string) => <Button size="sm" className={cn("h-10 px-3", className)} variant={mode === m ? "secondary" : "ghost"} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</Button>;
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm">
         {tab("side", "Side by side", "hidden lg:inline-flex")}{tab("before", beforeLabel)}{tab("after", afterLabel)}{tab("changes", "Changes")}
-        <Button size="sm" variant="ghost" className="px-3" onClick={() => setFull(true)}><Maximize2 /> Full screen</Button>
+        <Button size="sm" variant="ghost" className="h-10 px-3" onClick={() => setFull(true)}><Maximize2 /> Full screen</Button>{tools}
         <span className="text-muted-foreground lg:ml-auto">
           {wordCount(before)} → {wordCount(after)} words, <span className="text-destructive">{count("removed")} lines removed</span>, <span className="text-success">{count("added")} added</span>
         </span>

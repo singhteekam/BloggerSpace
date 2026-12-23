@@ -52,7 +52,7 @@ exports.next = wrap(async (req, res) => {
     const byPerson = all.some((r) => r.version > (job.queuedVersion ?? 0) && r.state !== "SNAPSHOT" && r.source !== "AI_WORKER");
     if (!blog || draft?.state === "APPROVED" || byPerson) {
       await EditorialJob.findOneAndUpdate({ _id: job._id }, { $set: { state: "CANCELLED", error: blog ? "Someone worked on this article after it was queued." : "The article no longer exists.", finishedAt: new Date() }, $unset: { active: 1, leaseUntil: 1 } });
-      await EditorialRun.findByIdAndUpdate(req.run._id, { $inc: { claimed: -1 } });
+      await EditorialRun.findByIdAndUpdate(req.run._id, { $inc: { claimed: -1, skipped: 1 } });
       if (blog) await queue.setStatus(blog._id, draft?.state === "APPROVED" ? "APPROVED" : "READY_FOR_REVIEW");
       continue;
     }
@@ -176,7 +176,8 @@ exports.result = wrap(async (req, res) => {
       blog, all, adminId: String(job.requestedBy ?? "0".repeat(24)), title, category: blog.category, tags: shared.cleanTags(b.tags, blog.tags),
       html, note, aiAssisted: true, source: "AI_WORKER",
       ai: {
-        job: job._id, action: job.action, preset: job.preset, aiModel: info.model || PRESETS[job.preset].model, effort: info.effort, outcome: b.outcome,
+        job: job._id, action: job.action, preset: job.preset, aiModel: info.model || PRESETS[job.preset].model, effort: info.effort, reportedModel: text(b.model, 60),
+        wordsBefore: analyseArticle({ html: live }).words, wordsAfter: check.words, outcome: b.outcome,
         seoTitle: text(b.seoTitle, 120), metaDescription: text(b.metaDescription, 320),
         internalLinks: list(b.internalLinks, 10).map((x) => text(x, 250)).filter((x) => open.has(x)),
         changes: list(b.changes, 25).map((c) => ({ what: text(c?.what, 400), why: text(c?.why, 400) })).filter((c) => c.what),
@@ -209,6 +210,6 @@ exports.fail = wrap(async (req, res) => {
 exports.finish = wrap(async (req, res) => {
   await queue.closeRun(req.run, { state: "FINISHED", summary: text(req.body?.summary, 600) });
   const run = await EditorialRun.findById(req.run._id).lean();
-  await queue.log(`Run finished: ${run?.done ?? 0} done, ${run?.failed ?? 0} failed.`);
+  await queue.log(run?.trigger === "TEST" ? "Connection test passed: Claude started and reached the site." : `Run finished: ${run?.done ?? 0} done, ${run?.drafts ?? 0} drafts saved, ${run?.failed ?? 0} failed.`);
   res.json({ message: "Run closed. Stop now." });
 });

@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Options, Preset, PresetId, StudioState } from "@/lib/api/editorial";
 import { cn } from "@/lib/utils/cn";
 
-export const fieldClass = "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+export const fieldClass = "h-11 w-full rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function Choice({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (v: string) => void }) {
   return (
@@ -17,7 +17,7 @@ export function Choice({ label, value, options, onChange }: { label: string; val
   );
 }
 export function Check({ label, checked, onChange }: { label: React.ReactNode; checked: boolean; onChange: (v: boolean) => void }) {
-  return <label className="flex min-h-9 items-center gap-2.5 text-sm"><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} /><span>{label}</span></label>;
+  return <label className="flex min-h-10 items-center gap-2.5 text-sm"><input type="checkbox" className="size-5 shrink-0 accent-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} /><span>{label}</span></label>;
 }
 
 /** Model and effort belong to the cloud task, so they are chosen together. */
@@ -32,7 +32,7 @@ export function PresetPicker({ presets, value, onChange }: { presets: Preset[]; 
             <span className="min-w-0">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">{p.label}{!p.connected && <Badge variant="warning" className="px-1.5 py-0 text-[11px]">Not connected</Badge>}{p.billed && <Badge variant="destructive" className="px-1.5 py-0 text-[11px]">Billed separately, blocked</Badge>}</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">{p.model}{p.effort && `, ${p.effort} effort`}. {p.use}.</span>
-              <span className="block text-xs text-muted-foreground">Plan usage: {p.workload.toLowerCase()}{p.averageMinutes ? `. About ${Math.max(1, Math.round(p.averageMinutes))} min an article so far` : ""}</span>
+              <span className="block text-xs text-muted-foreground">Plan usage: {p.workload.toLowerCase()}{p.averageMinutes ? `. About ${Math.max(1, Math.round(p.averageMinutes))} min a blog so far` : ""}</span>
             </span>
           </label>
         ))}
@@ -55,7 +55,7 @@ export function OptionFields({ options, choices, onChange }: { options: Options;
       <div className="space-y-1.5">
         <Label htmlFor="ownerNote">Extra instructions</Label>
         <Textarea id="ownerNote" rows={3} maxLength={1500} value={String(options.note ?? "")} onChange={(e) => set("note", e.target.value)} placeholder="For example: prefer Express examples over plain Node.js." />
-        <p className="text-xs text-muted-foreground">They change how an article is written. They cannot give Claude more access.</p>
+        <p className="text-xs text-muted-foreground">They change how a blog is written. They cannot give Claude more access.</p>
       </div>
     </div>
   );

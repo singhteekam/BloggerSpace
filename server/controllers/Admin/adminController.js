@@ -21,6 +21,7 @@ const { checkBlogDuplicate } = require("../../utils/checkBlogDuplicate");
 const { notifyEmail } = require("../../utils/notify");
 const { unsubscribeUrl } = require("../../utils/unsubscribe");
 const { STAFF_AUTHOR_SELECT, PUBLIC_STATUSES } = require("../../utils/publicBlog");
+const { assertPublishingOpen } = require("../../utils/publishingLock");
 const { assertNotArchived, approveForPublication, firstPublicStatus, sendLifecycleError } = require("../../utils/blogLifecycle");
 const { markAiAssisted } = require("../../utils/aiContent");
 const { withAvailability } = require("../../utils/savedReferences");
@@ -323,6 +324,8 @@ exports.saveEditedInReviewBlog = async (req, res) => {
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       return res.status(400).json({ error: "rating_required", message: "Give a rating from 1 to 5 before publishing." });
     }
+    // Before any side effect. An article that is already public can still be edited.
+    if (!PUBLIC_STATUSES.includes(blog.status)) await assertPublishingOpen();
     approveForPublication(blog, { adminId: req.query.userId, note: reviewRemarks, noteRequired: true });
 
     // Guard against duplicate publication: title AND slug must be unique.
@@ -1508,6 +1511,7 @@ exports.adminSaveEditedBlog = async (req, res) => {
       return res.status(409).json({ error: "review_required", message: "Publish submitted articles from the review screen." });
     }
     markAiAssisted(blog, aiAssisted);
+    if (!PUBLIC_STATUSES.includes(blog.status)) await assertPublishingOpen();
     approveForPublication(blog, { adminId: req.query.userId, note: approvalNote });
 
     // Reject duplicate title/slug (excluding this blog).

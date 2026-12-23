@@ -95,7 +95,10 @@ function project(doc, select) {
     return out;
   }
   const out = { _id: doc._id };
-  for (const k of keys) if (doc[k] !== undefined) out[k] = doc[k];
+  for (const k of keys) {
+    const [head, ...rest] = k.split(".");
+    if (!rest.length) { if (doc[k] !== undefined) out[k] = doc[k]; } else if (doc[head] != null) (out[head] ??= {})[rest.join(".")] = valueAt(doc[head], rest.join("."));
+  }
   return out;
 }
 function populateRef(id, select) {
@@ -125,7 +128,7 @@ const inOrder = (list, order) => [...list].sort((a, b) => {
   return 0;
 });
 // Partial unique indexes: at most one record with active: true (per article for jobs).
-const UNIQUE_ACTIVE = { EditorialJob: "blog", EditorialRun: "active" };
+const UNIQUE_ACTIVE = { EditorialJob: "blog", EditorialRun: "active", PublishingSlot: "blog" };
 function assertUnique(Model, doc) {
   const key = UNIQUE_ACTIVE[Model.modelName];
   if (key && doc.active === true && rows(Model).some((d) => d !== doc && d.active === true && same(d[key], doc[key]))) throw Object.assign(new Error("E11000 duplicate key"), { code: 11000 });
@@ -246,6 +249,7 @@ const models = {
   EditorialJob: load("models/EditorialJob.js"),
   EditorialRun: load("models/EditorialRun.js"),
   EditorialEvent: load("models/EditorialEvent.js"),
+  PublishingSlot: load("models/PublishingSlot.js"),
 };
 Object.values(models).forEach(installModel);
 Object.values(models).forEach((M) => {
@@ -281,6 +285,10 @@ function seed() {
   rows(models.User).push(author, other, reviewer, gone);
   const admin = { _id: oid(), fullName: "Ada Admin", userName: "ada", email: "ada@example.test", password: SECRET.hash, role: "Admin", isVerified: true, savedBlogs: [] };
   rows(models.Admin).push(admin);
+
+  // Publishing is locked by default. Most tests are about what happens once it is open;
+  // the lock has its own tests, which call lockPublishing().
+  rows(models.EditorialSettings).push(new models.EditorialSettings({ key: "main", publishing: { locked: false } }).toObject());
 
   let n = 1000;
   const blog = (over) => {

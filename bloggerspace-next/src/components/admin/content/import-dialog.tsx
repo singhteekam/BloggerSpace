@@ -86,7 +86,7 @@ export function ImportDialog({ onClose, onPlan }: { onClose: () => void; onPlan:
                   {r.errors.length ? <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-label="Rejected" /> : <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-label="Ready" />}
                   <span className="min-w-0 break-words">
                     {r.saved && r.blogRef ? <Link href={`/admin/content-quality/${r.blogRef}`} className="text-primary underline-offset-4 hover:underline">{r.title}</Link> : r.title || r.slug || r.file}
-                    <span className="block text-xs font-normal text-muted-foreground">{r.isNew ? "New article" : "Draft of an existing article"}{r.words ? ` · ${r.words} words · ${r.codeBlocks} code samples` : ""}{r.saved ? ` · saved as version ${r.version}` : ""}</span>
+                    <span className="block text-xs font-normal text-muted-foreground">{r.isNew ? "New blog" : "Draft of an existing blog"}{r.words ? ` · ${r.words} words · ${r.codeBlocks} code samples` : ""}{r.saved ? ` · saved as version ${r.version}` : ""}</span>
                   </span>
                 </p>
                 {r.errors.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-9 text-xs text-destructive">{r.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
@@ -122,10 +122,10 @@ async function readFiles(files: File[]): Promise<Loaded | { kind: "plan"; plan: 
     }
     if (Array.isArray(json.labels)) labels = [...(labels ?? []), ...json.labels];
     else if (Array.isArray(json.articles)) payload.articles.push(...json.articles);
-    else throw new Error(`${file.name} holds no articles, labels or archive plan.`);
+    else throw new Error(`${file.name} holds no blogs, labels or archive plan.`);
   }
   if (labels) {
-    if (payload.articles.length || payload.files.length) throw new Error("Import labels and articles separately.");
+    if (payload.articles.length || payload.files.length) throw new Error("Import labels and blogs separately.");
     return { kind: "labels", labels };
   }
   return { kind: "articles", payload };

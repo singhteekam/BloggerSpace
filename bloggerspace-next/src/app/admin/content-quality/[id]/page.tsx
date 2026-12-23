@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +10,8 @@ import { Archive, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, ExternalLi
 import { AdminOnly, EditorialBadge } from "@/components/admin/kit";
 import { AiPanel } from "@/components/admin/content/ai-panel";
 import { ImproveDialog, type ImproveRequest } from "@/components/admin/editorial/improve-dialog";
-import { editorialApi } from "@/lib/api/editorial";
+import { ApproveDialog, RejectDialog } from "@/components/admin/content/approval";
+import { editorialApi, studioHref } from "@/lib/api/editorial";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -39,7 +41,7 @@ function Workspace({ id }: { id: string }) {
   const qc = useQueryClient();
   // No refetch on focus: it would replace the text while an editor is typing.
   const { data, error, isPending, refetch } = useQuery({ queryKey: ["content", "article", id], queryFn: () => contentApi.detail(id), refetchOnWindowFocus: false, staleTime: Infinity });
-  const [chosenTab, setTab] = useState<string | null>(null);
+  const [chosenTab, setTab] = useState<string | null>(useSearchParams().get("tab"));
   const [improve, setImprove] = useState<ImproveRequest | null>(null);
   // Next and previous go through the drafts that wait for a person.
   const waiting = useQuery({ queryKey: ["content", "waiting"], queryFn: () => contentApi.matchingIds({ flag: "draft" }) });
@@ -65,7 +67,7 @@ function Workspace({ id }: { id: string }) {
   if (error || !data) {
     return (
       <main className="mx-auto max-w-3xl space-y-4 px-6 py-16 text-center">
-        <p role="alert">{apiMessage(error, "This article could not be loaded.")}</p>
+        <p role="alert">{apiMessage(error, "This blog could not be loaded.")}</p>
         <Button onClick={() => refetch()}>Try again</Button>
       </main>
     );
@@ -82,7 +84,7 @@ function Workspace({ id }: { id: string }) {
     <main className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-32 pt-6 sm:px-6 lg:pb-8">
       <header className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-        <Link href="/admin/content-quality" onClick={(e) => { if (window.history.length > 1) { e.preventDefault(); window.history.back(); } }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Articles</Link>
+        <Link href={studioHref("library")} onClick={(e) => { if (window.history.length > 1) { e.preventDefault(); window.history.back(); } }} className="-my-2 inline-flex min-h-11 items-center gap-1 pr-3 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Back</Link>
           {ids.length > 0 && (
             <nav aria-label="Drafts waiting" className="flex items-center gap-1 text-sm text-muted-foreground">
               <span className="tabular-nums">{at >= 0 ? `Draft ${at + 1} of ${ids.length}` : `${ids.length} drafts waiting`}</span>
@@ -149,7 +151,7 @@ function SharedAddress({ id, slug, other, onDone }: { id: string; slug: string; 
   });
   return (
     <form className="space-y-2 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      <p>This article has the same address as “{other}” (/blogs/{slug}), so visitors can open only one of them. Give this one its own address. Nothing else changes.</p>
+      <p>This blog has the same address as “{other}” (/blogs/{slug}), so visitors can open only one of them. Give this one its own address. Nothing else changes.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Label htmlFor="newAddress">/blogs/</Label>
         <Input id="newAddress" value={value} onChange={(e) => setValue(e.target.value)} placeholder="a-clear-address" className="h-9 w-full max-w-sm" />
@@ -163,22 +165,17 @@ function DraftBar({ data, onDone, onCompare }: { data: ArticleDetail; onDone: ()
   const draft = data.draft!;
   const isArchived = data.article.status === "ARCHIVED";
   const [open, setOpen] = useState<"approve" | "publish" | "reject" | null>(null);
-  const [ticked, setTicked] = useState<string[]>([]);
-  const [note, setNote] = useState("");
   const done = (m: { message: string }) => { toast.success(m.message); setOpen(null); onDone(); };
   const onError = (e: unknown) => toast.error(apiMessage(e));
-  const approve = useMutation({ mutationFn: () => contentApi.approve(draft._id, { checklist: ticked, note }), onSuccess: done, onError });
   const publish = useMutation({ mutationFn: () => contentApi.publish(draft._id, isArchived), onSuccess: done, onError });
-  const discard = useMutation({ mutationFn: () => contentApi.discardDraft(draft._id, note), onSuccess: done, onError });
-  const busy = approve.isPending || publish.isPending || discard.isPending;
-  const items = Object.entries(data.checklist);
+  const busy = publish.isPending;
 
   return (
     <section aria-label="Draft" className="fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center gap-2 border-t border-primary/30 bg-card px-4 py-3 text-sm shadow-[0_-4px_16px_rgb(0_0_0/0.06)] sm:gap-3 lg:sticky lg:bottom-auto lg:top-16 lg:rounded-xl lg:border lg:shadow-sm">
       <div className="min-w-0 flex-1 basis-full sm:basis-60">
         <p className="truncate font-medium">Version {draft.version} · {SOURCE[draft.source]}{draft.source !== "AI_WORKER" && ` by ${draft.createdBy}`}{draft.aiAssisted ? " · AI tools used" : ""}</p>
         <p className={`break-words text-xs text-muted-foreground ${draft.stale ? "" : "hidden sm:line-clamp-2"}`}>
-          {draft.stale ? "The live article changed after this draft was written. Compare, then save the draft again." : draft.state === "APPROVED" ? `Approved: ${draft.approval?.note}` : "Private. Approving does not publish it."}
+          {draft.stale ? "The live blog changed after this draft was written. Compare, then save the draft again." : draft.state === "APPROVED" ? `Approved: ${draft.approval?.note}` : "Private. Approving does not publish it."}
         </p>
       </div>
       <Button size="sm" variant="outline" className="hidden sm:inline-flex" onClick={onCompare}>Compare</Button>
@@ -187,31 +184,14 @@ function DraftBar({ data, onDone, onCompare }: { data: ArticleDetail; onDone: ()
         ? <Button size="sm" className="flex-1 sm:flex-none" disabled={busy || draft.stale} onClick={() => setOpen("approve")}><CheckCircle2 /> Approve</Button>
         : <Button size="sm" className="flex-1 sm:flex-none" disabled={busy || draft.stale} onClick={() => setOpen("publish")}><Upload /> Publish</Button>}
 
-      <Dialog open={open === "approve"} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Approve version {draft.version}</DialogTitle><DialogDescription>Approving does not publish. Confirm only what you checked yourself.</DialogDescription></DialogHeader>
-          <div className="space-y-2">
-            {items.map(([key, label]) => (
-              <label key={key} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={ticked.includes(key)} onChange={(e) => setTicked((t) => (e.target.checked ? [...t, key] : t.filter((k) => k !== key)))} />{label}</label>
-            ))}
-          </div>
-          <div className="space-y-1.5"><Label htmlFor="approveNote">What did you check?</Label><Textarea id="approveNote" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: ran both samples on Node 22 and opened every link." /></div>
-          <DialogFooter><Button variant="ghost" size="sm" onClick={() => setOpen(null)}>Cancel</Button><Button size="sm" disabled={busy || ticked.length < items.length || note.trim().length < 10} onClick={() => approve.mutate()}>{approve.isPending && <Loader2 className="animate-spin" />} Approve</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={open === "reject"} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Reject version {draft.version}?</DialogTitle><DialogDescription>The draft is set aside and stays in the history. The article does not change.</DialogDescription></DialogHeader>
-          <div className="space-y-1.5"><Label htmlFor="rejectNote">Reason (optional)</Label><Textarea id="rejectNote" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: the example does not match the question." /></div>
-          <DialogFooter><Button variant="ghost" size="sm" onClick={() => setOpen(null)}>Cancel</Button><Button variant="destructive" size="sm" disabled={busy} onClick={() => discard.mutate()}>{discard.isPending && <Loader2 className="animate-spin" />} Reject draft</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {open === "approve" && <ApproveDialog draft={draft} checklist={data.checklist} onClose={() => setOpen(null)} onDone={onDone} />}
+      {open === "reject" && <RejectDialog draft={draft} onClose={() => setOpen(null)} onDone={onDone} />}
       <Dialog open={open === "publish"} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{isArchived ? "Restore with the new text?" : "Publish version " + draft.version + "?"}</DialogTitle>
             <DialogDescription>
-              {isArchived ? "This article is archived. It becomes public again with the approved text." : "The approved text replaces what visitors see now."} The address, author, comments, views and gems stay the same, and the current text stays in the history.{draft.aiAssisted ? " Readers will see the note that AI tools were used." : ""}
+              {isArchived ? "This blog is archived. It becomes public again with the approved text." : "The approved text replaces what visitors see now."} The address, author, comments, views and gems stay the same, and the current text stays in the history.{draft.aiAssisted ? " Readers will see the note that AI tools were used." : ""}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter><Button variant="ghost" size="sm" onClick={() => setOpen(null)}>Cancel</Button><Button size="sm" disabled={busy} onClick={() => publish.mutate()}>{publish.isPending && <Loader2 className="animate-spin" />} {isArchived ? "Restore and publish" : "Publish"}</Button></DialogFooter>
@@ -255,7 +235,7 @@ function Editor({ data, onSaved }: { data: ArticleDetail; onSaved: () => void })
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Saving creates a new draft version. The live article does not change.</p>
+      <p className="text-sm text-muted-foreground">Saving creates a new draft version. The live blog does not change.</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="title">Title</Label><Input id="title" value={title} onChange={(e) => change(setTitle)(e.target.value)} /></div>
         <div className="space-y-1.5"><Label htmlFor="category">Category</Label><Input id="category" value={category} onChange={(e) => change(setCategory)(e.target.value)} /></div>
@@ -267,7 +247,7 @@ function Editor({ data, onSaved }: { data: ArticleDetail; onSaved: () => void })
       </div>
       {mode === "rich"
         ? <TipTapEditor content={html} onChange={change(setHtml)} />
-        : <Textarea aria-label="Article HTML" className="min-h-[60vh] font-mono text-xs" spellCheck={false} value={html} onChange={(e) => change(setHtml)(e.target.value)} />}
+        : <Textarea aria-label="Blog HTML" className="min-h-[60vh] font-mono text-xs" spellCheck={false} value={html} onChange={(e) => change(setHtml)(e.target.value)} />}
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={ai} disabled={recorded} onChange={(e) => change(setAi)(e.target.checked)} />AI tools helped with this text. Readers see a short note when it is published.</label>
       <div className="space-y-1.5"><Label htmlFor="note">What changed? (optional)</Label><Input id="note" value={note} onChange={(e) => setNote(e.target.value)} /></div>
       <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty}>{save.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save draft</Button>
@@ -309,7 +289,7 @@ function History({ data, onDone }: { data: ArticleDetail; onDone: () => void }) 
         : shown.isError ? <p role="alert" className="text-sm text-destructive">{apiMessage(shown.error)}</p> : <Skeleton className="h-64 w-full" />)}
       <Dialog open={target !== null} onOpenChange={(o) => !o && setTarget(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Bring back version {target?.version}?</DialogTitle><DialogDescription>{data.article.status === "ARCHIVED" ? "The article stays archived with this text." : "Visitors see this text right away."} The current text stays in the history. A waiting draft is set aside.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Bring back version {target?.version}?</DialogTitle><DialogDescription>{data.article.status === "ARCHIVED" ? "The blog stays archived with this text." : "Visitors see this text right away."} The current text stays in the history. A waiting draft is set aside.</DialogDescription></DialogHeader>
           <div className="space-y-1.5"><Label htmlFor="rollbackNote">Why?</Label><Input id="rollbackNote" value={note} onChange={(e) => setNote(e.target.value)} placeholder="At least 10 characters" /></div>
           <DialogFooter><Button variant="ghost" size="sm" onClick={() => setTarget(null)}>Cancel</Button><Button size="sm" disabled={note.trim().length < 10 || rollback.isPending} onClick={() => rollback.mutate()}>{rollback.isPending && <Loader2 className="animate-spin" />} Bring back</Button></DialogFooter>
         </DialogContent>

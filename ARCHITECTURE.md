@@ -134,7 +134,7 @@ and every read/notify path must treat them as optional (§4.3).
 | **Reviewer** | legacy reviewer accounts | migrated into `users` (role `reviewer`); kept for back-compat. |
 | **AdminConfig** | single platform-settings doc | gems caps, blog/reviewer score caps, maintenance mode, **notifications** (`notificationsEnabled`, `notificationFrequencyDays`, `trendingBlogCount` 1–10, `trendingWindowDays`), **`analyticsEnabled`**, `reverificationPeriodDays`, gem-grant reversal window. |
 | **ContentReview** · **BlogRevision** · **ContentBulkAction** | editorial opinion · versions · bulk history | see §4.9.1 |
-| **EditorialSettings** · **EditorialJob** · **EditorialRun** · **EditorialEvent** | AI queue: settings (one document) · one job per article · one cloud run · log (90 days) | §4.9.2; **true UTC** |
+| **EditorialSettings** · **EditorialJob** · **EditorialRun** · **EditorialEvent** · **PublishingSlot** | AI queue: settings (one document) · one job per blog · one cloud run · log (90 days) · planned publication | §4.9.2; **true UTC** |
 | **GemsTransaction** | the gems **ledger** | `type` (AWARD/DEDUCT/ADMIN_GRANT/ADMIN_GRANT_REVERSE/REDEMPTION/REDEMPTION_REFUND), `role`, `amount`, `blogId`, `awardedBy`. Source of truth for gem history. |
 | **RedemptionRequest** | gems → gift-card payout | `status` (PENDING/FULFILLED/REJECTED), `method`, `valueInPaise`, refund txn link. |
 | **Review** | site testimonials | approved/pending; shown on `/reviews`. |
@@ -280,7 +280,7 @@ JWT auth middleware** (`authenticate`/`adminMiddleware`/`reviewerMiddleware`) on
 - **Links to archived articles** are turned into plain text when an article is read
   (`utils/articleLinks.js`). Stored text is not changed, so a restore brings the link back.
 
-### 4.9.1 Content quality (`/admin/content-quality`, `/api/admin/content/*`)
+### 4.9.1 Content quality (Blog Library and `/admin/content-quality/[id]`, `/api/admin/content/*`)
 - **Editorial label ≠ status.** `ContentReview` (one per article) holds KEEP/IMPROVE/MERGE/HOLD/REVIEW,
   score points with reasons, notes and measured signals. Changing a label never changes what visitors see.
 - **Scores are for editors only** and never archive anything. `suggestClassification()` never says KEEP.
@@ -297,7 +297,7 @@ JWT auth middleware** (`authenticate`/`adminMiddleware`/`reviewerMiddleware`) on
 
 ### 4.9.2 AI Editorial Studio (`/admin/ai-editorial`, `/api/admin/editorial/*`, `/api/editorial-worker/*`)
 A queue in MongoDB lets the owner's Claude subscription improve articles in the cloud. The result is always a private
-draft (`BlogRevision`, `source: AI_WORKER`). Nothing in this part can publish.
+draft (`BlogRevision`, `source: AI_WORKER`). The queue and the worker cannot publish.
 
 ```
 dashboard ─▶ API ─▶ EditorialJob (queue) ─▶ start a Claude cloud task ─▶ worker ─▶ /api/editorial-worker ─▶ private draft
@@ -305,6 +305,10 @@ dashboard ─▶ API ─▶ EditorialJob (queue) ─▶ start a Claude cloud tas
         editorialQueueTick, every 10 min ◀──────────────── progress, outcome, evidence ◀────────────────────────┘
 ```
 
+- **Run and job are different things.** `EditorialRun` = one start of Claude (started, contact, finished, `errorCode`); `EditorialJob` = one
+  blog. A start that succeeded says nothing about a finished blog. A run without contact is closed after 10 minutes (`START_WAIT`), a
+  silent one after 45; open jobs go back to the queue. Reasons and next steps: `RUN_ERRORS` in `utils/editorialRules.js`.
+- **Three switches:** *Run now* (only blogs that wait, also with automation off) · automation (`state`) · campaign (`startedAt`, set only by *Start*).
 - **Work is started, never polled.** `services/claudeTask.js` calls the cloud task's own start address. It accepts only a
   `trig_…` id and an `sk-ant-oat…` token: API keys are refused, so nothing can be billed to the Messages API. Models that
   bill to usage credits are blocked in `utils/editorialRules.js` (`BILLED_SEPARATELY`).
@@ -316,14 +320,21 @@ dashboard ─▶ API ─▶ EditorialJob (queue) ─▶ start a Claude cloud tas
   Losing it means connecting the tasks again, nothing else.
 - **One article, one worker.** A partial unique index on `EditorialJob.active` prevents a second job for an article and one on
   `EditorialRun.active` a second run. Claims are atomic. A silent worker loses its article after 45 minutes; three attempts,
-  with growing pauses. A refused start (usually the plan limit) waits 30, 60, 120 … 300 minutes and never buys usage.
+  with growing pauses. Run now is atomic too: a double click starts one run. A refused start (usually the plan limit) waits 30, 60, 120 … 300 minutes and never buys usage.
 - **A person's edit always wins.** A draft written for an older version is refused.
 - **Editorial status ≠ blog status.** `ContentReview.editorial.status` (NOT_STARTED … APPROVED) never changes what is public.
 - **Submissions are checked** by `checkDraft()` plus `checkStyle()`: filler phrases, invented experience, dead links, missing
   content. Four refused submissions end the attempt. Article text is data for the worker, never an instruction.
 - **Dates here are true UTC**, like analytics. The dashboard formats them in the visitor's zone.
-- **Bulk publishing** (`/admin/publish`) is separate: only approved drafts, preview, typed count, 5 per request, undo.
-  Nothing calls it automatically, whatever AdSense decides.
+- **Publishing lock** (`utils/publishingLock.js`): on by default, also when the setting is missing. While it is on, nothing new becomes public:
+  checked in the `Blog` save hook and in every path that writes a status directly. Any new path to a public status must call
+  `assertPublishingOpen()`. Corrections of public blogs, archiving and undo stay possible. Only the owner unlocks it, by hand.
+- **Publishing Planner** (`services/publishing.js`, `PublishingSlot`): an entry names one approved version. It goes out only when the lock is off, publishing
+  automation is on, the version is still the approved one and it is at most 12 hours late. `editorialQueueTick` does it, up to 3 per tick.
+  Publishing by hand: preview, typed count, 5 per request, undo.
+- **Studio frontend** (`components/admin/editorial/`): one page. `context.tsx` changes `?tab=` with `history.pushState`, so a tab change asks the server for
+  nothing; visited tabs stay mounted. Never use `router.push` between tabs. Polling: 30 s in a run, 2 min with automation on, else none.
+  Shown figures are measured or absent, never invented.
 - **Running it** (connect, pilot, failures, rollback): `docs/EDITORIAL-OPERATIONS.md`.
 
 ### 4.10 HTTP statuses, ads and SEO rules

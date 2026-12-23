@@ -6,7 +6,7 @@
 // cannot be changed by the call that starts it. All of them use the plan's own usage.
 const PRESETS = {
   ECONOMY: { label: "Economy", model: "Haiku 5.5", modelId: "claude-haiku-5-5", effort: "low", use: "Classification and basic grammar corrections", workload: "Light" },
-  BALANCED: { label: "Balanced", model: "Sonnet 5.6", modelId: "claude-sonnet-5-6", effort: "medium", use: "Standard article improvements", workload: "Medium" },
+  BALANCED: { label: "Balanced", model: "Sonnet 5.6", modelId: "claude-sonnet-5-6", effort: "medium", use: "Standard blog improvements", workload: "Medium" },
   ADVANCED: { label: "Advanced", model: "Sonnet 5.6", modelId: "claude-sonnet-5-6", effort: "high", use: "Technical content and code examples", workload: "High" },
   PREMIUM: { label: "Premium", model: "Opus 5.6", modelId: "claude-opus-5-6", effort: "high", use: "Complex technical reasoning and editorial reviews", workload: "Very high: uses the plan limit fastest" },
   CUSTOM: { label: "Custom", model: "", modelId: "", effort: "", use: "Your own cloud task with another model and effort", workload: "Depends on the task" },
@@ -15,7 +15,7 @@ const PRESETS = {
 const BILLED_SEPARATELY = /fable/i;
 
 const ACTIONS = {
-  IMPROVE: ["Improve article", "Improve the whole article: find what the reader needs, correct and update it, and write the best honest version."],
+  IMPROVE: ["Improve blog", "Improve the whole article: find what the reader needs, correct and update it, and write the best honest version."],
   REGENERATE: ["Regenerate draft", "An earlier draft was not good enough. Write a new improved version from the original text, with a different structure."],
   PARAGRAPH: ["Improve selected paragraph", "Improve only the passage in `paragraph`. Return the whole article with everything else unchanged."],
   INTRO: ["Improve introduction", "Rewrite only the opening so it starts with the reader's concrete problem or a direct answer. Keep the rest unchanged."],
@@ -100,4 +100,22 @@ function checkStyle(html, original = "", action = "IMPROVE") {
   return errors;
 }
 
-module.exports = { PRESETS, BILLED_SEPARATELY, ACTIONS, CHOICES, FLAGS, cleanOptions, OUTCOMES, EDITORIAL_STATUSES, checkStyle };
+// Why a cloud run ended early. `config` needs a person: repeating it changes nothing.
+// The others can pass by themselves, so automation tries again after a pause.
+const RUN_ERRORS = {
+  NO_CONTACT: { config: true, message: "Claude started successfully but could not reach the BloggerSpace backend.", action: "Check the cloud environment's allowed domains and retry this run." },
+  LOST_CONTACT: { config: false, message: "Claude stopped answering in the middle of the run.", action: "Your Claude plan limit may be used up. Unfinished blogs are back in the queue. Retry when the limit has reset." },
+  EXPIRED: { config: false, message: "The run lasted longer than six hours and its ticket expired.", action: "Unfinished blogs are back in the queue. Retry with a smaller batch." },
+  LIMIT: { config: false, message: "Claude refused to start because your plan limit is reached.", action: "Wait for the limit to reset, then retry. No extra usage was bought." },
+  CLAUDE_DOWN: { config: false, message: "Claude was temporarily unavailable.", action: "Retry in a few minutes." },
+  TOKEN: { config: true, message: "The saved key is not valid any more.", action: "Generate a new token for this cloud task and connect the preset again." },
+  TASK_OFF: { config: true, message: "The cloud task is switched off or was changed.", action: "Open the task on claude.ai, switch it on and retry." },
+  ACCOUNT: { config: true, message: "Your Claude account has no access to cloud tasks right now.", action: "Check your plan on claude.ai, then retry." },
+  TASK_GONE: { config: true, message: "The cloud task no longer exists.", action: "Create it again on claude.ai and connect the preset." },
+  ENDED: { config: false, message: "You ended this run.", action: "Unfinished blogs are back in the queue." },
+};
+const errorForStatus = (status) => ({ 400: "TASK_OFF", 401: "TOKEN", 403: "ACCOUNT", 404: "TASK_GONE", 429: "LIMIT" }[status] ?? "CLAUDE_DOWN");
+// Runs recorded before the codes existed.
+const errorOf = (run) => (run.errorCode && RUN_ERRORS[run.errorCode] ? run.errorCode : /never reported back/i.test(run.error) ? "NO_CONTACT" : /stopped answering/i.test(run.error) ? "LOST_CONTACT" : "");
+
+module.exports = { RUN_ERRORS, errorForStatus, errorOf, PRESETS, BILLED_SEPARATELY, ACTIONS, CHOICES, FLAGS, cleanOptions, OUTCOMES, EDITORIAL_STATUSES, checkStyle };

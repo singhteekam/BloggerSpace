@@ -4,23 +4,48 @@ const e = require("../../controllers/Admin/editorialController");
 const i = require("../../controllers/Admin/insightsController");
 const p = require("../../controllers/Admin/publishBatchController");
 
+const l = require("../../controllers/Admin/libraryController");
+const plan = require("../../controllers/Admin/planController");
+
 const router = express.Router();
 
+router.get("/live", e.live); // small and frequent
 router.get("/state", e.state);
+router.get("/analytics", i.analytics);
 router.patch("/settings", e.saveSettings);
 router.post("/presets", e.savePreset);
 router.delete("/presets/:id", e.deletePreset);
 router.put("/connection/:preset", e.connect);
 router.delete("/connection/:preset", e.disconnect);
+router.post("/connection/:preset/check", e.checkConnection);
 router.post("/control/:action", e.control);
 router.post("/run", e.runNow);
 
 router.get("/jobs", e.jobs);
 router.post("/jobs", e.addJobs);
+router.post("/jobs/bulk", e.bulkJobs);
 router.patch("/jobs/:id", e.updateJob);
 router.get("/runs", e.runs);
+router.get("/runs/:id", e.runDetail);
+router.post("/runs/:id/retry", e.retryRun);
 router.get("/events", e.events);
 router.patch("/articles/:id/status", e.setArticleStatus);
+router.post("/articles/bulk", l.bulk); // dryRun first, then the same list with its exact number
+
+// Review Center
+router.get("/review", l.reviewList);
+router.post("/review/:id/decide", l.decide);
+router.post("/revisions/:rid/read", l.markRead);
+
+// Publishing Planner. The lock and the automation switch are only changed here.
+router.get("/planner", plan.view);
+router.patch("/planner/settings", plan.saveSettings);
+router.post("/planner/lock", plan.setLock);
+router.post("/planner/automation", plan.setAutomation);
+router.post("/planner/propose", plan.propose);
+router.post("/planner/confirm", plan.confirm);
+router.post("/planner/move", plan.move);
+router.post("/planner/cancel", plan.cancel);
 
 // Dashboards built from real records
 router.get("/overview", i.overview);

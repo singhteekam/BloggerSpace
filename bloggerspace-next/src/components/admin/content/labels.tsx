@@ -6,7 +6,7 @@ type Variant = NonNullable<BadgeProps["variant"]>;
 export const CLASSIFICATIONS: Record<Classification, { label: string; help: string; variant: Variant }> = {
   KEEP: { label: "Keep", help: "Original, accurate and useful", variant: "success" },
   IMPROVE: { label: "Improve", help: "Good topic, needs editing", variant: "default" },
-  MERGE: { label: "Merge", help: "Overlaps another article", variant: "warning" },
+  MERGE: { label: "Merge", help: "Overlaps another blog", variant: "warning" },
   HOLD: { label: "Hold", help: "Weak, off-topic or incomplete", variant: "destructive" },
   REVIEW: { label: "Review", help: "Someone has to read it", variant: "secondary" },
 };
@@ -24,13 +24,14 @@ export const ISSUES: Record<string, string> = {
   SCRIPT: "Script tag", REPEATED_TEXT: "Repeated text", GENERIC_INTRO: "Generic introduction", GENERIC_ENDING: "Generic ending",
   CODE_SYNTAX: "Code error", CODE_ONE_LINE: "Code on one line", HIDDEN_CODE: "Hidden code", MISSING_EXPLANATION: "Little explanation",
   OUTDATED: "Possibly outdated", PERSONAL_CLAIM: "Personal claim", UNSOURCED_NUMBER: "Number without source", BAD_LINK: "Bad link",
-  BROKEN_LINKS: "Link to hidden article", OFF_TOPIC: "Off-topic", AUTO_PUBLISHED: "Published automatically",
+  BROKEN_LINKS: "Link to hidden blog", OFF_TOPIC: "Off-topic", AUTO_PUBLISHED: "Published automatically",
 };
 export const issueLabel = (code: string) => ISSUES[code] ?? code;
 
 export const FLAGS: Record<string, string> = {
   duplicate: "Shares text with another", similar: "Same topic as another", issues: "Has issues", unread: "Not decided by a person", draft: "Has a draft",
-  approved: "Editorially approved", improved: "Improved", ai: "AI use recorded", unanalysed: "Not analysed",
+  approved: "Editorially approved", improved: "Improved", ai: "AI use recorded", unanalysed: "Not analysed", read: "Draft read by me", scheduled: "Scheduled",
+  excluded: "Left out of the campaign", priority: "High priority", overlap: "Duplicates and merge candidates",
 };
 
 export const SOURCE_LABEL: Record<string, string> = {

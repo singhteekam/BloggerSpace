@@ -21,6 +21,7 @@ export type ArticleRow = {
   words: number | null; codeBlocks: number | null; issues: Issue[]; similar: Similar[]; duplicate: boolean;
   analyzedAt: string | null; reviewedAt: string | null; improvedAt: string | null; approved: boolean;
   draft: "DRAFT" | "APPROVED" | null;
+  readAt: string | null; excluded: boolean; priority: number; preset: string; scheduledAt: string | null;
   editorial: EditorialStatus; editorialNote: string; editorialAt: string | null; authorId: string;
 };
 
@@ -33,12 +34,13 @@ export type Summary = {
   issues: { code: string; articles: number }[];
   categories: { name: string; count: number }[];
   authors: { name: string; count: number }[];
+  tags: { name: string; count: number }[];
   unanalysed: number; unlabelled: number; privateDrafts: number;
   dimensions: { key: string; label: string; max: number }[];
 };
 
 export type Filters = {
-  search?: string; status?: string; classification?: string; category?: string; author?: string;
+  search?: string; status?: string; classification?: string; category?: string; author?: string; tag?: string;
   issue?: string; flag?: string; editorial?: string; wordsMin?: string; wordsMax?: string; viewsMin?: string; viewsMax?: string; since?: string; until?: string;
   sort?: string; dir?: string; page?: number; limit?: number;
 };
@@ -51,7 +53,7 @@ export type RevisionState = "DRAFT" | "APPROVED" | "PUBLISHED" | "SUPERSEDED" | 
 export type RevisionMeta = {
   _id: string; version: number; state: RevisionState;
   source: "ORIGINAL" | "EXTERNAL_EDIT" | "EDITOR" | "IMPORT" | "ROLLBACK" | "AI_WORKER";
-  title: string; ai: AiReport | null; note: string; aiAssisted: boolean; createdAt: string; createdBy: string; publishedAt: string | null;
+  title: string; ai: AiReport | null; note: string; aiAssisted: boolean; readAt: string | null; createdAt: string; createdBy: string; publishedAt: string | null;
   approval: { by: string; at: string; note: string } | null; isLive: boolean; stale: boolean;
 };
 
@@ -118,12 +120,14 @@ type Message = { message: string };
 
 export const contentApi = {
   summary: () => api.get<Summary>(`${ROOT}/summary`).then((r) => r.data),
-  articles: (params: Filters) =>
-    api.get<{ articles: ArticleRow[]; total: number; page: number; pages: number }>(`${ROOT}/articles`, { params }).then((r) => r.data),
+  articles: (params: Filters, signal?: AbortSignal) =>
+    api.get<{ articles: ArticleRow[]; total: number; page: number; pages: number }>(`${ROOT}/articles`, { params, signal }).then((r) => r.data),
   matchingIds: (params: Filters) =>
     api.get<{ ids: string[]; published: number; archived: number }>(`${ROOT}/articles/ids`, { params }).then((r) => r.data),
   inventory: (params: Filters & { format: "csv" | "json" }) =>
     api.get<Blob>(`${ROOT}/inventory`, { params, responseType: "blob", ...LONG }).then((r) => r.data),
+  inventoryOf: (ids: string[], format: "csv" | "json") =>
+    api.post<Blob>(`${ROOT}/inventory`, { ids }, { params: { format }, responseType: "blob", ...LONG }).then((r) => r.data),
   detail: (id: string) => api.get<ArticleDetail>(`${ROOT}/articles/${id}`).then((r) => r.data),
   revision: (rid: string) =>
     api.get<{ version: number; title: string; html: string }>(`${ROOT}/revisions/${rid}`).then((r) => r.data),

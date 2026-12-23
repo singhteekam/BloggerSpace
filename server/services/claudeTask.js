@@ -14,7 +14,7 @@ function parseTrigger({ url, token }) {
 }
 
 async function fireTask({ routineId, token, text }) {
-  if (!ROUTINE.test(routineId)) return { ok: false, message: "The cloud task id is not valid." };
+  if (!ROUTINE.test(routineId)) return { ok: false, status: 404 };
   let res;
   try {
     res = await fetch(`https://api.anthropic.com/v1/claude_code/routines/${routineId}/fire`, {
@@ -30,14 +30,8 @@ async function fireTask({ routineId, token, text }) {
   }
   const body = await res.json().catch(() => ({}));
   if (res.ok) return { ok: true, sessionUrl: String(body.claude_code_session_url ?? "") };
-  const why = {
-    400: "The cloud task is switched off or was changed. Open it on claude.ai and switch it on.",
-    401: "The token is not valid any more. Generate a new one and connect the preset again.",
-    403: "Your Claude account has no access to cloud tasks right now.",
-    404: "The cloud task no longer exists.",
-    429: "The Claude limit is reached.",
-  }[res.status] ?? "Claude is temporarily unavailable.";
-  return { ok: false, status: res.status, retryAfter: Number(res.headers.get("retry-after")) || 0, message: why };
+  // The status becomes a plain message with a next step in RUN_ERRORS (editorialRules.js).
+  return { ok: false, status: res.status, retryAfter: Number(res.headers.get("retry-after")) || 0 };
 }
 
 module.exports = { parseTrigger, fireTask };

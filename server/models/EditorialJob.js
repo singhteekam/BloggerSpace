@@ -25,6 +25,7 @@ const editorialJobSchema = new mongoose.Schema({
   stage: { type: String, default: "" },
   rejected: { type: Number, default: 0 }, // submissions the checks sent back
 
+  previousStatus: String, // editorial status before queueing, put back when the job is cancelled
   queuedVersion: { type: Number, default: 0 }, // newest version when the job was created
 
   // What the worker was given. A newer version or live edit refuses the submission.

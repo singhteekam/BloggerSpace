@@ -128,6 +128,25 @@ a img, button img, [role="button"] img {
 /* Colours saved inside old article texts were picked for white paper only. */
 .dark:root:has([data-admin]) .blog-prose [style*="color"] { color: inherit !important; background-color: transparent !important; }
 #admin-main .font-serif { font-family: var(--font-geist-sans), system-ui, sans-serif; }
+/* Phones: admin dialogs are sheets at the bottom, fields do not make the browser zoom in,
+   and messages appear under the header, where they cover no button. */
+@media (width < 40rem) {
+  :root:has([data-admin]) [data-dialog]:not(.h-dvh) {
+    inset: auto 0 0 0;
+    translate: none;
+    max-width: none;
+    max-height: 92dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-width: 1px 0 0;
+    border-radius: 1rem 1rem 0 0;
+    padding: 1.25rem 1rem max(1rem, env(safe-area-inset-bottom));
+  }
+  :root:has([data-admin]) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: 16px; }
+}
+@media (width < 64rem) {
+  :root:has([data-admin]) [data-sonner-toaster] { top: 8.5rem !important; bottom: auto !important; }
+}
 :root:has([data-admin]) .btn-gradient-border {
   border: 1px solid var(--input);
   background-image: none;

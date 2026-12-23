@@ -50,10 +50,12 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
 8. **Publishing needs an approval; clean-up means archive.** `server/utils/blogLifecycle.js` refuses
    any `save()` into a public status without `approveForPublication()`. AI content is always a draft
    first. To take an article down use archive/restore, never discard (discard emails authors and takes
-   gems back). ARCHITECTURE.md §4.9. Labels, drafts, versions and bulk archive live in
-   `/admin/content-quality` (§4.9.1).
+   gems back). ARCHITECTURE.md §4.9. Labels, drafts, versions and bulk archive: Blog Library (§4.9.1).
+   **Publishing lock** (`server/utils/publishingLock.js`, on by default): nothing new becomes public while it is on. Any new path to a
+   public status must call `assertPublishingOpen()`. Never unlock it for the owner.
    **AI Editorial Studio** (`/admin/ai-editorial`): a queue that lets Claude cloud tasks write private drafts. The worker
-   cannot publish and has no credentials of ours. Never add an API-key path. ARCHITECTURE.md §4.9.2.
+   cannot publish and has no credentials of ours. Never add an API-key path. Tabs change with `history.pushState`, not the router.
+   ARCHITECTURE.md §4.9.2; running it and cost rules: docs/EDITORIAL-OPERATIONS.md.
 9. **Public API responses are an allow-list** (`server/utils/publicBlog.js`). Never `res.json()` a
    populated user or a raw blog from a public route.
 10. **404 vs 5xx, and no `loading.tsx`** above pages that can 404. AdSense script only through

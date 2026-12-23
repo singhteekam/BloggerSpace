@@ -20,11 +20,11 @@ function Authors() {
   const [q, setQ] = useState("");
   const rows = (data ?? []).filter((a) => `${a.name} ${a.userName}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
-    <Page title="Authors" intro="Everyone with at least one submitted article. Views, likes and comments are totals over all of their articles." actions={<Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an author" aria-label="Find an author" className="h-9 w-full sm:w-56" />}>
+    <Page title="Authors" intro="Everyone with at least one submitted blog. Views, likes and comments are totals over all of their blogs." actions={<Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an author" aria-label="Find an author" className="h-9 w-full sm:w-56" />}>
       {error ? <ErrorBox message={apiMessage(error)} retry={() => refetch()} /> : !data ? <Skeleton className="h-96 w-full" /> : !rows.length ? <Empty>No author matches.</Empty> : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <table className="w-full text-sm max-md:block">
-            <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground max-md:sr-only"><tr>{["Author", "Public", "Archived", "Drafts", "Views", "Likes", "Comments", "Latest article"].map((h, i) => <th key={h} scope="col" className={`px-4 py-2.5 font-medium ${i ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
+            <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground max-md:sr-only"><tr>{["Author", "Public", "Archived", "Drafts", "Views", "Likes", "Comments", "Latest blog"].map((h, i) => <th key={h} scope="col" className={`px-4 py-2.5 font-medium ${i ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-border max-md:block">
               {rows.map((a) => (
                 <tr key={a.id} className="relative hover:bg-muted/50 max-md:grid max-md:grid-cols-3 max-md:gap-x-3 max-md:gap-y-2 max-md:p-4">

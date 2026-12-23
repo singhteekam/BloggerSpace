@@ -14,6 +14,8 @@ const { saveSignals } = require("./contentQualityController");
 const { checkBlogDuplicate } = require("../../utils/checkBlogDuplicate");
 const { ARCHIVED, isPublicStatus, applyApprovedContent, BlogLifecycleError, sendLifecycleError, istNow } = require("../../utils/blogLifecycle");
 const { revalidate } = require("../../utils/revalidate");
+const { assertPublishingOpen } = require("../../utils/publishingLock");
+const PublishingSlot = require("../../models/PublishingSlot");
 
 const fail = (status, code, message) => { throw new BlogLifecycleError(status, code, message); };
 const wrap = (name, fn) => async (req, res) => {
@@ -25,7 +27,7 @@ const wrap = (name, fn) => async (req, res) => {
       return res.status(409).json({ error: "newer_revision", message: "Someone else saved a version at the same moment. Reload and try again." });
     }
     console.error(`content ${name} failed:`, error);
-    res.status(500).json({ error: "content_failed", message: "Something went wrong. The live article was not changed." });
+    res.status(500).json({ error: "content_failed", message: "Something went wrong. The live blog was not changed." });
   }
 };
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
@@ -41,10 +43,10 @@ const CHECKLIST = {
 };
 
 async function loadBlog(id) {
-  if (!isId(id)) fail(404, "blog_not_found", "Article not found.");
+  if (!isId(id)) fail(404, "blog_not_found", "Blog not found.");
   const blog = await Blog.findById(id).select("blogId slug title category tags content status authorDetails createdAt lastUpdatedAt blogViews contentOrigin editorialApproval archive archiveHistory").lean();
   // An author's own unsubmitted draft is private.
-  if (!blog || blog.status === "DRAFT") fail(404, "blog_not_found", "Article not found.");
+  if (!blog || blog.status === "DRAFT") fail(404, "blog_not_found", "Blog not found.");
   return blog;
 }
 const loadRevisions = (blogId) => BlogRevision.find({ blog: blogId }).sort({ version: -1 }).lean();
@@ -73,9 +75,12 @@ async function snapshotLive(blog, all, adminId) {
 const retireDrafts = (blogId, exceptVersion) =>
   BlogRevision.updateMany({ blog: blogId, state: { $in: ["DRAFT", "APPROVED"] }, version: { $ne: exceptVersion } }, { $set: { state: "SUPERSEDED" } });
 
+// A plan entry belongs to one exact approved version.
+const dropPlan = (blogId, why) => PublishingSlot.updateMany({ blog: blogId, state: "SCHEDULED" }, { $set: { state: "CANCELLED", error: why, finishedAt: new Date() }, $unset: { active: 1 } });
+
 const revisionMeta = (r, liveHash, names) => ({
   _id: r._id, version: r.version, state: r.state, source: r.source, title: r.title, note: r.note, aiAssisted: r.aiAssisted,
-  createdAt: r.createdAt, createdBy: r.source === "AI_WORKER" ? "Claude (editorial queue)" : names.get(String(r.createdBy)) ?? "Admin", ai: r.ai ?? null, publishedAt: r.publishedAt ?? null,
+  createdAt: r.createdAt, createdBy: r.source === "AI_WORKER" ? "Claude (editorial queue)" : names.get(String(r.createdBy)) ?? "Admin", ai: r.ai ?? null, readAt: r.read?.at ?? null, publishedAt: r.publishedAt ?? null,
   approval: r.approval ? { ...r.approval, by: names.get(String(r.approval.by)) ?? "Admin" } : null,
   isLive: r.contentHash === liveHash, stale: ["DRAFT", "APPROVED"].includes(r.state) && r.baseHash !== liveHash,
 });
@@ -136,10 +141,10 @@ exports.revision = wrap("revision", async (req, res) => {
 function checkDraft(html, { removed = [], before } = {}) {
   const errors = [];
   const warnings = [];
-  if (Buffer.byteLength(html, "utf8") > MAX_HTML_BYTES) errors.push("The article is larger than 600 KB.");
+  if (Buffer.byteLength(html, "utf8") > MAX_HTML_BYTES) errors.push("The blog is larger than 600 KB.");
   const s = analyseArticle({ html });
   const has = (c) => s.issues.find((i) => i.code === c);
-  if (has("EMPTY")) errors.push("The article is empty or almost empty.");
+  if (has("EMPTY")) errors.push("The blog is empty or almost empty.");
   if (has("PLACEHOLDER")) errors.push(`Unfinished text: ${has("PLACEHOLDER").detail}`);
   if (has("CHAT_LEFTOVER")) errors.push(`Text from an AI chat was left in: "${has("CHAT_LEFTOVER").detail}"`);
   if (has("RAW_MARKDOWN")?.severity === "high") errors.push("Markdown code fences are visible in the text.");
@@ -164,6 +169,7 @@ async function addDraft({ blog, all, adminId, title, category, tags, html, note,
     aiAssisted: Boolean(aiAssisted), note: text(note, 1000), createdBy: oid(adminId), createdAt: istNow(), ...(ai ? { ai } : {}),
   });
   await retireDrafts(blog._id, version);
+  await dropPlan(blog._id, "A newer draft was saved.");
   return { version, _id: doc?._id };
 }
 
@@ -171,8 +177,8 @@ exports.saveDraft = wrap("saveDraft", async (req, res) => {
   const { html, note, baseHash, latestVersion } = req.body ?? {};
   const blog = await loadBlog(req.params.id);
   const all = await loadRevisions(blog._id);
-  if (Number(latestVersion ?? -1) !== (all[0]?.version ?? 0)) fail(409, "newer_revision", "A newer version was saved after you opened this article. Reload before saving, so it is not overwritten.");
-  if (baseHash !== hashHtml(unpack(blog.content))) fail(409, "live_article_changed", "The live article changed after you opened it. Reload and compare first.");
+  if (Number(latestVersion ?? -1) !== (all[0]?.version ?? 0)) fail(409, "newer_revision", "A newer version was saved after you opened this blog. Reload before saving, so it is not overwritten.");
+  if (baseHash !== hashHtml(unpack(blog.content))) fail(409, "live_article_changed", "The live blog changed after you opened it. Reload and compare first.");
   const title = text(req.body.title, 300) || blog.title;
   const dup = await checkBlogDuplicate(Blog, { title, excludeId: blog._id, original: blog });
   if (dup) fail(409, "duplicate_title", dup);
@@ -190,18 +196,22 @@ exports.saveDraft = wrap("saveDraft", async (req, res) => {
   res.json({ message: `Draft saved as version ${saved.version}.`, version: saved.version, warnings: check.warnings });
 });
 
-exports.approve = wrap("approve", async (req, res) => {
-  const { rev, blog, all } = await loadRevision(req.params.rid);
+// One rule for approving a single draft and for approving several that were read before.
+async function approveRevision({ rev, blog, all, checklist, note: rawNote, adminId }) {
   if (rev.state !== "DRAFT") fail(409, "not_a_draft", "Only the current draft can be approved.");
   if (rev.version !== all[0].version) fail(409, "newer_revision", "There is a newer version. Reload and approve that one.");
-  if (rev.baseHash !== hashHtml(unpack(blog.content))) fail(409, "live_article_changed", "The live article changed after this draft was written. Save the draft again after comparing.");
-  const ticked = Array.isArray(req.body?.checklist) ? req.body.checklist : [];
+  if (rev.baseHash !== hashHtml(unpack(blog.content))) fail(409, "live_article_changed", "The live blog changed after this draft was written. Save the draft again after comparing.");
+  const ticked = Array.isArray(checklist) ? checklist : [];
   const missing = Object.keys(CHECKLIST).filter((k) => !ticked.includes(k));
   if (missing.length) fail(400, "checklist_incomplete", `Still to confirm: ${missing.map((k) => CHECKLIST[k]).join("; ")}.`);
-  const note = text(req.body?.note, 1000);
+  const note = text(rawNote, 1000);
   if (note.length < 10) fail(400, "approval_note_required", "Write what you checked (at least 10 characters).");
-  await BlogRevision.findByIdAndUpdate(rev._id, { $set: { state: "APPROVED", approval: { by: oid(req.query.userId), at: istNow(), note, checklist: Object.keys(CHECKLIST) } } });
-  await setEditorial(blog._id, { status: "APPROVED", note, by: oid(req.query.userId) });
+  await BlogRevision.findByIdAndUpdate(rev._id, { $set: { state: "APPROVED", approval: { by: oid(adminId), at: istNow(), note, checklist: Object.keys(CHECKLIST) } } });
+  await setEditorial(blog._id, { status: "APPROVED", note, by: oid(adminId) });
+}
+exports.approve = wrap("approve", async (req, res) => {
+  const { rev, blog, all } = await loadRevision(req.params.rid);
+  await approveRevision({ rev, blog, all, checklist: req.body?.checklist, note: req.body?.note, adminId: req.query.userId });
   res.json({ message: `Version ${rev.version} approved. It is not public until you publish it.` });
 });
 
@@ -223,10 +233,11 @@ async function goLive({ blog, rev, adminId, note, restore }) {
 }
 
 exports.publish = wrap("publish", async (req, res) => {
+  await assertPublishingOpen();
   const { rev, blog } = await loadRevision(req.params.rid);
   if (rev.state !== "APPROVED") fail(409, "approval_required", "Approve this draft before publishing it.");
-  if (rev.baseHash !== hashHtml(unpack(blog.content))) fail(409, "live_article_changed", "The live article changed after this draft was written. Save the draft again after comparing.");
-  if (blog.status === ARCHIVED && req.body?.restore !== true) fail(409, "archived", "This article is archived. Confirm that it should be restored with the new text.");
+  if (rev.baseHash !== hashHtml(unpack(blog.content))) fail(409, "live_article_changed", "The live blog changed after this draft was written. Save the draft again after comparing.");
+  if (blog.status === ARCHIVED && req.body?.restore !== true) fail(409, "archived", "This blog is archived. Confirm that it should be restored with the new text.");
   const { updated, at } = await goLive({ blog, rev, adminId: req.query.userId, note: rev.approval.note, restore: true });
   await BlogRevision.findByIdAndUpdate(rev._id, { $set: { state: "PUBLISHED", publishedAt: at } });
   await ContentReview.findOneAndUpdate(
@@ -234,6 +245,7 @@ exports.publish = wrap("publish", async (req, res) => {
     { $set: { improvedAt: at, reviewedAt: at, reviewedBy: oid(req.query.userId), approval: { by: rev.approval.by, at: rev.approval.at, note: rev.approval.note, contentHash: rev.contentHash } } },
     { upsert: true },
   );
+  await dropPlan(blog._id, "Published by hand.");
   res.json({ message: `Version ${rev.version} is live.`, status: updated.status, slug: updated.slug });
 });
 
@@ -241,7 +253,7 @@ exports.publish = wrap("publish", async (req, res) => {
 exports.rollback = wrap("rollback", async (req, res) => {
   const { rev, blog, all } = await loadRevision(req.params.rid);
   if (!["SNAPSHOT", "PUBLISHED"].includes(rev.state)) fail(409, "never_live", "Only a version that has been live can be restored. Open a draft to edit it instead.");
-  if (!isPublicStatus(blog.status) && blog.status !== ARCHIVED) fail(409, "not_published", "This article has not been published yet.");
+  if (!isPublicStatus(blog.status) && blog.status !== ARCHIVED) fail(409, "not_published", "This blog has not been published yet.");
   const note = text(req.body?.note, 1000);
   if (note.length < 10) fail(400, "approval_note_required", "Say why you are going back (at least 10 characters).");
   const snap = await snapshotLive(blog, all, req.query.userId);
@@ -262,6 +274,7 @@ exports.discardDraft = wrap("discardDraft", async (req, res) => {
   const { rev } = await loadRevision(req.params.rid);
   if (!["DRAFT", "APPROVED"].includes(rev.state)) fail(409, "not_a_draft", "Only a draft can be set aside.");
   await BlogRevision.findByIdAndUpdate(rev._id, { $set: { state: "SUPERSEDED" } });
+  await dropPlan(rev.blog, "The draft was rejected.");
   const why = text(req.body?.note, 1000);
   if (["AI_WORKER"].includes(rev.source) || rev.state === "APPROVED") await setEditorial(rev.blog, { status: "NEEDS_ATTENTION", note: why ? `Draft rejected: ${why}` : "Draft rejected", by: oid(req.query.userId) });
   res.json({ message: "Draft set aside. It stays in the history." });
@@ -271,7 +284,7 @@ exports.discardDraft = wrap("discardDraft", async (req, res) => {
 const MAX_EXPORT = 50;
 exports.exportArticles = wrap("export", async (req, res) => {
   const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).filter(isId);
-  if (!ids.length || ids.length > MAX_EXPORT) fail(400, "invalid_selection", `Select between 1 and ${MAX_EXPORT} articles.`);
+  if (!ids.length || ids.length > MAX_EXPORT) fail(400, "invalid_selection", `Select between 1 and ${MAX_EXPORT} blogs.`);
   const [blogs, reviews, revisions] = await Promise.all([
     Blog.find({ _id: { $in: ids }, status: { $ne: "DRAFT" } }).select("blogId slug title category tags content").lean(),
     ContentReview.find({ blog: { $in: ids } }).lean(),
@@ -305,12 +318,12 @@ exports.exportArticles = wrap("export", async (req, res) => {
 const MAX_IMPORT = 60;
 exports.importArticles = wrap("import", async (req, res) => {
   const { articles = [], files = [], dryRun = true } = req.body ?? {};
-  if (!Array.isArray(articles) || !Array.isArray(files)) fail(400, "invalid_file", "This is not an article file.");
+  if (!Array.isArray(articles) || !Array.isArray(files)) fail(400, "invalid_file", "This is not a blog file.");
   const input = [
     ...articles.map((a) => ({ ...a })),
     ...files.map((f) => { const { meta, body } = parseFrontMatter(f?.text); return { ...meta, markdown: body, file: text(f?.name, 200) }; }),
   ];
-  if (!input.length || input.length > MAX_IMPORT) fail(400, "invalid_file", `Import between 1 and ${MAX_IMPORT} articles at a time.`);
+  if (!input.length || input.length > MAX_IMPORT) fail(400, "invalid_file", `Import between 1 and ${MAX_IMPORT} blogs at a time.`);
 
   const rows = await loadRows();
   const openSlugs = new Set(rows.filter(isPublic).map((r) => r.slug));
@@ -336,16 +349,16 @@ async function importOne(item, { seen, openSlugs, dryRun, adminId }) {
   if (typeof item.markdown === "string" && item.markdown.trim()) raw = await markdownToHtml(item.markdown);
   else if (typeof item.html === "string") raw = item.html;
   if (!raw.trim()) return stop("There is no html or markdown.");
-  if (Buffer.byteLength(raw, "utf8") > MAX_HTML_BYTES) return stop("The article is larger than 600 KB.");
+  if (Buffer.byteLength(raw, "utf8") > MAX_HTML_BYTES) return stop("The blog is larger than 600 KB.");
   const { html, removed } = sanitizeArticle(raw);
 
   const blog = await Blog.findOne({ slug }).select("blogId slug title category tags content status authorDetails contentOrigin").lean();
   let author = null;
   if (item.new === true) {
-    if (blog) return stop("An article with this slug already exists. Remove `new` to import it as a draft of that article.");
+    if (blog) return stop("A blog with this slug already exists. Remove `new` to import it as a draft of that blog.");
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) result.errors.push("Use only lower-case letters, numbers and single hyphens in the slug.");
-    if (!result.title) result.errors.push("A new article needs a title.");
-    if (!text(item.category, 80)) result.errors.push("A new article needs a category.");
+    if (!result.title) result.errors.push("A new blog needs a title.");
+    if (!text(item.category, 80)) result.errors.push("A new blog needs a category.");
     const byline = text(item.author, 60);
     if (byline) {
       author = await User.findOne({ userName: byline }).select("userName status").lean();
@@ -355,7 +368,7 @@ async function importOne(item, { seen, openSlugs, dryRun, adminId }) {
     const dup = result.title ? await checkBlogDuplicate(Blog, { title: result.title }) : null;
     if (dup) result.errors.push(dup);
   } else {
-    if (!blog || blog.status === "DRAFT") return stop("No article with this slug. For a new article add `new: true`.");
+    if (!blog || blog.status === "DRAFT") return stop("No blog with this slug. For a new blog add `new: true`.");
     result.title ||= blog.title;
     const dup = await checkBlogDuplicate(Blog, { title: result.title, excludeId: blog._id, original: blog });
     if (dup) result.errors.push(dup);
@@ -364,8 +377,8 @@ async function importOne(item, { seen, openSlugs, dryRun, adminId }) {
   const current = blog ? unpack(blog.content) : "";
   const all = blog ? await loadRevisions(blog._id) : [];
   if (blog) {
-    if (!item.baseHash) result.errors.push("baseHash is missing. Export the article again.");
-    else if (item.baseHash !== hashHtml(current)) result.errors.push("The live article changed after this file was exported. Export it again.");
+    if (!item.baseHash) result.errors.push("baseHash is missing. Export the blog again.");
+    else if (item.baseHash !== hashHtml(current)) result.errors.push("The live blog changed after this file was exported. Export it again.");
     // Version 1 is only the stored copy of the original, so it does not count as newer.
     const newer = all.find((r) => r.version > Number(item.baseVersion ?? 0) && r.state !== "SNAPSHOT");
     if (newer) result.errors.push(`Version ${newer.version} was saved after this file was exported. Export it again so that work is not lost.`);
@@ -377,7 +390,7 @@ async function importOne(item, { seen, openSlugs, dryRun, adminId }) {
   result.warnings.push(...check.warnings);
   Object.assign(result, { words: check.words, codeBlocks: check.codeBlocks });
   const dead = check.links.filter((s) => s !== slug && !openSlugs.has(s) && /-/.test(s));
-  if (dead.length) result.warnings.push(`Links to articles that are not public: ${dead.slice(0, 5).join(", ")}`);
+  if (dead.length) result.warnings.push(`Links to blogs that are not public: ${dead.slice(0, 5).join(", ")}`);
   if (item.aiAssisted !== true) result.warnings.push("Not marked as AI-assisted. Set aiAssisted: true if an AI tool helped.");
   if (result.errors.length || dryRun) return result;
 
@@ -404,4 +417,4 @@ async function importOne(item, { seen, openSlugs, dryRun, adminId }) {
 }
 
 // Shared with the editorial queue and with bulk publishing.
-exports.shared = { loadRevisions, snapshotLive, checkDraft, addDraft, cleanTags, goLive, setEditorial };
+exports.shared = { wrap, fail, CHECKLIST, loadRevision, approveRevision, dropPlan, loadRevisions, snapshotLive, checkDraft, addDraft, cleanTags, goLive, setEditorial };

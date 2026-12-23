@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { BookmarkPlus, Columns3, SlidersHorizontal, X } from "lucide-react";
+import { BookmarkPlus, Columns3, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useStored } from "@/hooks/use-stored";
-import type { Filters } from "@/lib/api/content";
 
-export const COLUMNS = [["editorial", "Editorial"], ["label", "Label"], ["score", "Score"], ["words", "Words"], ["views", "Views"], ["issues", "Issues"], ["action", "Suggested action"], ["created", "Published"], ["reviewed", "Reviewed"]] as const;
+export const COLUMNS = [["editorial", "Editorial"], ["label", "Label"], ["score", "Score"], ["words", "Words"], ["views", "Views"], ["issues", "Issues"], ["action", "Suggested action"], ["created", "Written"], ["reviewed", "Reviewed"]] as const;
 export type ColumnKey = (typeof COLUMNS)[number][0];
 export const DEFAULT_COLUMNS: ColumnKey[] = ["editorial", "label", "words", "views", "issues", "created"];
 
@@ -24,24 +23,8 @@ export function ColumnPicker({ value, onChange }: { value: ColumnKey[]; onChange
   );
 }
 
-const RANGES = [["wordsMin", "Words from", "number"], ["wordsMax", "Words to", "number"], ["viewsMin", "Views from", "number"], ["viewsMax", "Views to", "number"], ["since", "Published from", "date"], ["until", "Published to", "date"]] as const;
+export const RANGES = [["wordsMin", "Words from", "number"], ["wordsMax", "Words to", "number"], ["viewsMin", "Views from", "number"], ["viewsMax", "Views to", "number"], ["since", "Written from", "date"], ["until", "Written to", "date"]] as const;
 export const RANGE_KEYS = RANGES.map(([k]) => k);
-
-export function MoreFilters({ filters, onApply }: { filters: Filters; onApply: (f: Partial<Filters>) => void }) {
-  const [open, setOpen] = useState(false);
-  const active = RANGE_KEYS.filter((k) => filters[k]).length;
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild><Button variant={active ? "secondary" : "ghost"} size="sm" className="px-3"><SlidersHorizontal /> Words, views, date{active ? ` (${active})` : ""}</Button></PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] p-4">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); onApply(Object.fromEntries(RANGE_KEYS.map((k) => [k, String(d.get(k) ?? "")]))); setOpen(false); }}>
-          <div className="grid grid-cols-2 gap-3">{RANGES.map(([k, l, type]) => <label key={k} className="space-y-1 text-xs font-medium">{l}<Input name={k} type={type} min={type === "number" ? 0 : undefined} defaultValue={filters[k] ?? ""} className="h-9 rounded-lg px-2 text-sm" /></label>)}</div>
-          <Button size="sm" className="w-full">Apply</Button>
-        </form>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 const NO_VIEWS: View[] = [];
 type View = { name: string; query: string };

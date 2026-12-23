@@ -10,6 +10,7 @@ router.get("/summary", q.summary);
 router.get("/articles", q.articles);
 router.get("/articles/ids", q.matchingIds);
 router.get("/inventory", q.inventory);
+router.post("/inventory", q.inventory); // the selected blogs only
 router.post("/labels/import", q.importLabels);
 
 // Measuring (changes no article)

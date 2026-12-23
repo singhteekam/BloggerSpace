@@ -44,20 +44,20 @@ export function BulkDialog({ request, onClose, onDone }: { request: BulkRequest;
     <Dialog open onOpenChange={(open) => { if (!open && !apply.isPending) onClose(); }}>
       <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isArchive ? "Archive articles" : "Restore articles"}</DialogTitle>
+          <DialogTitle>{isArchive ? "Archive blogs" : "Restore blogs"}</DialogTitle>
           <DialogDescription>
             {isArchive
-              ? "Archived articles disappear from the public site. Text, author, comments, views and gems are kept. No email is sent, and you can restore them at any time."
-              : "Restored articles become public again with their earlier status."}
+              ? "Archived blogs disappear from the public site. Text, author, comments, views and gems are kept. No email is sent, and you can restore them at any time."
+              : "Restored blogs become public again with their earlier status."}
           </DialogDescription>
         </DialogHeader>
 
         {request.plan && !preview && (
-          <p className="rounded-lg bg-muted px-3 py-2 text-sm">The plan archives {request.plan.archive.length} articles and keeps {request.plan.keep.length} public. It is refused if it no longer matches the site.</p>
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm">The plan archives {request.plan.archive.length} blogs and keeps {request.plan.keep.length} public. It is refused if it no longer matches the site.</p>
         )}
         {!preview && (
           <div className="space-y-1.5">
-            <Label htmlFor="bulkReason">Reason (kept in the history of each article)</Label>
+            <Label htmlFor="bulkReason">Reason (kept in the history of each blog)</Label>
             <Input id="bulkReason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={isArchive ? "For example: overlaps the closures guide" : "For example: archived by mistake"} />
           </div>
         )}
@@ -120,17 +120,17 @@ function Report({ preview }: { preview: BulkPreview }) {
           </div>
         ))}
       </dl>
-      {preview.skipped > 0 && <p className="text-muted-foreground">{preview.skipped} selected {preview.skipped === 1 ? "article is" : "articles are"} left out because the status does not fit.</p>}
-      {r.unanalysedRemaining > 0 && <Warn>{r.unanalysedRemaining} remaining articles were never analysed, so links in them are not counted. Run the analysis first.</Warn>}
-      {r.publicAfter < 20 && <Warn>Only {r.publicAfter} articles would stay public.</Warn>}
+      {preview.skipped > 0 && <p className="text-muted-foreground">{preview.skipped} selected {preview.skipped === 1 ? "blog is" : "blogs are"} left out because the status does not fit.</p>}
+      {r.unanalysedRemaining > 0 && <Warn>{r.unanalysedRemaining} remaining blogs were never analysed, so links in them are not counted. Run the analysis first.</Warn>}
+      {r.publicAfter < 20 && <Warn>Only {r.publicAfter} blogs would stay public.</Warn>}
       {r.emptyCategories.length > 0 && <Warn>These categories disappear: {r.emptyCategories.join(", ")}.</Warn>}
-      {r.emptyProfiles.length > 0 && <Warn>These authors have no public article left, so their profiles are not indexed: {r.emptyProfiles.join(", ")}.</Warn>}
+      {r.emptyProfiles.length > 0 && <Warn>These authors have no public blog left, so their profiles are not indexed: {r.emptyProfiles.join(", ")}.</Warn>}
 
       <Section title={`Need another look (${r.needsReview.total})`} show={r.needsReview.total > 0}>
         {r.needsReview.sample.map((a) => <li key={a._id}>{a.title} <span className="text-muted-foreground">· {a.classification.toLowerCase()} · {a.views} views</span></li>)}
         {r.needsReview.total > r.needsReview.sample.length && <li className="text-muted-foreground">and {r.needsReview.total - r.needsReview.sample.length} more</li>}
       </Section>
-      <Section title={`Articles that lose links (${r.brokenLinks.articles})`} show={r.brokenLinks.articles > 0}>
+      <Section title={`Blogs that lose links (${r.brokenLinks.articles})`} show={r.brokenLinks.articles > 0}>
         {r.brokenLinks.sample.map((a) => <li key={a.slug}>{a.title} <span className="text-muted-foreground">· {a.broken} of {a.total} links become plain text</span></li>)}
       </Section>
       <Section title={`Redirects (${r.redirects.length})`} show={r.redirects.length > 0}>
@@ -141,8 +141,8 @@ function Report({ preview }: { preview: BulkPreview }) {
       </Section>
       <Section title="Pages and sitemap" show>
         {r.navigation.map((n) => <li key={n.page}>{n.page}: {n.before} → {n.after}</li>)}
-        <li>Articles in the sitemap: {r.sitemap.before} → {r.sitemap.after}</li>
-        <li>Views on the selected articles so far: {r.views.selected.toLocaleString("en-IN")} of {r.views.total.toLocaleString("en-IN")}</li>
+        <li>Blogs in the sitemap: {r.sitemap.before} → {r.sitemap.after}</li>
+        <li>Views on the selected blogs so far: {r.views.selected.toLocaleString("en-IN")} of {r.views.total.toLocaleString("en-IN")}</li>
       </Section>
       <Button variant="outline" size="sm" onClick={() => downloadFile(`bulk-preview-${preview.bulkId}.json`, JSON.stringify(preview, null, 2))}>Download this preview</Button>
     </div>

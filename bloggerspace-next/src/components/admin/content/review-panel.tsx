@@ -54,9 +54,9 @@ export function ReviewPanel({ data, onSaved }: { data: ArticleDetail; onSaved: (
           <div className="space-y-1.5"><Label htmlFor="reason">Reason</Label><Textarea id="reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
           {label === "MERGE" && (
             <div className="space-y-1.5">
-              <Label htmlFor="mergeInto">Slug of the article that replaces it</Label>
+              <Label htmlFor="mergeInto">Slug of the blog that replaces it</Label>
               <Input id="mergeInto" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} placeholder={signals.similar[0]?.slug ?? "article-slug"} />
-              <p className="text-xs text-muted-foreground">When this article is archived in bulk, its address redirects there.</p>
+              <p className="text-xs text-muted-foreground">When this blog is archived in bulk, its address redirects there.</p>
             </div>
           )}
         </fieldset>
@@ -83,19 +83,19 @@ export function ReviewPanel({ data, onSaved }: { data: ArticleDetail; onSaved: (
         <section className="space-y-2">
           <h3 className="font-semibold">Measured problems</h3>
           <p className="text-xs text-muted-foreground">{signals.words} words without code · {signals.codeBlocks} code samples</p>
-          {signals.issues.length === 0 && <p className="text-muted-foreground">None found. That does not mean the article is correct.</p>}
+          {signals.issues.length === 0 && <p className="text-muted-foreground">None found. That does not mean the blog is correct.</p>}
           <ul className="space-y-2">
             {signals.issues.map((i) => (
               <li key={i.code} className="break-words rounded-xl border border-border p-3"><Badge variant={i.severity === "high" ? "destructive" : "secondary"}>{issueLabel(i.code)}{i.count > 1 ? ` ×${i.count}` : ""}</Badge><p className="mt-1 text-xs text-muted-foreground">{i.detail}</p></li>
             ))}
-            {signals.unavailableLinks.length > 0 && <li className="break-words rounded-xl border border-border p-3 text-xs">Links to articles that are not public (shown as plain text): {signals.unavailableLinks.slice(0, 10).join(", ")}{signals.unavailableLinks.length > 10 ? ` and ${signals.unavailableLinks.length - 10} more` : ""}</li>}
+            {signals.unavailableLinks.length > 0 && <li className="break-words rounded-xl border border-border p-3 text-xs">Links to blogs that are not public (shown as plain text): {signals.unavailableLinks.slice(0, 10).join(", ")}{signals.unavailableLinks.length > 10 ? ` and ${signals.unavailableLinks.length - 10} more` : ""}</li>}
           </ul>
         </section>
         {signals.similar.length > 0 && (
           <section className="space-y-2">
-            <h3 className="font-semibold">Similar articles</h3>
+            <h3 className="font-semibold">Similar blogs</h3>
             <ul className="space-y-1 text-xs">
-              {signals.similar.map((s) => <li key={s.slug}><Link href={`/admin/content-quality?search=${encodeURIComponent(s.slug)}`} className="text-primary hover:underline">{s.title}</Link> · {s.kind === "TEXT" ? `about ${Math.round(s.score * 100)}% shared text` : "same topic"}</li>)}
+              {signals.similar.map((s) => <li key={s.slug}><Link prefetch={false} href={`/admin/content-quality?search=${encodeURIComponent(s.slug)}`} className="text-primary hover:underline">{s.title}</Link> · {s.kind === "TEXT" ? `about ${Math.round(s.score * 100)}% shared text` : "same topic"}</li>)}
             </ul>
           </section>
         )}
@@ -110,7 +110,7 @@ export function ReviewPanel({ data, onSaved }: { data: ArticleDetail; onSaved: (
           {review.approval?.current
             ? <p className="text-xs">Approved by {review.approval.by} on {formatDate(review.approval.at)}: {review.approval.note}</p>
             : <>
-              <p className="text-xs text-muted-foreground">{review.approval ? "The text changed after the last approval." : "Confirm that you read this article and it meets the standard."} The approval ends when the text changes.</p>
+              <p className="text-xs text-muted-foreground">{review.approval ? "The text changed after the last approval." : "Confirm that you read this blog and it meets the standard."} The approval ends when the text changes.</p>
               <Textarea aria-label="What did you check?" rows={2} value={approvalNote} onChange={(e) => setApprovalNote(e.target.value)} placeholder="What did you check?" />
               <Button size="sm" disabled={approvalNote.trim().length < 10 || save.isPending} onClick={() => save.mutate({ approve: true, note: approvalNote })}>Approve</Button>
             </>}

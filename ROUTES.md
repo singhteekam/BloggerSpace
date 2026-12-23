@@ -111,12 +111,12 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 |---|---|---|---|
 | `/admin/login` | `app/admin/login/page.tsx` | 🌐 | `POST /api/admin/login`, `/login/verify-otp`, `/login/resend-otp` |
 | `/admin/dashboard` | `app/admin/dashboard/page.tsx` | 🛡️ | `/api/admin/editorial/{overview,state}`, `/api/analytics/stats`, review queues (`/inreviewblogs`, `/pendingblogs`, `/awaitingauthorblogs`), `/pendingrequests` |
-| `/admin/ai-editorial` | `app/admin/ai-editorial/page.tsx` | 🛡️ | `/api/admin/editorial/*` (§6.4.2). `?tab=queue\|activity\|settings\|connection`, `?add=<id>,<id>` offers these articles |
-| `/admin/publish` | `app/admin/publish/page.tsx` | 🛡️ | `/api/admin/editorial/publish*` |
+| `/admin/ai-editorial` | `app/admin/ai-editorial/page.tsx` | 🛡️ | `/api/admin/editorial/*` (§6.4.2), `/api/admin/content/*`. `?tab=overview\|queue\|library\|review\|planner\|analytics\|activity\|settings\|connections`, `?tab=review&blog=<id>` reads a draft, `?add=<id>,<id>` offers these blogs |
+| `/admin/publish` | `app/admin/publish/page.tsx` | 🛡️ | redirects to `?tab=planner` |
 | `/admin/authors` · `/admin/authors/[id]` | `app/admin/authors/{page,[id]/page}.tsx` | 🛡️ | `/api/admin/editorial/authors*` |
 | `/admin/site-health` | `app/admin/site-health/page.tsx` | 🛡️ | `/api/admin/editorial/site-health*` |
 | `/admin/manage/blogs` | `app/admin/manage/blogs/page.tsx` | 🛡️ | review queues + `/allreviewers`, `PATCH /assign/blog/:id`, `POST /discard/blog/:id` |
-| `/admin/content-quality` · `/admin/content-quality/[id]` | `app/admin/content-quality/{page,[id]/page}.tsx` | 🛡️ | `/api/admin/content/*` (§6.4.1): labels, scores, drafts, compare, approve, publish, rollback, bulk archive/restore, import/export |
+| `/admin/content-quality` (redirects to `?tab=library`, filters kept) · `/admin/content-quality/[id]` | `app/admin/content-quality/{page,[id]/page}.tsx` | 🛡️ | `/api/admin/content/*` (§6.4.1): labels, scores, drafts, compare, approve, publish, rollback, bulk archive/restore, import/export |
 | `/admin/manage/adminblogs` | `app/admin/manage/adminblogs/page.tsx` | 🛡️ | `GET /api/admin/blogs/{drafts,published,discarded}`, discard/edit/delete |
 | `/admin/manage/team` | `app/admin/manage/team/page.tsx` | 🛡️ | `GET /api/admin/dashboard/allusers` (paginated), `/verifiedreviewers`, `/pendingrequests`, `/deletedusers`, approve/reject/remove/deactivate/reactivate/delete user |
 | `/admin/manage/team/[userId]` | `.../team/[userId]/page.tsx` | 🛡️ | `GET /api/admin/users/:userId/content`, `DELETE /api/admin/users/:userId/blog/:blogId` |
@@ -361,16 +361,21 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/state` | everything the studio shows: automation, worker, progress, campaign, presets |
+| GET | `/live` | small status for polling: run, queue counts, lock |
+| GET | `/state` | everything the overview shows: automation, progress, campaign, presets |
 | PATCH | `/settings` · POST `/presets` · DELETE `/presets/:id` | schedule and writing settings · saved presets |
-| PUT/DELETE | `/connection/:preset` | store (encrypted) or remove the start token of a cloud task |
-| POST | `/control/{start,resume,pause,stopRun,retryFailed,cancelPending}` · `/run` | automation · one run now |
-| GET/POST | `/jobs` · PATCH `/jobs/:id` | queue; add by `ids`, `next: n` or `all` · cancel, retry, priority |
-| GET | `/runs` · `/events` | cloud runs · log |
+| PUT/DELETE | `/connection/:preset` · POST `/connection/:preset/check` | store (encrypted) or remove the start token · start a test that touches no blog |
+| POST | `/control/{start,resume,pause,stopRun,retryFailed,cancelPending}` · `/run` | automation · run waiting blogs now (`count`, `ids`, `preset`), never adds any |
+| GET/POST | `/jobs` · POST `/jobs/bulk` · PATCH `/jobs/:id` | queue, in pages; add by `ids`, `next: n` or `all` · cancel, retry, priority, preset |
+| GET | `/runs` · `/runs/:id` · `/events` · `/analytics` | cloud runs · one run with its log · log · measured figures |
+| POST | `/runs/:id/retry` | start the unfinished blogs of a run again |
+| POST | `/articles/bulk` | bulk actions of the Blog Library; `dryRun` first, then the exact number |
+| GET/POST | `/review` · `/review/:id/decide` · `/revisions/:rid/read` | drafts by group · approve, send back … · mark as read |
+| GET/POST | `/planner` · PATCH `/planner/settings` · POST `/planner/{lock,automation,propose,confirm,move,cancel}` | calendar and rules · lock (unlocking needs `confirm: "UNLOCK"`) · plan |
 | PATCH | `/articles/:id/status` | editorial status set by a person |
 | GET | `/overview` · `/authors` · `/authors/:id` · `/site-health` | figures from the database |
 | POST | `/site-health/live` | reads the public site like a visitor |
-| GET/POST | `/publish` · `/publish/preview` · `/publish/:id/{apply,undo}` | publish approved drafts in bulk, by hand only |
+| GET/POST | `/publish` · `/publish/preview` · `/publish/:id/{apply,undo}` | publish approved drafts by hand; needs the lock off |
 
 #### 6.4.3 `/api/editorial-worker/` — `routes/editorialWorker.js` (header `x-editorial-ticket`)
 
@@ -447,7 +452,7 @@ dashboard's "Write next AI draft".
 |---|---|---|---|
 | `bloggerspacebackend2` | `onRequest(app)` | — | `server/app.js` (the whole Express app) |
 | `dailyTrendingNotification` | `onSchedule` | every day 09:00 IST | `server/app.js` → `services/notifications.runNotificationCycle` |
-| `editorialQueueTick` | `onSchedule` | every 10 minutes | `server/app.js` → `services/editorialQueue.tick` (starts a cloud run only when automation is on and work is due) |
+| `editorialQueueTick` | `onSchedule` | every 10 minutes | `server/app.js` → `services/editorialQueue.tick` (starts a cloud run only when automation is on and work is due; publishes due plan entries only when unlocked and switched on) |
 
 ---
 

@@ -11,7 +11,7 @@ export type Options = Record<string, string | number | boolean>;
 
 /** What the worker reported next to its draft. */
 export type AiReport = {
-  action: string; preset: string; aiModel: string; effort: string; outcome: string; seoTitle: string; metaDescription: string;
+  action: string; preset: string; aiModel: string; effort: string; reportedModel?: string; wordsBefore?: number; wordsAfter?: number; outcome: string; seoTitle: string; metaDescription: string;
   internalLinks: string[]; changes: { what: string; why: string }[]; checks: { what: string; result: string; method: "RUN" | "DOCS" | "NOT_RUN" }[];
   sources: { title: string; url: string }[]; quality: { aspect: string; note: string }[];
   concerns: string[]; authorQuestions: string[]; mergeWith: string; warnings: string[];
@@ -19,33 +19,46 @@ export type AiReport = {
 
 export type Preset = {
   id: PresetId; label: string; model: string; effort: string; use: string; workload: string;
-  billed: boolean; connected: boolean; available: boolean; addedAt: string | null; lastOkAt: string | null; lastError: string; averageMinutes: number | null;
+  billed: boolean; connected: boolean; available: boolean; addedAt: string | null; lastOkAt: string | null; lastContactAt: string | null; lastError: string; averageMinutes: number | null;
 };
 export type SavedPreset = { id: string; name: string; preset: PresetId; options: Options };
 export type StudioSettings = {
   state: "PAUSED" | "RUNNING" | "COMPLETED"; stateNote: string; preset: PresetId; options: Options; batchSize: number; autoTarget: boolean; dailyTarget: number;
-  order: "VIEWS" | "NEWEST" | "IMPROVE_FIRST"; timezone: string; hours: { from: number; to: number }; weekends: boolean; campaignDays: number; savedPresets: SavedPreset[];
+  order: "VIEWS" | "NEWEST" | "IMPROVE_FIRST"; timezone: string; hours: { from: number; to: number }; weekends: boolean; campaignDays: number; savedPresets: SavedPreset[]; duplicatesFirst: boolean;
+};
+export type PublishingSettings = { locked: boolean; automation: boolean; perDay: number; maxPerDay: number; times: string[]; weekdays: number[]; minGap: number; spreadCategories: boolean; spreadAuthors: boolean; changedAt?: string };
+
+/** One cloud run. `contact` says whether Claude has really reported back: an accepted start is not a result. */
+export type Run = {
+  _id: string; preset: PresetId; trigger: "MANUAL" | "SCHEDULE" | "TEST"; state: "STARTING" | "RUNNING" | "FINISHED" | "FAILED"; active: boolean; contact: "MADE" | "WAITING" | "NEVER";
+  jobLimit: number; chosen: number; claimed: number; done: number; failed: number; skipped: number; drafts: number; stopRequested: boolean;
+  sessionUrl: string; errorCode: string; error: string; action: string; retryable: boolean; summary: string; startedAt: string; firstContactAt?: string; lastContactAt?: string; finishedAt?: string;
+};
+export type RunDetail = Run & { jobs: Pick<Job, "_id" | "blog" | "title" | "state" | "outcome" | "error" | "attempts" | "startedAt" | "finishedAt">[] };
+
+/** The part of the studio that changes from minute to minute. Small, so it can be asked often. */
+export type Live = {
+  now: string; state: StudioSettings["state"]; stateNote: string; pauseAfterRun: boolean; status: "WORKING" | "PAUSED" | "COMPLETED" | "WAITING" | "IDLE";
+  waitUntil: string | null; insideHours: boolean; nextStartAt: string | null; campaignStartedAt: string | null; run: Run | null; lastRun: Run | null;
+  current: { _id: string; blog: string; title: string; action: string; stage: string; startedAt: string; attempts: number } | null;
+  queue: { queued: number; running: number; failed: number; byPreset: Partial<Record<PresetId, number>> };
+  doneToday: number; lastContactAt: string | null; schedulerAt: string | null; publishing: { locked: boolean; automation: boolean };
 };
 export type StudioState = {
-  settings: StudioSettings; presets: Preset[]; ready: boolean;
-  status: "WORKING" | "PAUSED" | "COMPLETED" | "WAITING" | "IDLE"; waitUntil: string | null; insideHours: boolean;
-  worker: { health: "ONLINE" | "STARTING" | "NEVER_RUN" | "LAST_RUN_FAILED" | "READY"; lastContactAt: string | null; schedulerAt: string | null; lastError: string };
-  run: { _id: string; preset: PresetId; trigger: string; startedAt: string; jobLimit: number; claimed: number; done: number; failed: number; sessionUrl: string; stopRequested: boolean } | null;
-  current: { _id: string; blog: string; title: string; action: string; stage: string; startedAt: string } | null;
-  queue: { queued: number; running: number; failed: number };
-  progress: Record<"total" | "remaining" | "improved" | "partlyImproved" | "duplicates" | "mergeCandidates" | "needsAuthor" | "technicalReview" | "unsuitable" | "failed" | "approved" | "assessed", number>;
-  campaign: { startedAt: string | null; day: number; daysLeft: number; dailyTarget: number; doneToday: number; percent: number; ratePerDay: number | null; projectedDays: number | null };
-  averageMinutes: number | null; lastSuccessAt: string | null; eligible: number;
+  settings: StudioSettings; publishing: PublishingSettings; presets: Preset[]; ready: boolean; publicBlogs: number;
+  progress: Record<"queued" | "processing" | "pending" | "excluded" | "readyForReview" | "improvedOpen" | "total" | "remaining" | "improved" | "partlyImproved" | "duplicates" | "mergeCandidates" | "needsAuthor" | "technicalReview" | "unsuitable" | "failed" | "approved" | "assessed", number>;
+  review: Record<"toRead" | "read" | "approved" | "scheduled" | "published", number>;
+  campaign: {
+    startedAt: string | null; endsAt: string | null; day: number; daysLeft: number; dailyTarget: number; remaining: number; doneToday: number; percent: number;
+    ratePerDay: number | null; projectedDays: number | null; estimatedAt: string | null; ceiling: number | null; bottleneck: string;
+  };
+  averageMinutes: number | null; lastSuccessAt: string | null; lastGoodRunAt: string | null; eligible: number;
   choices: Record<"actions" | "style" | "language" | "length" | "audience" | "flags", Record<string, string>>;
 };
 export type Job = {
   _id: string; blog: string; slug: string; title: string; action: string; actionLabel: string; preset: PresetId; source: "MANUAL" | "CAMPAIGN"; priority: number;
   state: "QUEUED" | "IN_PROGRESS" | "DONE" | "FAILED" | "CANCELLED"; attempts: number; stage: string; outcome?: string; error: string; notBefore: string;
   createdAt: string; startedAt?: string; finishedAt?: string;
-};
-export type Run = {
-  _id: string; preset: PresetId; trigger: "MANUAL" | "SCHEDULE"; state: "STARTING" | "RUNNING" | "FINISHED" | "FAILED"; jobLimit: number; done: number; failed: number;
-  sessionUrl: string; error: string; summary: string; startedAt: string; finishedAt?: string;
 };
 export type StudioEvent = { _id: string; at: string; level: "info" | "warning" | "error"; text: string; blog?: string };
 
@@ -86,27 +99,74 @@ export type PublishItem = { blog: string; slug: string; url: string; oldTitle: s
 export type PublishPreview = { batchId: string | null; items: PublishItem[]; ready: number; blocked: number; authors: string[]; publicBefore: number; publicAfter: number };
 export type PublishProgress = { total: number; left: number; done: number; failed: { slug: string; error: string }[] };
 
+export type ReviewGroup = "ready" | "partial" | "technical" | "author" | "overlap" | "approved";
+export type ReviewRow = { _id: string; slug: string; title: string; category: string; statusGroup: StatusGroup; editorial: EditorialStatus; note: string; at: string | null; draft: "DRAFT" | "APPROVED" | null; readAt: string | null; scheduledAt: string | null; views: number };
+export type ReviewList = { group: ReviewGroup; counts: Record<ReviewGroup, number>; ids: string[]; total: number; page: number; pages: number; rows: ReviewRow[] };
+export type Decision = "TECHNICAL" | "AUTHOR" | "DUPLICATE" | "MERGE" | "PARTIAL" | "READY" | "UNSUITABLE" | "PENDING";
+
+export type BlogBulkAction = "PRIORITY" | "PRESET" | "EXCLUDE" | "INCLUDE" | "REVIEW" | "APPROVE";
+export type BlogBulk = { action: BlogBulkAction; ids: string[]; value?: number | string; checklist?: string[]; note?: string };
+export type BlogBulkPreview = { changes: number; sample: string[]; skipped: { slug: string; title: string; why: string }[]; skippedTotal: number; checklist?: Record<string, string> };
+
+export type Slot = { _id: string; blog: string; plan: string; at: string; state: "SCHEDULED" | "PUBLISHING" | "PUBLISHED" | "FAILED" | "CANCELLED"; title: string; slug: string; category: string; author: string; error: string; batch: string | null; finishedAt: string | null; missed: boolean };
+export type ApprovedBlog = { blog: string; version: number; title: string; slug: string; category: string; author: string; statusGroup: StatusGroup; views: number; approvedAt: string | null; redirectTo: string };
+export type Planner = { settings: PublishingSettings; today: string; publicBlogs: number; slots: Slot[]; unscheduled: ApprovedBlog[]; history: Slot[] };
+export type PlanConfig = Pick<PublishingSettings, "perDay" | "maxPerDay" | "times" | "weekdays" | "minGap" | "spreadCategories" | "spreadAuthors">;
+export type PlanItem = ApprovedBlog & { at: string };
+export type Proposal = { items: PlanItem[]; unplaced: number; available: number; days: number; from: string | null; to: string | null; config: PlanConfig };
+
+export type Analytics = {
+  days: { day: string; done: number; target: number | null; approved: number; published: number }[]; outcomes: { name: string; count: number }[];
+  presets: { preset: PresetId; count: number; minutes: number | null }[]; categories: { name: string; total: number; assessed: number }[];
+  runs: { total: number; finished: number; failed: number; drafts: number; minutes: number; reasons: { name: string; count: number }[] };
+};
+export type Check = { label: string; ok: boolean | null; detail: string };
+
 const ROOT = "/api/admin/editorial";
 const LONG = { timeout: 120_000 };
 type Message = { message: string };
-const get = <T,>(path: string, params?: object) => api.get<T>(ROOT + path, { params }).then((r) => r.data);
+// `signal` lets React Query stop a request whose answer nobody needs any more.
+const get = <T,>(path: string, params?: object, signal?: AbortSignal) => api.get<T>(ROOT + path, { params, signal }).then((r) => r.data);
+const post = <T = Message,>(path: string, body: object = {}) => api.post<T>(ROOT + path, body, LONG).then((r) => r.data);
 
 export const editorialApi = {
-  state: () => get<StudioState>("/state"),
+  live: (signal?: AbortSignal) => get<Live>("/live", undefined, signal),
+  state: (signal?: AbortSignal) => get<StudioState>("/state", undefined, signal),
+  analytics: (days: number, signal?: AbortSignal) => get<Analytics>("/analytics", { days }, signal),
   saveSettings: (body: Partial<StudioSettings>) => api.patch<Message>(`${ROOT}/settings`, body).then((r) => r.data),
   savePreset: (body: { name: string; preset: PresetId; options: Options }) => api.post<Message>(`${ROOT}/presets`, body).then((r) => r.data),
   deletePreset: (id: string) => api.delete<Message>(`${ROOT}/presets/${id}`).then((r) => r.data),
   connect: (preset: PresetId, body: { url: string; token: string; label?: string; model?: string; effort?: string }) =>
     api.put<Message>(`${ROOT}/connection/${preset}`, body).then((r) => r.data),
   disconnect: (preset: PresetId) => api.delete<Message>(`${ROOT}/connection/${preset}`).then((r) => r.data),
-  control: (action: "start" | "resume" | "pause" | "stopRun" | "retryFailed" | "cancelPending") => api.post<Message>(`${ROOT}/control/${action}`, {}, LONG).then((r) => r.data),
-  run: (body: { preset?: PresetId; count?: number }) => api.post<Message>(`${ROOT}/run`, body, LONG).then((r) => r.data),
+  check: (preset: PresetId) => post<{ checks: Check[] }>(`/connection/${preset}/check`),
+  testRun: (preset: PresetId) => post(`/connection/${preset}/check`, { start: true }),
+  control: (action: "start" | "resume" | "pause" | "pauseAfterBatch" | "stopRun" | "endRun" | "recover" | "retryFailed" | "cancelPending", body: { startDate?: string } = {}) => post(`/control/${action}`, body),
+  run: (body: { preset?: PresetId; count?: number; ids?: string[] }) => post("/run", body),
+  retryRun: (id: string) => post(`/runs/${id}/retry`),
 
-  jobs: (params: { state?: string; blog?: string; page?: number }) => get<{ jobs: Job[]; total: number; page: number; pages: number }>("/jobs", params),
+  jobs: (params: { state?: string; blog?: string; page?: number }, signal?: AbortSignal) => get<{ jobs: Job[]; total: number; page: number; pages: number }>("/jobs", params, signal),
+  bulkJobs: (body: { action: "cancel" | "retry" | "priority" | "preset"; ids: string[]; value?: number | string }) => post("/jobs/bulk", body),
   addJobs: (body: AddJobs) => api.post<Message & { added: number; skipped: { slug: string; why: string }[] }>(`${ROOT}/jobs`, body, LONG).then((r) => r.data),
   updateJob: (id: string, body: { action?: "cancel" | "retry"; priority?: number }) => api.patch<Message>(`${ROOT}/jobs/${id}`, body).then((r) => r.data),
-  runs: () => get<Run[]>("/runs"),
-  events: () => get<StudioEvent[]>("/events"),
+  runs: (params: { state?: string; preset?: string; trigger?: string; page?: number }, signal?: AbortSignal) => get<{ runs: Run[]; total: number; page: number; pages: number }>("/runs", params, signal),
+  runDetail: (id: string) => get<RunDetail>(`/runs/${id}`),
+  events: (params: { level?: string; page?: number }, signal?: AbortSignal) => get<{ events: StudioEvent[]; total: number; page: number; pages: number }>("/events", params, signal),
+
+  review: (params: { group?: string; search?: string; page?: number }, signal?: AbortSignal) => get<ReviewList>("/review", params, signal),
+  decide: (id: string, body: { decision: Decision; note?: string; mergeWith?: string }) => post(`/review/${id}/decide`, body),
+  markRead: (rid: string, read: boolean) => post(`/revisions/${rid}/read`, { read }),
+  bulkPreview: (body: BlogBulk) => post<BlogBulkPreview>("/articles/bulk", body),
+  bulkApply: (body: BlogBulk, confirm: number) => post<Message & { changed: number; failed: { title: string; why: string }[] }>("/articles/bulk", { ...body, dryRun: false, confirm }),
+
+  planner: (signal?: AbortSignal) => get<Planner>("/planner", undefined, signal),
+  savePlanner: (body: Partial<PlanConfig>) => api.patch<Message>(`${ROOT}/planner/settings`, body).then((r) => r.data),
+  setLock: (locked: boolean, confirm?: string) => post("/planner/lock", { locked, confirm }),
+  setPublishing: (on: boolean) => post("/planner/automation", { on }),
+  propose: (body: Partial<PlanConfig> & { startDate: string; count?: number; ids?: string[] }) => post<Proposal>("/planner/propose", body),
+  confirmPlan: (items: { blog: string; at: string }[]) => post<Message & { planned: number }>("/planner/confirm", { items, confirm: items.length }),
+  movePlan: (body: { ids?: string[]; plan?: string; at?: string; days?: number }) => post("/planner/move", body),
+  cancelPlan: (body: { ids?: string[]; plan?: string }) => post("/planner/cancel", body),
   setStatus: (id: string, status: EditorialStatus, note = "") => api.patch<Message>(`${ROOT}/articles/${id}/status`, { status, note }).then((r) => r.data),
 
   overview: () => get<Overview>("/overview"),
@@ -124,6 +184,16 @@ export const editorialApi = {
 // Unlike the rest of the site's dates, everything the queue records is real UTC.
 const stamp = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 export const formatTime = (iso?: string | null) => (iso ? stamp.format(new Date(iso)) : "Never");
+/** The studio's address for a section, for example studioHref("library", "status=ARCHIVED"). */
+export const studioHref = (tab: string, query = "") => `/admin/ai-editorial?tab=${tab}${query ? `&${query}` : ""}`;
+const dateOnly = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
+export const formatDay = (iso?: string | null) => (iso ? dateOnly.format(new Date(iso)) : "Not set");
+export function duration(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `${m} min${m < 10 ? ` ${s % 60} s` : ""}` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
 export function timeAgo(iso?: string | null): string {
   if (!iso) return "Never";
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);

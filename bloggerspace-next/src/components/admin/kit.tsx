@@ -64,24 +64,25 @@ export function Stats({ items }: { items: { label: string; value?: React.ReactNo
 export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
   const percent = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
-    <div role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} className="h-2 w-full overflow-hidden rounded-full bg-chart/15">
+    <div role="progressbar" aria-label={label} aria-valuetext={`${num(value)} of ${num(max)}`} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} className="h-2 w-full overflow-hidden rounded-full bg-chart/15">
       <div className="h-full rounded-full bg-chart transition-[width] duration-500" style={{ width: `${percent}%` }} />
     </div>
   );
 }
 
 /** One series over time. Each column shows its value on hover, focus and to screen readers. */
-export function Bars({ data, unit, empty }: { data: { label: string; value: number }[]; unit: string; empty: string }) {
-  const max = Math.max(...data.map((d) => d.value), 0);
-  if (!max) return <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>;
+export function Bars({ data, unit, empty }: { data: { label: string; value: number; target?: number | null }[]; unit: string; empty: string }) {
+  const max = Math.max(...data.map((d) => Math.max(d.value, d.target ?? 0)), 0);
+  if (!data.some((d) => d.value)) return <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>;
   return (
     <figure>
       <ul className="flex h-32 items-end gap-0.5 border-b border-border">
         {data.map((d, i) => (
-          <li key={d.label} tabIndex={0} aria-label={`${d.label}: ${num(d.value)} ${unit}`} className="group relative flex h-full flex-1 items-end justify-center focus-visible:outline-none">
+          <li key={d.label} tabIndex={0} aria-label={`${d.label}: ${num(d.value)}${d.target ? ` of ${num(d.target)} planned` : ""} ${unit}`} className="group relative flex h-full flex-1 items-end justify-center focus-visible:outline-none">
             <span className="w-full max-w-6 rounded-t bg-chart transition-opacity group-hover:opacity-75 group-focus-visible:opacity-75" style={{ height: d.value ? `max(3px, ${(d.value / max) * 100}%)` : 0 }} />
+            {d.target ? <span aria-hidden="true" className="absolute inset-x-0 mx-auto h-0.5 max-w-7 bg-foreground/60" style={{ bottom: `${(d.target / max) * 100}%` }} /> : null}
             <span aria-hidden="true" className={cn("pointer-events-none absolute -top-1 z-10 hidden -translate-y-full whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-xs shadow-sm group-hover:block group-focus-visible:block", i < data.length / 3 ? "left-0" : i > (data.length * 2) / 3 && "right-0")}>
-              <b className="tabular-nums">{num(d.value)}</b> {unit} <span className="text-muted-foreground">{d.label}</span>
+              <b className="tabular-nums">{num(d.value)}</b>{d.target ? ` of ${num(d.target)}` : ""} {unit} <span className="text-muted-foreground">{d.label}</span>
             </span>
           </li>
         ))}
@@ -92,10 +93,10 @@ export function Bars({ data, unit, empty }: { data: { label: string; value: numb
 }
 
 const EDITORIAL: Record<EditorialStatus, [label: string, variant: NonNullable<BadgeProps["variant"]>]> = {
-  NOT_STARTED: ["Not started", "outline"], QUEUED: ["In queue", "secondary"], IN_PROGRESS: ["In progress", "default"], AI_IMPROVED: ["Improved", "default"],
-  READY_FOR_REVIEW: ["Ready for review", "default"], NEEDS_ATTENTION: ["Needs attention", "warning"], TECHNICAL_REVIEW: ["Technical review", "warning"],
-  AUTHOR_APPROVAL_REQUIRED: ["Ask the author", "warning"], MERGE_SUGGESTED: ["Merge suggested", "secondary"], DUPLICATE: ["Duplicate", "secondary"],
-  KEEP_ARCHIVED: ["Keep archived", "outline"], FAILED: ["Failed", "destructive"], APPROVED: ["Approved", "success"],
+  NOT_STARTED: ["Pending", "outline"], QUEUED: ["Queued", "secondary"], IN_PROGRESS: ["Processing", "default"], AI_IMPROVED: ["Improved", "default"],
+  READY_FOR_REVIEW: ["Ready for review", "default"], NEEDS_ATTENTION: ["Partially improved", "warning"], TECHNICAL_REVIEW: ["Needs technical review", "warning"],
+  AUTHOR_APPROVAL_REQUIRED: ["Needs author confirmation", "warning"], MERGE_SUGGESTED: ["Merge candidate", "secondary"], DUPLICATE: ["Duplicate", "secondary"],
+  KEEP_ARCHIVED: ["Not suitable", "outline"], FAILED: ["Failed", "destructive"], APPROVED: ["Approved", "success"],
 };
 export const EDITORIAL_OPTIONS = Object.entries(EDITORIAL).map(([v, [l]]) => [v, l] as [string, string]);
 export function EditorialBadge({ value, className }: { value: EditorialStatus; className?: string }) {

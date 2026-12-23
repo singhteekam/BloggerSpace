@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { CircleAlert, FlaskConical, BookOpenCheck, CircleDashed } from "lucide-react";
 import { EditorialBadge, Panel } from "@/components/admin/kit";
+import { studioHref } from "@/lib/api/editorial";
 import type { ArticleDetail } from "@/lib/api/content";
 import { readingMinutes, wordCount } from "./compare-view";
 
 const METHOD = { RUN: [FlaskConical, "Ran it"], DOCS: [BookOpenCheck, "Read in the documentation"], NOT_RUN: [CircleDashed, "Not run"] } as const;
 const OUTCOME: Record<string, string> = {
   IMPROVED: "Claude considers this complete.", PARTIAL: "Better, but something important is still open.", TECHNICAL_REVIEW: "Someone who knows this subject has to confirm it.", AUTHOR_CONFIRMATION: "Only the author can confirm some facts.",
-  MERGE: "Claude suggests moving the useful part into another article.",
+  MERGE: "Claude suggests moving the useful part into another blog.",
 };
 
 /** What Claude changed, how it checked the draft and what is still open. Reported by the worker, so a reader still has to verify it. */
@@ -22,6 +23,7 @@ export function AiPanel({ data }: { data: ArticleDetail }) {
   const list = (title: string, items?: string[]) => items && items.length > 0 && (
     <div><h3 className="text-sm font-medium">{title}</h3><ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm marker:text-muted-foreground">{items.map((x) => <li key={x} className="break-words">{x}</li>)}</ul></div>
   );
+  const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches; // phones start with the summary
   const before = wordCount(article.previewHtml);
   const after = draft ? wordCount(draft.html) : 0;
 
@@ -29,19 +31,20 @@ export function AiPanel({ data }: { data: ArticleDetail }) {
     <Panel title={ai ? "What Claude did" : "Editorial note"} aside={<EditorialBadge value={e.status} />}>
       <div className="space-y-5">
         {(draft?.note || e.note) && <p className="max-w-3xl break-words text-sm">{ai ? draft!.note || e.note : e.note}</p>}
-        {merge && <p className="text-sm">Stronger article: <Link className="break-all font-medium text-primary underline underline-offset-2" href={`/admin/content-quality?search=${encodeURIComponent(merge)}`}>{merge}</Link></p>}
+        {merge && <p className="text-sm">Stronger blog: <Link className="break-all font-medium text-primary underline underline-offset-2" href={studioHref("library", `search=${encodeURIComponent(merge)}`)}>{merge}</Link></p>}
         {ai && draft && (
           <>
-            <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:flex sm:flex-wrap sm:gap-x-8">
               {([
                 ["Words", `${before.toLocaleString("en-IN")} → ${after.toLocaleString("en-IN")}`], ["Reading time", `${readingMinutes(article.previewHtml)} → ${readingMinutes(draft.html)} min`],
-                ["Written by", `${ai.aiModel}${ai.effort ? `, ${ai.effort} effort` : ""}`], ["Result", OUTCOME[ai.outcome] ?? ai.outcome],
+                ["Set for this task", `${ai.aiModel}${ai.effort ? `, ${ai.effort} effort` : ""}`], ["Model named by Claude", ai.reportedModel || "Not reported"], ["Result", OUTCOME[ai.outcome] ?? ai.outcome],
               ] as const).map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="tabular-nums">{v}</dd></div>)}
             </dl>
             {[...ai.concerns, ...ai.warnings, ...ai.authorQuestions].length > 0 && (
               <div className="space-y-3 rounded-lg bg-warning/10 p-3"><p className="flex items-center gap-2 text-sm font-medium"><CircleAlert aria-hidden="true" className="size-4 text-warning" /> Look at this before you approve</p>{list("Still uncertain", ai.concerns)}{list("Automatic checks", ai.warnings)}{list("Questions for the author", ai.authorQuestions)}</div>
             )}
-            <div className="grid gap-5 lg:grid-cols-2">
+            <details className="group" open={wide}><summary className="cursor-pointer text-sm font-medium text-primary">{[[ai.changes.length, "change"], [ai.checks.length, "check"], [ai.sources.length, "reference"]].map(([n, w]) => `${n} ${w}${n === 1 ? "" : "s"}`).join(", ")}</summary>
+            <div className="mt-4 grid gap-5 lg:grid-cols-2">
               {ai.changes.length > 0 && <div><h3 className="text-sm font-medium">Changes and reasons</h3><ul className="mt-1.5 space-y-2 text-sm">{ai.changes.map((c) => <li key={c.what} className="break-words">{c.what}<span className="block text-muted-foreground">{c.why}</span></li>)}</ul></div>}
               {ai.checks.length > 0 && <div><h3 className="text-sm font-medium">Code and facts checked</h3><ul className="mt-1.5 space-y-2 text-sm">{ai.checks.map((c, i) => { const [Icon, label] = METHOD[c.method] ?? METHOD.NOT_RUN; return <li key={i} className="flex gap-2"><Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 break-words">{c.what}<span className="block text-muted-foreground">{label}{c.result && `: ${c.result}`}</span></span></li>; })}</ul></div>}
               {ai.quality.length > 0 && <div><h3 className="text-sm font-medium">Observations</h3><dl className="mt-1.5 space-y-2 text-sm">{ai.quality.map((q) => <div key={q.aspect}><dt>{q.aspect}</dt><dd className="break-words text-muted-foreground">{q.note}</dd></div>)}</dl></div>}
@@ -49,11 +52,11 @@ export function AiPanel({ data }: { data: ArticleDetail }) {
               {(ai.seoTitle || ai.metaDescription) && (
                 <div><h3 className="text-sm font-medium">Search preview</h3>
                   <div className="mt-1.5 max-w-xl rounded-lg border border-border p-3"><p className="break-all text-xs text-muted-foreground">singhteekam.in › blogs › {article.slug}</p><p className="mt-0.5 text-lg leading-snug text-info">{ai.seoTitle || draft.title}</p><p className="mt-0.5 text-sm text-muted-foreground">{ai.metaDescription}</p></div>
-                  <p className="mt-1.5 text-xs text-muted-foreground">Suggested title {ai.seoTitle.length} and description {ai.metaDescription.length} characters. The site builds its own from the article today, so these are for your own use.</p>
+                  <p className="mt-1.5 text-xs text-muted-foreground">Suggested title {ai.seoTitle.length} and description {ai.metaDescription.length} characters. The site builds its own from the blog today, so these are for your own use.</p>
                 </div>
               )}
               {list("Suggested internal links", ai.internalLinks)}
-            </div>
+            </div></details>
           </>
         )}
       </div>

@@ -9,15 +9,15 @@ const EditorialSettings = require("../models/EditorialSettings");
 const EditorialJob = require("../models/EditorialJob");
 const EditorialRun = require("../models/EditorialRun");
 const EditorialEvent = require("../models/EditorialEvent");
-const { PRESETS, BILLED_SEPARATELY, ACTIONS, cleanOptions } = require("../utils/editorialRules");
+const { PRESETS, BILLED_SEPARATELY, ACTIONS, cleanOptions, RUN_ERRORS, errorForStatus } = require("../utils/editorialRules");
 const secrets = require("../utils/editorialSecrets");
 const { fireTask } = require("./claudeTask");
-const { loadRows } = require("../utils/contentRows");
+const { loadLightRows } = require("../utils/contentRows");
 const { ARCHIVED, isPublicStatus, istNow } = require("../utils/blogLifecycle");
 
 const MINUTE = 60000;
 const LEASE = 45 * MINUTE; // longest silence on one article
-const START_WAIT = 15 * MINUTE; // longest wait for a started task to report
+const START_WAIT = 10 * MINUTE; // longest wait for a started task to report. Normal is about one minute.
 const RUN_TICKET = 6 * 60 * MINUTE;
 const MAX_ATTEMPTS = 3;
 const later = (ms, from = Date.now()) => new Date(from + ms);
@@ -40,7 +40,7 @@ function presetInfo(s, name) {
   const base = PRESETS[name];
   const model = t?.aiModel || base.model;
   const billed = BILLED_SEPARATELY.test(model);
-  return { ...base, id: name, model, effort: t?.effort || base.effort, label: t?.label || base.label, billed, connected: Boolean(t?.token), available: Boolean(t?.token) && !billed && secrets.ready(), addedAt: t?.addedAt ?? null, lastOkAt: t?.lastOkAt ?? null, lastError: t?.lastError ?? "" };
+  return { ...base, id: name, model, effort: t?.effort || base.effort, label: t?.label || base.label, billed, connected: Boolean(t?.token), available: Boolean(t?.token) && !billed && secrets.ready(), addedAt: t?.addedAt ?? null, lastOkAt: t?.lastOkAt ?? null, lastContactAt: t?.lastContactAt ?? null, lastError: t?.lastError ?? "" };
 }
 
 // ── Time ─────────────────────────────────────────────────────────────────────
@@ -58,21 +58,42 @@ function insideHours(s, at = new Date()) {
 function campaignDay(s, at = Date.now()) {
   if (!s.campaignStartedAt) return { day: 0, left: s.campaignDays };
   const passed = Math.floor((at - new Date(s.campaignStartedAt)) / 86400000);
+  if (passed < 0) return { day: 0, left: s.campaignDays };
   return { day: passed + 1, left: Math.max(1, s.campaignDays - passed) };
+}
+
+// The earliest moment automation may start the next run, or null while it is off.
+function nextStart(s, now = Date.now()) {
+  if (s.state !== "RUNNING") return null;
+  let t = Math.max(now, +new Date(s.waitUntil ?? 0), +new Date(s.campaignStartedAt ?? 0));
+  for (let i = 0; i < 24 * 8 && !insideHours(s, new Date(t)); i += 1) t = (Math.floor(t / (60 * MINUTE)) + 1) * 60 * MINUTE;
+  return new Date(t);
 }
 
 // ── What still needs work ────────────────────────────────────────────────────
 // The campaign only ever takes archived articles that nobody has started on. Published
 // articles can be queued by hand; the result is a private draft all the same.
 async function campaignRows() {
-  const [rows, activeIds] = await Promise.all([loadRows(), EditorialJob.distinct("blog", { active: true })]);
+  const [rows, activeIds] = await Promise.all([loadLightRows(), EditorialJob.distinct("blog", { active: true })]);
   const active = new Set(activeIds.map(String));
   const archived = rows.filter((r) => r.statusGroup === "ARCHIVED");
-  return { rows, archived, eligible: archived.filter((r) => r.editorial === "NOT_STARTED" && !r.draft && !active.has(r._id)) };
+  return { rows, archived, eligible: archived.filter((r) => r.editorial === "NOT_STARTED" && !r.excluded && !r.draft && !active.has(r._id)) };
 }
-function inOrder(list, order) {
+const overlaps = (r) => r.duplicate || r.classification === "MERGE";
+// The owner's priority comes first, then likely duplicates (cheap to settle, and a rewrite
+// of one would be wasted), then the chosen order. Weak or off-topic blogs come last. Blogs
+// on the same topic stay together, so that overlaps are noticed.
+function inOrder(list, order, { duplicatesFirst = true } = {}) {
   const by = { VIEWS: (r) => r.views, NEWEST: (r) => +new Date(r.createdAt ?? 0), IMPROVE_FIRST: (r) => (r.classification === "IMPROVE" ? 1e9 : 0) + r.views }[order] ?? ((r) => r.views);
-  return [...list].sort((a, b) => by(b) - by(a) || (a.slug < b.slug ? -1 : 1));
+  const tier = (r) => (r.priority ?? 0) * 10 + (duplicatesFirst && overlaps(r) ? 2 : r.classification === "HOLD" ? 0 : 1);
+  const sorted = [...list].sort((a, b) => tier(b) - tier(a) || by(b) - by(a) || (a.slug < b.slug ? -1 : 1));
+  const bySlug = new Map(sorted.map((r) => [r.slug, r]));
+  const out = new Set();
+  for (const r of sorted) {
+    out.add(r);
+    for (const x of r.similar ?? []) { const peer = bySlug.get(x.slug); if (peer && tier(peer) === tier(r)) out.add(peer); }
+  }
+  return [...out];
 }
 function dailyTarget(s, remaining) {
   return s.autoTarget ? Math.ceil(remaining / campaignDay(s).left) : s.dailyTarget;
@@ -83,20 +104,22 @@ const setStatus = (blogId, status, extra = {}) =>
 
 // Adds jobs. An article that already has one is skipped, never queued twice.
 async function enqueue({ ids, action = "IMPROVE", preset, options, source = "MANUAL", priority = 10, paragraph = "", adminId = null }) {
-  const [blogs, versions] = await Promise.all([
+  const [blogs, versions, reviews] = await Promise.all([
     Blog.find({ _id: { $in: ids } }).select("slug title status").lean(),
     BlogRevision.find({ blog: { $in: ids } }).select("blog version state").lean(),
+    ContentReview.find({ blog: { $in: ids } }).select("blog editorial").lean(),
   ]);
+  const statusOf = new Map(reviews.map((r) => [String(r.blog), r.editorial?.status]));
   const result = { added: 0, skipped: [] };
   for (const b of blogs) {
     const skip = (why) => result.skipped.push({ slug: b.slug, why });
-    if (b.status !== ARCHIVED && !isPublicStatus(b.status) && b.status !== "ADMIN_DRAFT") { skip("Not an archived or published article"); continue; }
+    if (b.status !== ARCHIVED && !isPublicStatus(b.status) && b.status !== "ADMIN_DRAFT") { skip("Not an archived or published blog"); continue; }
     const own = versions.filter((v) => String(v.blog) === String(b._id));
     if (own.some((v) => v.state === "APPROVED")) { skip("An approved draft is waiting"); continue; }
     try {
       await EditorialJob.create({
         blog: b._id, slug: b.slug, title: b.title, action: ACTIONS[action] ? action : "IMPROVE", paragraph: String(paragraph).slice(0, 4000), preset,
-        options: cleanOptions(options), source, priority, state: "QUEUED", active: true, queuedVersion: Math.max(0, ...own.map((v) => v.version)), attempts: 0, rejected: 0, notBefore: new Date(0), createdAt: new Date(),
+        options: cleanOptions(options), source, priority, state: "QUEUED", active: true, previousStatus: statusOf.get(String(b._id)) ?? "NOT_STARTED", queuedVersion: Math.max(0, ...own.map((v) => v.version)), attempts: 0, rejected: 0, notBefore: new Date(0), createdAt: new Date(),
         ...(adminId ? { requestedBy: new mongoose.Types.ObjectId(adminId) } : {}),
       });
       result.added += 1;
@@ -116,7 +139,7 @@ async function releaseJob(job, why, { countAttempt = true } = {}) {
   const final = countAttempt && attempts >= MAX_ATTEMPTS;
   const update = final
     ? { $set: { state: "FAILED", error: why, finishedAt: new Date() }, $unset: { active: 1, leaseUntil: 1 } }
-    : { $set: { state: "QUEUED", error: why, stage: "", notBefore: later(countAttempt ? attempts * attempts * 10 * MINUTE : 0), attempts: countAttempt ? attempts : Math.max(0, attempts - 1) }, $unset: { leaseUntil: 1, run: 1 } };
+    : { $set: { state: "QUEUED", error: why, stage: "", notBefore: later(countAttempt ? attempts * attempts * 10 * MINUTE : 0), attempts: countAttempt ? attempts : Math.max(0, attempts - 1) }, $unset: { leaseUntil: 1 } };
   const changed = await EditorialJob.findOneAndUpdate({ _id: job._id, state: "IN_PROGRESS", run: job.run }, update, { new: true }).lean();
   if (!changed) return null;
   await setStatus(job.blog, final ? "FAILED" : "QUEUED", final ? { note: why } : {});
@@ -124,14 +147,16 @@ async function releaseJob(job, why, { countAttempt = true } = {}) {
   return changed;
 }
 
-async function closeRun(run, { state, error = "", summary }) {
+async function closeRun(run, { state, code = "", summary }) {
+  const error = code ? RUN_ERRORS[code].message : "";
   const closed = await EditorialRun.findOneAndUpdate(
     { _id: run._id, active: true },
-    { $set: { state, error, finishedAt: new Date(), expiresAt: new Date(), ...(summary ? { summary } : {}) }, $unset: { active: 1 } }, { new: true },
+    { $set: { state, error, errorCode: code, finishedAt: new Date(), expiresAt: new Date(), ...(summary ? { summary } : {}) }, $unset: { active: 1 } }, { new: true },
   ).lean();
   if (!closed) return null;
   // Whatever it still held goes back at once and does not count as a failed attempt.
-  for (const job of await EditorialJob.find({ run: run._id, state: "IN_PROGRESS" }).lean()) await releaseJob(job, error || "The run ended before this article was finished.", { countAttempt: state === "FAILED" });
+  for (const job of await EditorialJob.find({ run: run._id, state: "IN_PROGRESS" }).lean()) await releaseJob(job, error || "The run ended before this blog was finished.", { countAttempt: state === "FAILED" && code !== "ENDED" });
+  if (run.trigger !== "TEST" && (await settings()).pauseAfterRun) await patch({ state: "PAUSED", pauseAfterRun: false, stateNote: "Stopped after the batch, as you asked." });
   return closed;
 }
 
@@ -143,23 +168,48 @@ async function backOff(s, message, retryAfter = 0) {
   await log(`${message} The next try is in ${Math.round(wait / MINUTE)} minutes.`, { level: "warning" });
 }
 
+// A problem only a person can solve, so that repeating the start would waste the plan.
+async function needsOwner(s, code) {
+  const { message, action } = RUN_ERRORS[code];
+  await patch({ state: s.state === "RUNNING" ? "PAUSED" : s.state, stateNote: `${message} ${action}`, waitUntil: null });
+  await log(`${message} ${action}`, { level: "error" });
+}
+
+// Why a run is dead, or null while it may still be alive.
+function overdue(run, now = Date.now()) {
+  if (!run.firstContactAt) return now - new Date(run.startedAt) > START_WAIT ? "NO_CONTACT" : null;
+  if (now - new Date(run.lastContactAt) > LEASE) return "LOST_CONTACT";
+  return new Date(run.expiresAt) < now ? "EXPIRED" : null;
+}
+
 async function recover() {
-  const now = Date.now();
   const run = await EditorialRun.findOne({ active: true }).lean();
-  if (run) {
-    if (!run.firstContactAt && now - new Date(run.startedAt) > START_WAIT) {
-      await closeRun(run, { state: "FAILED", error: "The cloud task never reported back. The Claude limit may be reached, or its environment does not allow the site's address." });
-      await backOff(await settings(), "The cloud task was started but never reported back.");
-    } else if (run.firstContactAt && now - new Date(run.lastContactAt) > LEASE) {
-      await closeRun(run, { state: "FAILED", error: "The cloud task stopped answering. The Claude limit may have been reached in the middle of a run." });
-      await backOff(await settings(), "The cloud task stopped in the middle of a run.");
-    }
+  const code = run && overdue(run);
+  if (code && (await closeRun(run, { state: "FAILED", code }))) {
+    const s = await settings();
+    // A task that has reached the site before is set up correctly, so silence then points
+    // to the limit and may pass. One that never did needs its settings corrected.
+    const proven = presetInfo(s, run.preset).lastContactAt;
+    if (code === "NO_CONTACT" && (!proven || (s.failedStarts ?? 0) >= 2)) await needsOwner(s, code);
+    else await backOff(s, RUN_ERRORS[code].message);
   }
   for (const job of await EditorialJob.find({ state: "IN_PROGRESS", leaseUntil: { $lt: new Date() } }).lean()) await releaseJob(job, "No answer for 45 minutes.");
+  return code || null;
+}
+
+// Ends a run by hand. Its ticket stops working at once, so even a late worker can neither
+// take a blog nor save one twice.
+async function endRun() {
+  const run = await EditorialRun.findOne({ active: true }).lean();
+  const code = run && (overdue(run) ?? (run.firstContactAt || Date.now() - new Date(run.startedAt) < 3 * MINUTE ? "ENDED" : "NO_CONTACT"));
+  if (!run || !(await closeRun(run, { state: "FAILED", code }))) return null;
+  await log(`Run ended by hand. ${RUN_ERRORS[code].message}`, { level: "warning" });
+  return code;
 }
 
 // ── Starting a cloud task ────────────────────────────────────────────────────
-async function startRun({ preset, trigger, jobLimit, adminId = null }) {
+// only: the ids of chosen jobs. Without it the worker takes the next ones in line.
+async function startRun({ preset, trigger, jobLimit, only, retryOf, adminId = null }) {
   const s = await settings();
   const info = presetInfo(s, preset);
   if (!info.available) return { ok: false, code: "preset_unavailable", message: info.billed ? "This model is billed separately, so it is blocked." : `${info.label} is not connected yet. Connect its cloud task first.` };
@@ -168,7 +218,7 @@ async function startRun({ preset, trigger, jobLimit, adminId = null }) {
   try {
     run = await EditorialRun.create({
       preset, trigger, jobLimit, state: "STARTING", active: true, ticketHash: secrets.hashTicket(ticket), expiresAt: later(RUN_TICKET), startedAt: new Date(),
-      stopRequested: false, claimed: 0, done: 0, failed: 0, sessionUrl: "", error: "", ...(adminId ? { startedBy: new mongoose.Types.ObjectId(adminId) } : {}),
+      stopRequested: false, claimed: 0, done: 0, failed: 0, skipped: 0, drafts: 0, sessionUrl: "", error: "", errorCode: "", ...(only ? { only } : {}), ...(retryOf ? { retryOf } : {}), ...(adminId ? { startedBy: new mongoose.Types.ObjectId(adminId) } : {}),
     });
   } catch (e) {
     if (e?.code === 11000) return { ok: false, code: "already_running", message: "A run is already in progress." };
@@ -178,18 +228,17 @@ async function startRun({ preset, trigger, jobLimit, adminId = null }) {
   if (r.ok) {
     await EditorialRun.findByIdAndUpdate(run._id, { $set: { sessionUrl: r.sessionUrl } });
     await patch({ [`triggers.${preset}.lastOkAt`]: new Date(), [`triggers.${preset}.lastError`]: "" });
-    await log(`Started ${info.label} (${info.model}, ${info.effort} effort) for up to ${jobLimit} articles.`);
+    await log(trigger === "TEST" ? `Started ${info.label} for a connection test. It is given no blog.` : `Claude accepted the start of ${info.label} (${info.model}, ${info.effort} effort) for up to ${jobLimit} ${jobLimit === 1 ? "blog" : "blogs"}. Nothing is improved until it reports back.`);
     return { ok: true, runId: String(run._id), sessionUrl: r.sessionUrl };
   }
   if (r.unsure) return { ok: true, runId: String(run._id), sessionUrl: "", message: r.message };
-  await closeRun(run, { state: "FAILED", error: r.message });
-  await patch({ [`triggers.${preset}.lastError`]: r.message });
-  if (r.status === 429 || r.status >= 500) await backOff(s, r.message, r.retryAfter);
-  else {
-    await patch({ state: s.state === "RUNNING" ? "PAUSED" : s.state, stateNote: r.message });
-    await log(r.message, { level: "error" });
-  }
-  return { ok: false, code: "start_refused", message: r.message };
+  const code = errorForStatus(r.status);
+  const { message, action, config } = RUN_ERRORS[code];
+  await closeRun(run, { state: "FAILED", code });
+  await patch({ [`triggers.${preset}.lastError`]: `${message} ${action}` });
+  if (config) await needsOwner(s, code);
+  else await backOff(s, message, r.retryAfter);
+  return { ok: false, code: "start_refused", error: code, message: `${message} ${action}` };
 }
 
 const doneOn = (day) => EditorialJob.countDocuments({ day, state: "DONE" });
@@ -201,6 +250,7 @@ async function tick() {
   const s = await settings();
   await patch({ lastTickAt: new Date() });
   if (s.state !== "RUNNING") return { idle: s.state.toLowerCase() };
+  if (new Date(s.campaignStartedAt ?? 0) > new Date()) return { idle: "campaign has not begun" };
   if (await EditorialRun.findOne({ active: true }).select("_id").lean()) return { idle: "run in progress" };
   if (s.waitUntil && new Date(s.waitUntil) > new Date()) return { idle: "waiting after a refused start" };
   if (!insideHours(s)) return { idle: "outside working hours" };
@@ -208,22 +258,31 @@ async function tick() {
   const { eligible } = await campaignRows();
   const waiting = await EditorialJob.find({ state: "QUEUED" }).select("preset notBefore source").lean();
   if (!eligible.length && !waiting.length) {
-    await patch({ state: "COMPLETED", campaignFinishedAt: new Date(), stateNote: "Every archived article has been worked on." });
-    await log("The campaign is complete: no archived article is left to work on.");
+    await patch({ state: "COMPLETED", campaignFinishedAt: new Date(), stateNote: "Every archived blog has been worked on." });
+    await log("The campaign is complete: no archived blog is left to work on.");
     return { idle: "completed" };
   }
   const target = dailyTarget(s, eligible.length + waiting.filter((j) => j.source === "CAMPAIGN").length);
-  const left = target - (await doneOn(localTime(s.timezone).day));
+  const today = localTime(s.timezone).day;
+  if (s.dayTargets?.[today] === undefined) {
+    const kept = Object.entries(s.dayTargets ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 119);
+    await patch({ dayTargets: Object.fromEntries([...kept, [today, target]]) });
+  }
+  const left = target - (await doneOn(today));
   if (left <= 0) return { idle: "daily target reached" };
 
   const batch = Math.min(s.batchSize, left);
   const ready = waiting.filter((j) => new Date(j.notBefore) <= new Date());
-  // Work chosen by hand may ask for another preset; it goes first.
-  const preset = ready.find((j) => j.source === "MANUAL")?.preset ?? s.preset;
+  const next = inOrder(eligible, s.order, s);
+  // Work chosen by hand may ask for another preset; it goes first. A blog may carry its own.
+  const wish = (r) => (r.preset && presetInfo(s, r.preset).available ? r.preset : s.preset);
+  const preset = ready.find((j) => j.source === "MANUAL")?.preset ?? (ready[0]?.preset || (next[0] ? wish(next[0]) : s.preset));
   const mine = ready.filter((j) => j.preset === preset).length;
-  if (preset === s.preset && mine < batch && eligible.length) {
-    await enqueue({ ids: inOrder(eligible, s.order).slice(0, batch - mine).map((r) => r._id), preset, options: s.options, source: "CAMPAIGN", priority: 0 });
-  } else if (!mine) return { idle: "waiting for retries" };
+  const fill = next.filter((r) => wish(r) === preset).slice(0, Math.max(0, batch - mine));
+  // Likely duplicates are only compared, which costs far less than a rewrite.
+  const groups = [["MERGE_CHECK", fill.filter((r) => s.duplicatesFirst !== false && overlaps(r))], ["IMPROVE", fill.filter((r) => s.duplicatesFirst === false || !overlaps(r))]];
+  for (const [action, list] of groups) if (list.length) await enqueue({ ids: list.map((r) => r._id), action, preset, options: s.options, source: "CAMPAIGN", priority: 0 });
+  if (!mine && !fill.length) return { idle: "waiting for retries" };
   return startRun({ preset, trigger: "SCHEDULE", jobLimit: batch });
 }
 
@@ -233,7 +292,10 @@ const findRun = (ticket) => (typeof ticket === "string" && ticket.length >= 40 &
 
 async function touch(run) {
   const now = new Date();
-  if (!run.firstContactAt) await patch({ failedStarts: 0, waitUntil: null });
+  if (!run.firstContactAt) {
+    await patch({ failedStarts: 0, waitUntil: null, [`triggers.${run.preset}.lastContactAt`]: now, [`triggers.${run.preset}.lastError`]: "" });
+    await log("Claude reached the site.");
+  }
   return EditorialRun.findByIdAndUpdate(run._id, { $set: { lastContactAt: now, state: "RUNNING", ...(run.firstContactAt ? {} : { firstContactAt: now }) } });
 }
 
@@ -258,7 +320,7 @@ async function claim(run) {
   }
   const now = new Date();
   const job = await EditorialJob.findOneAndUpdate(
-    { state: "QUEUED", preset: run.preset, notBefore: { $lte: now } },
+    { state: "QUEUED", preset: run.preset, notBefore: { $lte: now }, ...(run.only?.length ? { _id: { $in: run.only } } : {}) },
     { $set: { state: "IN_PROGRESS", run: run._id, startedAt: now, leaseUntil: later(LEASE), stage: "Reading", error: "" }, $inc: { attempts: 1 } },
     { new: true, sort: { priority: -1, createdAt: 1 } },
   ).lean();
@@ -278,9 +340,10 @@ async function finishJob(run, job, { outcome, revision, status, note, mergeWith 
   ).lean();
   if (!closed) return null;
   await setStatus(job.blog, status, { note, job: job._id, ...(mergeWith ? { mergeWith } : {}) });
-  await EditorialRun.findByIdAndUpdate(run._id, { $inc: { done: 1 } });
-  await log(`Finished "${job.title}": ${status.toLowerCase().replaceAll("_", " ")}.`, { blog: job.blog });
+  await EditorialRun.findByIdAndUpdate(run._id, { $inc: { done: 1, ...(revision ? { drafts: 1 } : {}) } });
+  const WORDS = { AI_IMPROVED: "improved, with open points", NEEDS_ATTENTION: "partially improved", AUTHOR_APPROVAL_REQUIRED: "needs author confirmation", MERGE_SUGGESTED: "merge candidate", KEEP_ARCHIVED: "not suitable" };
+  await log(`Finished "${job.title}": ${WORDS[status] ?? status.toLowerCase().replaceAll("_", " ")}.`, { blog: job.blog });
   return closed;
 }
 
-module.exports = { settings, patch, presetInfo, localTime, insideHours, campaignDay, campaignRows, inOrder, dailyTarget, enqueue, recover, closeRun, releaseJob, startRun, tick, findRun, touch, claim, finishJob, setStatus, log, later, LEASE, MAX_ATTEMPTS };
+module.exports = { settings, patch, presetInfo, localTime, insideHours, nextStart, overdue, endRun, overlaps, START_WAIT, campaignDay, campaignRows, inOrder, dailyTarget, enqueue, recover, closeRun, releaseJob, startRun, tick, findRun, touch, claim, finishJob, setStatus, log, later, LEASE, MAX_ATTEMPTS };

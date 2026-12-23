@@ -57,7 +57,7 @@ export const reviewerMenuNav: NavItem[] = [
 export const adminMenuNav: NavItem[] = [
   { title: "Admin Panel", href: "/admin/dashboard", icon: ShieldCheck },
   { title: "AI Editorial Studio", href: "/admin/ai-editorial", icon: Sparkles },
-  { title: "Articles", href: "/admin/content-quality", icon: ListChecks },
+  { title: "Blog Library", href: "/admin/content-quality", icon: ListChecks },
   { title: "Analytics",   href: "/admin/analytics",  icon: BarChart2 },
   { title: "Redemptions", href: "/admin/redemptions", icon: Gift },
   { title: "Reviews", href: "/admin/reviews", icon: MessageSquare },

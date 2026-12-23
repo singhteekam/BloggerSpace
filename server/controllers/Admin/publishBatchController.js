@@ -1,10 +1,9 @@
 // /api/admin/editorial/publish — publishing several drafts that a person has approved.
-// Only an admin's explicit confirmation starts it: nothing in the queue, no schedule and
-// no AdSense event calls this file. Each batch is recorded and can be undone.
+// Only an admin's explicit confirmation starts it, and only while publishing is unlocked.
+// Each batch is recorded and can be undone. Planned entries: see planController.
 const mongoose = require("mongoose");
 const Blog = require("../../models/Blog");
 const User = require("../../models/User");
-const ContentReview = require("../../models/ContentReview");
 const BlogRevision = require("../../models/BlogRevision");
 const ContentBulkAction = require("../../models/ContentBulkAction");
 const { unpack, hashHtml } = require("../../utils/contentHtml");
@@ -13,7 +12,8 @@ const { loadRows, isPublic } = require("../../utils/contentRows");
 const { ARCHIVED, applyApprovedContent, archiveBlog, isPublicStatus, istNow, sendLifecycleError } = require("../../utils/blogLifecycle");
 const { checkBlogDuplicate } = require("../../utils/checkBlogDuplicate");
 const { PUBLIC_STATUSES } = require("../../utils/publicBlog");
-const { revalidate } = require("../../utils/revalidate");
+const { assertPublishingOpen } = require("../../utils/publishingLock");
+const { publishOne, refresh } = require("../../services/publishing");
 const { shared } = require("./contentRevisionController");
 
 const MAX_BATCH = 50; // articles in one confirmation
@@ -53,8 +53,8 @@ async function inspect(blog, revision, { rows, chosenSlugs }) {
   const live = unpack(blog.content);
   const html = unpack(revision.content);
   if (!revision.approval?.by || !revision.approval?.at) errors.push("It has no recorded approval by a person.");
-  if (revision.baseHash !== hashHtml(live)) errors.push("The stored article changed after this draft was written.");
-  if (rows.some((r) => r.slug === blog.slug && r._id !== String(blog._id) && isPublic(r))) errors.push("Another public article already uses this address.");
+  if (revision.baseHash !== hashHtml(live)) errors.push("The stored blog changed after this draft was written.");
+  if (rows.some((r) => r.slug === blog.slug && r._id !== String(blog._id) && isPublic(r))) errors.push("Another public blog already uses this address.");
   const dup = await checkBlogDuplicate(Blog, { title: revision.title, excludeId: blog._id, original: blog });
   if (dup) errors.push(dup);
   if (blog.status !== ARCHIVED && blog.status !== "ADMIN_DRAFT" && !isPublicStatus(blog.status)) errors.push("It is still in the review queue.");
@@ -65,12 +65,12 @@ async function inspect(blog, revision, { rows, chosenSlugs }) {
   const s = analyseArticle({ html, title: revision.title, category: revision.category });
   const open = new Set([...rows.filter(isPublic).map((r) => r.slug), ...chosenSlugs]);
   const dead = s.links.filter((l) => l !== blog.slug && !open.has(l) && /-/.test(l));
-  if (dead.length) warnings.push(`Links to articles that are not public: ${dead.slice(0, 4).join(", ")}`);
+  if (dead.length) warnings.push(`Links to blogs that are not public: ${dead.slice(0, 4).join(", ")}`);
   const me = rows.find((r) => r._id === String(blog._id));
   const twins = (me?.similar ?? []).filter((x) => open.has(x.slug));
   if (twins.length) warnings.push(`Similar public article: ${twins.slice(0, 3).map((x) => x.title).join(", ")}`);
   for (const c of revision.ai?.concerns ?? []) warnings.push(`Open question from the draft: ${c}`);
-  if (blog.archive?.redirectTo) warnings.push(`The redirect to ${blog.archive.redirectTo} ends, and the article answers at its own address again.`);
+  if (blog.archive?.redirectTo) warnings.push(`The redirect to ${blog.archive.redirectTo} ends, and the blog answers at its own address again.`);
   return { errors, warnings, words: s.words };
 }
 
@@ -90,7 +90,7 @@ exports.preview = wrap("preview", async (req, res) => {
     const base = { blog: String(b._id), slug: b.slug, url: `/blogs/${b.slug}`, oldTitle: b.title, title: rev?.title ?? b.title, author: row?.author ?? "", from: row?.statusGroup ?? "" };
     items.push(rev ? { ...base, version: rev.version, revision: String(rev._id), ...(await inspect(b, rev, { rows, chosenSlugs })) } : { ...base, errors: ["Only a draft that a person has approved can be published."], warnings: [], words: 0 });
   }
-  if (new Set(chosenSlugs).size !== chosenSlugs.length) for (const i of items) if (chosenSlugs.filter((s) => s === i.slug).length > 1) i.errors.push("Another selected article has the same address.");
+  if (new Set(chosenSlugs).size !== chosenSlugs.length) for (const i of items) if (chosenSlugs.filter((s) => s === i.slug).length > 1) i.errors.push("Another selected blog has the same address.");
   const good = items.filter((i) => !i.errors.length);
   let batchId = null;
   if (good.length) {
@@ -107,7 +107,7 @@ exports.preview = wrap("preview", async (req, res) => {
   res.json({ batchId, items, ready: good.length, blocked: items.length - good.length, authors: [...new Set(good.map((i) => i.author))], publicBefore: before, publicAfter: before + good.filter((i) => i.from !== "PUBLISHED").length });
 });
 
-const refresh = (slugs) => revalidate({ slugs, paths: ["/", "/blogs", "/adminblogs", "/sitemap.xml"], tags: ["blog-lists"] });
+exports.inspect = inspect;
 const load = async (id) => (isId(id) ? ContentBulkAction.findOne({ _id: id, action: "PUBLISH" }).lean() : null);
 const tally = (doc) => ({ total: doc.items.length, left: doc.items.filter((i) => i.state === "PENDING").length, done: doc.items.filter((i) => i.state === "DONE").length, failed: doc.items.filter((i) => i.state === "FAILED").map((i) => ({ slug: i.slug, error: i.error })) });
 
@@ -116,18 +116,11 @@ exports.apply = wrap("apply", async (req, res) => {
   if (!doc) return bad(res, "Preview not found. Preview again.", "preview_missing", 404);
   if (Number(req.body?.confirm) !== doc.items.length) return bad(res, `Type ${doc.items.length} to confirm.`, "confirmation_mismatch");
   if (doc.state === "PREVIEW" && istNow() - new Date(doc.createdAt) > PREVIEW_MINUTES * 60000) return bad(res, "This preview is more than an hour old. Preview again.", "preview_expired", 409);
+  await assertPublishingOpen();
   const batch = doc.items.filter((i) => i.state === "PENDING").slice(0, STEP);
   for (const item of batch) {
     try {
-      const [blog, rev] = await Promise.all([
-        Blog.findById(item.blog).select("blogId slug title category tags content status authorDetails contentOrigin archive reviewedBy").lean(), BlogRevision.findById(item.revision).lean(),
-      ]);
-      // Checked again now: the preview may be minutes old.
-      if (rev?.state !== "APPROVED") throw new Error("The draft is not approved any more.");
-      if (!blog || rev.baseHash !== hashHtml(unpack(blog.content))) throw new Error("The article changed after the preview.");
-      const { at } = await shared.goLive({ blog, rev, adminId: req.query.userId, note: rev.approval.note, restore: true });
-      await BlogRevision.findByIdAndUpdate(rev._id, { $set: { state: "PUBLISHED", publishedAt: at } });
-      await ContentReview.findOneAndUpdate({ blog: blog._id }, { $set: { improvedAt: at, reviewedAt: at, reviewedBy: oid(req.query.userId), approval: { by: rev.approval.by, at: rev.approval.at, note: rev.approval.note, contentHash: rev.contentHash } } }, { upsert: true });
+      await publishOne({ blogId: item.blog, revisionId: item.revision, adminId: req.query.userId });
       item.state = "DONE";
     } catch (error) {
       item.state = "FAILED";
@@ -149,7 +142,7 @@ exports.undo = wrap("undo", async (req, res) => {
   for (const item of batch) {
     try {
       const [blog, rev, all] = await Promise.all([Blog.findById(item.blog).select("slug content status contentOrigin").lean(), BlogRevision.findById(item.revision).lean(), shared.loadRevisions(item.blog)]);
-      if (!blog || hashHtml(unpack(blog.content)) !== rev.contentHash) throw new Error("The article was edited after it was published. Undo it on its own page.");
+      if (!blog || hashHtml(unpack(blog.content)) !== rev.contentHash) throw new Error("The blog was edited after it was published. Undo it on its own page.");
       const before = all.find((r) => r.contentHash === item.previousHash);
       // Out of public view first. The old redirect returns only if its target is still public.
       if (!isPublicStatus(item.previousStatus) && isPublicStatus(blog.status)) {

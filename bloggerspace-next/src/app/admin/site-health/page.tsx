@@ -20,7 +20,7 @@ function SiteHealth() {
   const { data, error, refetch } = useQuery({ queryKey: ["editorial", "health"], queryFn: editorialApi.siteHealth });
   const live = useMutation({ mutationFn: editorialApi.liveHealth, onError: (e) => toast.error(apiMessage(e)) });
   return (
-    <Page title="SEO and site health" intro="Counted from the stored articles, or read from the live site when you ask. Search rankings and traffic from Google are not shown, because Search Console is not connected."
+    <Page title="SEO and site health" intro="Counted from the stored blogs, or read from the live site when you ask. Search rankings and traffic from Google are not shown, because Search Console is not connected."
       actions={<Button size="sm" disabled={live.isPending} onClick={() => live.mutate()}>{live.isPending ? <Loader2 className="animate-spin" /> : <Radar />} {live.isPending ? "Reading the site" : "Check the live site"}</Button>}>
       {live.data && (
         <Panel title="Live site" aside={`${live.data.site}, ${formatTime(live.data.checkedAt)}`}>
@@ -30,10 +30,10 @@ function SiteHealth() {
       {error ? <ErrorBox message={apiMessage(error)} retry={() => refetch()} /> : !data ? <Skeleton className="h-96 w-full" /> : (
         <>
           <Stats items={[
-            { label: "Public articles", value: num(data.publicArticles) }, { label: "Categories in use", value: num(data.categories.length) }, { label: "Redirects working", value: `${data.redirects.working} of ${data.redirects.total}` },
+            { label: "Public blogs", value: num(data.publicArticles) }, { label: "Categories in use", value: num(data.categories.length) }, { label: "Redirects working", value: `${data.redirects.working} of ${data.redirects.total}` },
             { label: "Checks without findings", value: `${data.checks.filter((c) => !c.items.length).length} of ${data.checks.length}` }, { label: "Public, not analysed", value: num(data.unanalysed) },
           ]} />
-          <Panel title="Stored articles">
+          <Panel title="Stored blogs">
             <ul className="divide-y divide-border">
               {data.checks.map((c) => (
                 <li key={c.key} className="py-1 text-sm">
@@ -47,8 +47,8 @@ function SiteHealth() {
             </ul>
           </Panel>
           <div className="grid items-start gap-4 lg:grid-cols-2">
-            <Panel title="Public articles by category"><ul className="divide-y divide-border">{data.categories.map((c) => <li key={c.name}><Link href={`/admin/content-quality?status=PUBLISHED&category=${encodeURIComponent(c.name)}`} className="flex justify-between py-2 text-sm hover:text-primary"><span>{c.name || "No category"}</span><span className="tabular-nums">{c.count}</span></Link></li>)}</ul></Panel>
-            <Panel title="Categories without a public article" aside={num(data.emptyCategories.length)}><p className="text-sm leading-7 text-muted-foreground">{data.emptyCategories.join(", ") || "None"}</p><p className="mt-3 text-xs text-muted-foreground">They appear nowhere on the public site.</p></Panel>
+            <Panel title="Public blogs by category"><ul className="divide-y divide-border">{data.categories.map((c) => <li key={c.name}><Link href={`/admin/content-quality?status=PUBLISHED&category=${encodeURIComponent(c.name)}`} className="flex justify-between py-2 text-sm hover:text-primary"><span>{c.name || "No category"}</span><span className="tabular-nums">{c.count}</span></Link></li>)}</ul></Panel>
+            <Panel title="Categories without a public blog" aside={num(data.emptyCategories.length)}><p className="text-sm leading-7 text-muted-foreground">{data.emptyCategories.join(", ") || "None"}</p><p className="mt-3 text-xs text-muted-foreground">They appear nowhere on the public site.</p></Panel>
           </div>
         </>
       )}

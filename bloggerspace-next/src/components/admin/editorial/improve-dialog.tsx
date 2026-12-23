@@ -11,15 +11,16 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { apiMessage } from "@/lib/api/content";
-import { editorialApi, type Options, type PresetId } from "@/lib/api/editorial";
+import { editorialApi, studioHref, type Options, type PresetId } from "@/lib/api/editorial";
 import { Check, Choice, OptionFields, PresetPicker } from "./options";
 
 export type ImproveRequest = { ids: string[]; action?: string; paragraph?: string };
 
-/** Adds articles to the private queue. The result is a draft that a person reads. */
+/** Adds blogs to the private queue. The result is a draft that a person reads. */
 export function ImproveDialog({ request, onClose, onDone }: { request: ImproveRequest; onClose: () => void; onDone?: () => void }) {
   const qc = useQueryClient();
-  const { data, error } = useQuery({ queryKey: ["editorial", "state"], queryFn: editorialApi.state });
+  const { data, error } = useQuery({ queryKey: ["editorial", "state"], queryFn: ({ signal }) => editorialApi.state(signal), staleTime: 60_000 });
+  const { data: live } = useQuery({ queryKey: ["editorial", "live"], queryFn: ({ signal }) => editorialApi.live(signal), staleTime: 4_000 });
   const [action, setAction] = useState(request.action ?? "IMPROVE");
   const [paragraph, setParagraph] = useState(request.paragraph ?? "");
   const [chosen, setPreset] = useState<PresetId | null>(null);
@@ -31,7 +32,7 @@ export function ImproveDialog({ request, onClose, onDone }: { request: ImproveRe
   const n = request.ids.length;
 
   const add = useMutation({
-    mutationFn: () => editorialApi.addJobs({ ids: request.ids, action, preset, options, paragraph, startNow: startNow && connected && !data?.run, priority: n === 1 ? 50 : 10 }),
+    mutationFn: () => editorialApi.addJobs({ ids: request.ids, action, preset, options, paragraph, startNow: startNow && connected && !live?.run, priority: n === 1 ? 50 : 10 }),
     onSuccess: (r) => {
       toast.success(r.message, r.skipped.length ? { description: r.skipped.slice(0, 5).map((s) => `${s.slug}: ${s.why}`).join("\n") } : undefined);
       qc.invalidateQueries({ queryKey: ["editorial"] });
@@ -45,15 +46,15 @@ export function ImproveDialog({ request, onClose, onDone }: { request: ImproveRe
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
-        <DialogHeader><DialogTitle>{n === 1 ? "Improve this article" : `Improve ${n} articles`}</DialogTitle><DialogDescription>Claude writes a private draft. Visitors see no change until you approve and publish it yourself.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{n === 1 ? "Improve this blog" : `Improve ${n} blogs`}</DialogTitle><DialogDescription>Claude writes a private draft. Visitors see no change until you approve and publish it yourself.</DialogDescription></DialogHeader>
         {error ? <p role="alert" className="text-sm text-destructive">{apiMessage(error)}</p> : !data || !options ? <Skeleton className="h-72 w-full" /> : (
           <div className="space-y-5">
             <Choice label="Task" value={action} onChange={setAction} options={Object.entries(data.choices.actions).filter(([k]) => n === 1 || k !== "PARAGRAPH")} />
-            {action === "PARAGRAPH" && <div className="space-y-1.5"><Label htmlFor="passage">Passage to improve</Label><Textarea id="passage" rows={4} value={paragraph} onChange={(e) => setParagraph(e.target.value)} placeholder="Paste the paragraph from the article." /></div>}
+            {action === "PARAGRAPH" && <div className="space-y-1.5"><Label htmlFor="passage">Passage to improve</Label><Textarea id="passage" rows={4} value={paragraph} onChange={(e) => setParagraph(e.target.value)} placeholder="Paste the paragraph from the blog." /></div>}
             <PresetPicker presets={data.presets} value={preset} onChange={setPreset} />
             <details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm font-medium">Writing settings</summary><div className="pt-4"><OptionFields options={options} choices={data.choices} onChange={setOptions} /></div></details>
-            {!connected ? <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm">This preset is not connected to Claude yet, so the {n === 1 ? "article waits" : "articles wait"} in the queue. <Link className="font-medium text-primary underline underline-offset-2" href="/admin/ai-editorial?tab=connection">Connect it</Link></p>
-              : data.run ? <p className="rounded-lg bg-muted px-3 py-2 text-sm">Claude is working on another run. This starts after it.</p>
+            {!connected ? <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm">This preset is not connected to Claude yet, so the {n === 1 ? "blog waits" : "blogs wait"} in the queue. <Link className="font-medium text-primary underline underline-offset-2" href={studioHref("connections")}>Connect it</Link></p>
+              : live?.run ? <p className="rounded-lg bg-muted px-3 py-2 text-sm">Claude is working on another run. This starts after it.</p>
                 : <Check label="Start now" checked={startNow} onChange={setStartNow} />}
           </div>
         )}

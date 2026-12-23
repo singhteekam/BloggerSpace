@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bookmark, Files, Gem, Gift, HeartPulse, KeyRound, LayoutDashboard, Mail, MessageSquare, PenLine, PenTool, Send, Settings, ShieldCheck,
+  BarChart3, Bookmark, CalendarDays, Files, Gem, Gift, HeartPulse, KeyRound, LayoutDashboard, Mail, MessageSquare, PenLine, PenTool, Settings, ShieldCheck,
   Sparkles, Star, UserRound, Users, Wrench, type LucideIcon,
 } from "lucide-react";
 
@@ -10,8 +10,8 @@ export const adminNav: { label: string; items: Item[] }[] = [
     label: "Editorial",
     items: [
       { href: "/admin/ai-editorial", label: "AI Editorial Studio", icon: Sparkles },
-      { href: "/admin/content-quality", label: "Articles", icon: Files },
-      { href: "/admin/publish", label: "Publish drafts", icon: Send },
+      { href: "/admin/content-quality", label: "Blog Library", icon: Files },
+      { href: "/admin/publish", label: "Publishing Planner", icon: CalendarDays },
       { href: "/admin/authors", label: "Authors", icon: PenTool },
       { href: "/admin/site-health", label: "SEO and site health", icon: HeartPulse },
     ],

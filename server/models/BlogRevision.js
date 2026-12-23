@@ -27,12 +27,16 @@ const blogRevisionSchema = new mongoose.Schema({
     default: undefined,
   },
   publishedAt: Date,
+  // An admin states that they read this exact version. Never set automatically.
+  read: { type: new mongoose.Schema({ by: mongoose.Schema.Types.ObjectId, at: Date }, { _id: false }), default: undefined },
 
   // Written by the editorial queue: proposals and evidence for the person who reviews.
   ai: {
     type: new mongoose.Schema({
       job: mongoose.Schema.Types.ObjectId,
       action: String, preset: String, aiModel: String, effort: String,
+      reportedModel: String, // what the worker says it runs on
+      wordsBefore: Number, wordsAfter: Number,
       outcome: String,
       seoTitle: String, metaDescription: String,
       internalLinks: [String],

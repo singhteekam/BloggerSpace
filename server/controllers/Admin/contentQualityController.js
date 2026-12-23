@@ -12,6 +12,7 @@ const { DIMENSIONS, cleanScores } = require("../../utils/contentScore");
 const { unpack } = require("../../utils/contentHtml");
 const { analyseArticle, findSimilar, suggestClassification } = require("../../utils/contentAnalysis");
 const { loadRows, filterRows, sortRows, isPublic } = require("../../utils/contentRows");
+const { assertPublishingOpen } = require("../../utils/publishingLock");
 const { archiveBlog, restoreBlog, sendLifecycleError, istNow } = require("../../utils/blogLifecycle");
 const { revalidate } = require("../../utils/revalidate");
 
@@ -55,6 +56,7 @@ exports.summary = wrap("summary", async (_req, res) => {
     issues: Object.entries(issueCounts).map(([code, articles]) => ({ code, articles })).sort((a, b) => b.articles - a.articles),
     categories: tally(rows, "category"),
     authors: tally(rows, "author"),
+    tags: [...rows.flatMap((r) => r.tags).reduce((m, t) => m.set(String(t).toLowerCase(), (m.get(String(t).toLowerCase()) ?? 0) + 1), new Map())].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 80),
     unanalysed: count((r) => !r.analyzedAt),
     unlabelled: count((r) => !r.classificationSource),
     privateDrafts,
@@ -67,7 +69,8 @@ exports.articles = wrap("articles", async (req, res) => {
   const rows = sortRows(filterRows(await loadRows(), req.query), req.query.sort, req.query.dir);
   const pages = Math.max(1, Math.ceil(rows.length / limit));
   const page = Math.min(pages, Math.max(1, parseInt(req.query.page, 10) || 1));
-  res.json({ articles: rows.slice((page - 1) * limit, page * limit), total: rows.length, page, pages });
+  // Links and archive details are only needed on the page of one blog.
+  res.json({ articles: rows.slice((page - 1) * limit, page * limit).map(({ links, archive, ...r }) => r), total: rows.length, page, pages });
 });
 
 // "Select all matching results": ids only, for the filters on screen.
@@ -81,8 +84,11 @@ const csvCell = (v) => {
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // a spreadsheet must not run a title as a formula
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
+// GET: the blogs of a filter. POST: exactly the ids in the body.
 exports.inventory = wrap("inventory", async (req, res) => {
-  const rows = sortRows(filterRows(await loadRows(), req.query), req.query.sort, req.query.dir).map((r) => ({
+  const ids = Array.isArray(req.body?.ids) ? new Set(req.body.ids.map(String)) : null;
+  const all = await loadRows();
+  const rows = sortRows(ids ? all.filter((r) => ids.has(r._id)) : filterRows(all, req.query), req.query.sort, req.query.dir).map((r) => ({
     blogId: r.blogId, slug: r.slug, title: r.title, category: r.category, author: r.author, status: r.status,
     published: r.createdAt, views: r.views, words: r.words, classification: r.classification,
     basis: r.classificationSource, reason: r.classificationReason, action: r.recommendedAction, mergeInto: r.mergeInto,
@@ -98,9 +104,9 @@ exports.inventory = wrap("inventory", async (req, res) => {
 exports.updateReview = wrap("updateReview", async (req, res) => {
   const { id } = req.params;
   const { classification, reason, mergeInto, scores, note, recommendedAction, approve } = req.body ?? {};
-  if (!isId(id)) return bad(res, "Unknown article.", "blog_not_found", 404);
+  if (!isId(id)) return bad(res, "Unknown blog.", "blog_not_found", 404);
   const blog = await Blog.findById(id).select("slug status content").lean();
-  if (!blog || blog.status === "DRAFT") return bad(res, "Unknown article.", "blog_not_found", 404);
+  if (!blog || blog.status === "DRAFT") return bad(res, "Unknown blog.", "blog_not_found", 404);
 
   const at = istNow();
   const by = new mongoose.Types.ObjectId(req.query.userId);
@@ -114,7 +120,7 @@ exports.updateReview = wrap("updateReview", async (req, res) => {
   if (recommendedAction !== undefined) $set.recommendedAction = text(recommendedAction, 300);
   if (mergeInto !== undefined) {
     const slug = text(mergeInto, 300);
-    if (slug && (slug === blog.slug || !(await Blog.findOne({ slug }).select("_id").lean()))) return bad(res, "The merge target must be the slug of another article.");
+    if (slug && (slug === blog.slug || !(await Blog.findOne({ slug }).select("_id").lean()))) return bad(res, "The merge target must be the slug of another blog.");
     $set.mergeInto = slug;
   }
   if (scores !== undefined) {
@@ -145,15 +151,15 @@ exports.updateReview = wrap("updateReview", async (req, res) => {
 exports.separateAddress = wrap("separateAddress", async (req, res) => {
   const { id } = req.params;
   const blog = isId(id) ? await Blog.findById(id).select("slug status").lean() : null;
-  if (!blog || !isPublic(blog)) return bad(res, "Unknown article.", "blog_not_found", 404);
+  if (!blog || !isPublic(blog)) return bad(res, "Unknown blog.", "blog_not_found", 404);
   const slug = text(req.body?.slug, 200);
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return bad(res, "Use small letters, numbers and single hyphens.");
-  if (!(await Blog.findOne({ slug: blog.slug, _id: { $ne: blog._id } }).select("_id").lean())) return bad(res, "No other article uses this address, so it stays as it is.", "address_not_shared", 409);
-  if (await Blog.findOne({ slug }).select("_id").lean()) return bad(res, "Another article already uses this address.", "address_taken", 409);
+  if (!(await Blog.findOne({ slug: blog.slug, _id: { $ne: blog._id } }).select("_id").lean())) return bad(res, "No other blog uses this address, so it stays as it is.", "address_not_shared", 409);
+  if (await Blog.findOne({ slug }).select("_id").lean()) return bad(res, "Another blog already uses this address.", "address_taken", 409);
   const saved = await Blog.findOneAndUpdate({ _id: blog._id, slug: blog.slug }, { $set: { slug } }, { new: true }).select("_id").lean();
-  if (!saved) return bad(res, "The article was just changed by someone else. Reload and try again.", "status_changed", 409);
+  if (!saved) return bad(res, "The blog was just changed by someone else. Reload and try again.", "status_changed", 409);
   revalidate({ slugs: [blog.slug, slug], paths: ["/", "/blogs", "/sitemap.xml"], tags: ["blog-lists"] });
-  res.json({ message: "The article has its own address now." });
+  res.json({ message: "The blog has its own address now." });
 });
 
 // ── Analysis ─────────────────────────────────────────────────────────────────
@@ -218,8 +224,8 @@ exports.importLabels = wrap("importLabels", async (req, res) => {
     // An id is exact even when two articles share one address.
     const blog = l?.id ? byId.get(l.id) : bySlug.get(l?.slug);
     const skip = (why) => skipped.push({ slug: text(l?.slug, 200), why });
-    if (blog && l.id && l.slug !== blog.slug) { skip("The id and the slug belong to different articles"); continue; }
-    if (!blog) { skip("No article with this slug"); continue; }
+    if (blog && l.id && l.slug !== blog.slug) { skip("The id and the slug belong to different blogs"); continue; }
+    if (!blog) { skip("No blog with this slug"); continue; }
     if (!CLASSIFICATIONS.includes(l.classification)) { skip("Unknown classification"); continue; }
     if (sourceOf.get(String(blog._id)) === "ADMIN" && !overwrite) { skip("Already decided by a person"); continue; }
     let scores;
@@ -308,7 +314,7 @@ function readPlan(rows, plan) {
   const take = (items, check) => (Array.isArray(items) ? items : []).flatMap((x) => {
     const row = live.get(String(x?.id));
     const name = text(x?.slug, 120) || text(x?.id, 40);
-    if (!row || ![x.slug, x.newSlug].includes(row.slug)) problems.push(`${name}: not a public article with this id and address`);
+    if (!row || ![x.slug, x.newSlug].includes(row.slug)) problems.push(`${name}: not a public blog with this id and address`);
     else if (seen.has(row._id)) problems.push(`${name}: listed twice`);
     else {
       seen.add(row._id);
@@ -322,7 +328,7 @@ function readPlan(rows, plan) {
   const kept = new Set(keep.map((r) => r.slug));
   const archive = take(plan.archive, (r, x) => {
     r.mergeInto = text(x.redirectTo, 300);
-    return r.classification === "KEEP" ? "labelled Keep" : r.mergeInto && !kept.has(r.mergeInto) ? "redirects to an article that does not stay public" : "";
+    return r.classification === "KEEP" ? "labelled Keep" : r.mergeInto && !kept.has(r.mergeInto) ? "redirects to a blog that does not stay public" : "";
   });
   for (const r of live.values()) if (!seen.has(r._id)) problems.push(`${r.slug}: public, but missing from the plan`);
   return { archive, problems };
@@ -346,12 +352,12 @@ exports.bulkPreview = wrap("bulkPreview", async (req, res) => {
     if (!earlier || earlier.action === action || earlier.action === "PUBLISH") return bad(res, "That bulk action cannot be undone this way.");
     wanted = earlier.items.filter((i) => i.state === "DONE").map((i) => String(i.blog));
   }
-  if (!wanted.length || wanted.length > 5000) return bad(res, "Select at least one article.");
+  if (!wanted.length || wanted.length > 5000) return bad(res, "Select at least one blog.");
 
   const set = new Set(wanted);
   const selected = rows.filter((r) => set.has(r._id));
   const eligible = selected.filter((r) => (action === "ARCHIVE" ? isPublic(r) : r.statusGroup === "ARCHIVED"));
-  if (!eligible.length) return bad(res, action === "ARCHIVE" ? "None of these articles is public." : "None of these articles is archived.", "nothing_to_do", 409);
+  if (!eligible.length) return bad(res, action === "ARCHIVE" ? "None of these blogs is public." : "None of these blogs is archived.", "nothing_to_do", 409);
   const report = buildReport(rows, eligible, action);
   const redirects = new Map(report.redirects.map((r) => [r.from, r.to]));
   const doc = await ContentBulkAction.create({
@@ -371,6 +377,7 @@ exports.bulkApply = wrap("bulkApply", async (req, res) => {
   if (doc.state === "PREVIEW" && istNow() - new Date(doc.createdAt) > PREVIEW_MINUTES * 60000) {
     return bad(res, "This preview is more than an hour old. Preview the change again.", "preview_expired", 409);
   }
+  if (doc.action === "RESTORE") await assertPublishingOpen();
   const batch = doc.items.filter((i) => i.state === "PENDING").slice(0, BATCH);
   const adminId = req.query.userId;
   const authors = new Set();

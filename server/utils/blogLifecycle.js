@@ -4,12 +4,14 @@
 //   • A blog becomes public only through approveForPublication(), which records the
 //     admin, the time and their note. Any other save() into a public status throws.
 //   • applyApprovedContent() puts an approved revision live (see BlogRevision).
+//   • While the publishing lock is on nothing new becomes public (publishingLock.js).
 //   • An ARCHIVED blog is frozen. Only archiveBlog() / restoreBlog() (and an approved
 //     revision that is published with it) move it in or out, using a single atomic update that touches nothing except the archive
 //     fields: content, author, slug, dates, likes, comments, views, gems and scores
 //     stay byte-for-byte the same, and no email is sent.
 const mongoose = require("mongoose");
 const { PUBLIC_STATUSES } = require("./publicBlog");
+const { assertPublishingOpen } = require("./publishingLock");
 
 const ARCHIVED = "ARCHIVED";
 const isPublicStatus = (status) => PUBLIC_STATUSES.includes(status);
@@ -74,17 +76,17 @@ function installLifecycleGuards(schema) {
   schema.post("init", function rememberStatus() {
     this.$locals.loadedStatus = this.status;
   });
-  schema.pre("save", function enforceLifecycle(next) {
+  schema.pre("save", async function enforceLifecycle() {
     const from = this.isNew ? null : this.$locals.loadedStatus;
-    if (from === ARCHIVED) return next(archivedError());
+    if (from === ARCHIVED) throw archivedError();
     if (this.status === ARCHIVED) {
-      return next(new BlogLifecycleError(409, "use_archive_action", "Use the archive action to archive an article."));
+      throw new BlogLifecycleError(409, "use_archive_action", "Use the archive action to archive an article.");
     }
     const becomesPublic = isPublicStatus(this.status) && !isPublicStatus(from) && (this.isNew || this.isModified("status"));
     if (becomesPublic && !this.$locals.editorialApproval) {
-      return next(new BlogLifecycleError(403, "approval_required", "An admin must approve this article before it is published."));
+      throw new BlogLifecycleError(403, "approval_required", "An admin must approve this article before it is published.");
     }
-    next();
+    if (becomesPublic) await assertPublishingOpen();
   });
   schema.post("save", function forgetApproval() {
     this.$locals.loadedStatus = this.status;
@@ -137,6 +139,7 @@ async function archiveBlog(Blog, id, { adminId, reason, redirectTo = "" }) {
 }
 
 async function restoreBlog(Blog, id, { adminId, reason }) {
+  await assertPublishingOpen();
   const blog = await loadForTransition(Blog, id);
   if (blog.status !== ARCHIVED) throw new BlogLifecycleError(409, "not_archived", "This article is not archived.");
   const to = blog.archive?.archivedFrom;

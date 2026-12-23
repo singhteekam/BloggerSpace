@@ -6,7 +6,8 @@ const User = require("../../models/User");
 const BlogRevision = require("../../models/BlogRevision");
 const EditorialJob = require("../../models/EditorialJob");
 const EditorialEvent = require("../../models/EditorialEvent");
-const { loadRows, isPublic } = require("../../utils/contentRows");
+const EditorialRun = require("../../models/EditorialRun");
+const { loadRows, loadLightRows, isPublic } = require("../../utils/contentRows");
 const { unpack } = require("../../utils/contentHtml");
 const { PUBLIC_STATUSES } = require("../../utils/publicBlog");
 const queue = require("../../services/editorialQueue");
@@ -35,12 +36,11 @@ exports.overview = wrap("overview", async (_req, res) => {
   const days = Array.from({ length: 14 }, (_, i) => queue.localTime(s.timezone, new Date(Date.now() - (13 - i) * 86400000)).day);
   const done = await EditorialJob.find({ state: "DONE", day: { $in: days } }).select("day").lean();
   const at = (list, key) => sum(list, (r) => likes.get(r._id)?.[key] ?? 0);
-  const waiting = ["AI_IMPROVED", "READY_FOR_REVIEW", "NEEDS_ATTENTION", "TECHNICAL_REVIEW", "AUTHOR_APPROVAL_REQUIRED"];
   res.json({
     articles: { total: rows.length, public: live.length, archived: rows.filter((r) => r.statusGroup === "ARCHIVED").length },
     editorial: {
       drafts: rows.filter((r) => r.draft === "DRAFT").length, approved,
-      pendingReview: rows.filter((r) => r.draft === "DRAFT" && waiting.includes(r.editorial)).length,
+      pendingReview: rows.filter((r) => r.draft === "DRAFT" && !r.readAt).length, // the same figure as in the studio
       duplicates: rows.filter((r) => r.statusGroup === "ARCHIVED" && r.duplicate).length,
       mergeOpportunities: rows.filter((r) => ["MERGE_SUGGESTED", "DUPLICATE"].includes(r.editorial) || r.classification === "MERGE").length,
     },
@@ -49,6 +49,33 @@ exports.overview = wrap("overview", async (_req, res) => {
     top: [...live].sort((a, b) => b.views - a.views).slice(0, 5).map((r) => ({ _id: r._id, slug: r.slug, title: r.title, views: r.views })),
     improvedPerDay: days.map((day) => ({ day, count: done.filter((j) => j.day === day).length })),
     events,
+  });
+});
+
+// ── Editorial analytics ──────────────────────────────────────────────────────
+exports.analytics = wrap("analytics", async (req, res) => {
+  const span = [7, 14, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 14;
+  const s = await queue.settings();
+  const days = Array.from({ length: span }, (_, i) => queue.localTime(s.timezone, new Date(Date.now() - (span - 1 - i) * 86400000)).day);
+  const since = new Date(Date.now() - (span + 1) * 86400000);
+  const [jobs, runs, versions, rows] = await Promise.all([
+    EditorialJob.find({ state: "DONE", day: { $in: days } }).select("day outcome preset startedAt finishedAt").lean(),
+    EditorialRun.find({ startedAt: { $gte: since }, trigger: { $in: ["MANUAL", "SCHEDULE"] } }).select("startedAt finishedAt state done drafts errorCode").lean(),
+    BlogRevision.find({ $or: [{ "approval.at": { $gte: since } }, { publishedAt: { $gte: since } }] }).select("approval publishedAt").lean(),
+    loadLightRows(),
+  ]);
+  const ist = (d) => (d ? new Date(d).toISOString().slice(0, 10) : ""); // revision dates are stored in IST
+  const tally = (list, key) => Object.entries(list.reduce((m, x) => ({ ...m, [key(x)]: (m[key(x)] ?? 0) + 1 }), {})).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+  const minutes = (list) => { const m = list.filter((j) => j.startedAt && j.finishedAt).map((j) => (new Date(j.finishedAt) - new Date(j.startedAt)) / 60000); return m.length ? sum(m, (x) => x) / m.length : null; };
+  const archived = rows.filter((r) => r.statusGroup === "ARCHIVED");
+  const settled = (r) => !["NOT_STARTED", "QUEUED", "IN_PROGRESS", "FAILED"].includes(r.editorial);
+  const categories = [...new Set(archived.map((r) => r.category))].map((name) => { const l = archived.filter((r) => r.category === name); return { name: name || "No category", total: l.length, assessed: l.filter(settled).length }; }).sort((a, b) => b.total - a.total).slice(0, 15);
+  res.json({
+    days: days.map((day) => ({ day, done: jobs.filter((j) => j.day === day).length, target: s.dayTargets?.[day] ?? null, approved: versions.filter((v) => ist(v.approval?.at) === day).length, published: versions.filter((v) => ist(v.publishedAt) === day).length })),
+    outcomes: tally(jobs, (j) => j.outcome ?? "OTHER"),
+    presets: [...new Set(jobs.map((j) => j.preset))].map((preset) => { const l = jobs.filter((j) => j.preset === preset); return { preset, count: l.length, minutes: minutes(l) }; }),
+    runs: { total: runs.length, finished: runs.filter((r) => r.state === "FINISHED").length, failed: runs.filter((r) => r.state === "FAILED").length, drafts: sum(runs, (r) => r.drafts ?? 0), minutes: sum(runs.filter((r) => r.finishedAt && r.firstContactAt), (r) => (new Date(r.finishedAt) - new Date(r.firstContactAt)) / 60000), reasons: tally(runs.filter((r) => r.errorCode), (r) => r.errorCode) },
+    categories,
   });
 });
 

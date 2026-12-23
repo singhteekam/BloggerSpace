@@ -175,7 +175,7 @@ test("import rejects unfinished, outdated and unknown files", async () => {
   const why = async (a) => (await call("POST", "/import", { articles: [a], dryRun: false })).json.results[0].errors.join(" ");
   assert.match(await why({ slug: "post", baseHash, html: body("<p>[VERIFY: which version?]</p>") }), /Unfinished/);
   assert.match(await why({ slug: "post", baseHash: "old", html: body("<p>x</p>") }), /changed after this file was exported/);
-  assert.match(await why({ slug: "missing", baseHash, html: body() }), /No article with this slug/);
+  assert.match(await why({ slug: "missing", baseHash, html: body() }), /No blog with this slug/);
   assert.match(await why({ slug: "post", baseHash, html: body() }), /Nothing changed/);
   assert.match(await why({ slug: "post", new: true, title: "T", category: "C", html: body() }), /already exists/);
   assert.equal(rows(models.BlogRevision).length, 0);
@@ -232,7 +232,7 @@ test("an archive plan is accepted only while it describes the site completely", 
   await refused({ ...plan, archive: plan.archive.slice(0, 2) }, /old-c: public, but missing from the plan/);
   await refused({ ...plan, archive: [...plan.archive, item(keep)] }, /guide: listed twice/);
   await refused({ ...plan, archive: [item(a, { redirectTo: "old-c" }), item(c), item(twin)] }, /does not stay public/);
-  await refused({ ...plan, archive: [{ id: String(a._id), slug: "old-c" }, item(c), item(twin)] }, /not a public article with this id/);
+  await refused({ ...plan, archive: [{ id: String(a._id), slug: "old-c" }, item(c), item(twin)] }, /not a public blog with this id/);
   const fresh = s.blog({ slug: "new-one", title: "Published after the plan was made" });
   await refused(plan, /new-one: public, but missing/);
   await call("POST", "/bulk/preview", { action: "ARCHIVE", ids: [String(fresh._id)], reason: "Test" }).then((r) => call("POST", `/bulk/${r.json.bulkId}/apply`, { confirm: 1 }));

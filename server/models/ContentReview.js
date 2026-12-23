@@ -71,6 +71,12 @@ const contentReviewSchema = new mongoose.Schema({
     default: undefined,
   },
 
+  // Wishes of the owner for the improvement campaign.
+  campaign: {
+    type: new mongoose.Schema({ excluded: Boolean, priority: Number, preset: String }, { _id: false }),
+    default: undefined,
+  },
+
   improvedAt: Date, // last time an improved revision went live
   reviewedAt: Date,
   reviewedBy: mongoose.Schema.Types.ObjectId,
