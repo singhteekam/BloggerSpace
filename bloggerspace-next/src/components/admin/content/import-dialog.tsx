@@ -6,12 +6,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FileUp, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { apiMessage, contentApi, type ImportPayload, type ImportReport, type LabelReport } from "@/lib/api/content";
+import { apiMessage, contentApi, type ArchivePlan, type ImportPayload, type ImportReport, type LabelReport } from "@/lib/api/content";
 
 type Loaded = { kind: "articles"; payload: ImportPayload } | { kind: "labels"; labels: unknown[] };
 
-/** Accepts the exported JSON, Markdown files with front matter, or a label file. Always checks before it saves. */
-export function ImportDialog({ onClose }: { onClose: () => void }) {
+/** Accepts the exported JSON, Markdown files with front matter, a label file or an archive plan. Always checks before it saves. */
+export function ImportDialog({ onClose, onPlan }: { onClose: () => void; onPlan: (plan: ArchivePlan) => void }) {
   const qc = useQueryClient();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [names, setNames] = useState("");
@@ -27,7 +27,11 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   });
   const read = useMutation({
     mutationFn: (files: File[]) => readFiles(files),
-    onSuccess: (input) => { setLoaded(input); run.mutate({ input, save: false }); },
+    onSuccess: (input) => {
+      if (input.kind === "plan") return onPlan(input.plan);
+      setLoaded(input);
+      run.mutate({ input, save: false });
+    },
   });
 
   const saved = report?.dryRun === false || labels?.saved;
@@ -40,7 +44,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Import drafts or labels</DialogTitle>
           <DialogDescription>
-            Choose the JSON file you exported and edited, one or more Markdown files, or a label file. Files are checked first. Articles are saved as drafts and never published.
+            Choose the JSON file you exported and edited, one or more Markdown files, a label file, or an archive plan. Files are checked first. Articles are saved as drafts and never published. A plan opens the archive preview.
           </DialogDescription>
         </DialogHeader>
         {!saved && (
@@ -104,17 +108,21 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-async function readFiles(files: File[]): Promise<Loaded> {
+async function readFiles(files: File[]): Promise<Loaded | { kind: "plan"; plan: ArchivePlan }> {
   const payload: Required<ImportPayload> = { articles: [], files: [] };
   let labels: unknown[] | null = null;
   for (const file of files) {
     const text = await file.text();
     if (/\.(md|markdown)$/i.test(file.name)) { payload.files.push({ name: file.name, text }); continue; }
-    let json: { articles?: unknown[]; labels?: unknown[] };
+    let json: { articles?: unknown[]; labels?: unknown[] } & Partial<ArchivePlan>;
     try { json = JSON.parse(text); } catch { throw new Error(`${file.name} is not valid JSON.`); }
+    if (Array.isArray(json.archive) && Array.isArray(json.keep)) {
+      if (files.length > 1) throw new Error("Open an archive plan on its own.");
+      return { kind: "plan", plan: { archive: json.archive, keep: json.keep } };
+    }
     if (Array.isArray(json.labels)) labels = [...(labels ?? []), ...json.labels];
     else if (Array.isArray(json.articles)) payload.articles.push(...json.articles);
-    else throw new Error(`${file.name} holds neither articles nor labels.`);
+    else throw new Error(`${file.name} holds no articles, labels or archive plan.`);
   }
   if (labels) {
     if (payload.articles.length || payload.files.length) throw new Error("Import labels and articles separately.");

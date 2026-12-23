@@ -29,7 +29,7 @@ test("every dashboard route refuses anyone who is not an admin", async () => {
   const routes = [
     ["GET", "/summary"], ["GET", "/articles"], ["GET", "/articles/ids"], ["GET", "/inventory"], ["POST", "/labels/import"], ["POST", "/analyse"], ["POST", "/analyse/compare"],
     ["GET", "/bulk"], ["POST", "/bulk/preview"], ["POST", `/bulk/${b._id}/apply`], ["POST", "/export"], ["POST", "/import"], ["GET", `/articles/${b._id}`],
-    ["PATCH", `/articles/${b._id}/review`], ["POST", `/articles/${b._id}/drafts`], ["GET", `/revisions/${b._id}`], ["POST", `/revisions/${b._id}/approve`],
+    ["PATCH", `/articles/${b._id}/review`], ["PATCH", `/articles/${b._id}/address`], ["POST", `/articles/${b._id}/drafts`], ["GET", `/revisions/${b._id}`], ["POST", `/revisions/${b._id}/approve`],
     ["POST", `/revisions/${b._id}/publish`], ["POST", `/revisions/${b._id}/rollback`], ["POST", `/revisions/${b._id}/discard`],
   ];
   for (const who of [undefined, tokenFor(s.author, "user"), tokenFor(s.reviewer, "reviewer")]) {
@@ -217,6 +217,45 @@ test("bulk archive shows its effects first, needs the exact count, and can be un
   assert.equal(JSON.stringify(rows(models.User).map((x) => x.gems)), gems);
   assert.equal(sideEffects.emails.length, 0);
   assert.equal(raw(target).status, "PUBLISHED");
+});
+
+test("an archive plan is accepted only while it describes the site completely", async () => {
+  const [keep, a, c] = ["guide", "old-a", "old-c"].map((slug) => s.blog({ slug, title: slug, content: pack(body(`<p>${slug}</p>`)) }));
+  const twin = s.blog({ slug: "old-c", title: "Old C twin" }); // two old articles with one address
+  const item = (b, extra) => ({ id: String(b._id), slug: raw(b).slug, ...extra });
+  const plan = { keep: [item(keep)], archive: [item(a, { redirectTo: "guide" }), item(c), item(twin)] };
+  const preview = (p) => call("POST", "/bulk/preview", { action: "ARCHIVE", plan: p, reason: "Smaller collection" });
+  const refused = async (p, why) => { const r = await preview(p); assert.equal(r.status, 409); assert.match(r.json.message, why); };
+
+  await refused(plan, /guide: stays public but is not labelled Keep/);
+  await call("POST", "/labels/import", { dryRun: false, labels: [{ id: String(keep._id), slug: "guide", classification: "KEEP" }] });
+  await refused({ ...plan, archive: plan.archive.slice(0, 2) }, /old-c: public, but missing from the plan/);
+  await refused({ ...plan, archive: [...plan.archive, item(keep)] }, /guide: listed twice/);
+  await refused({ ...plan, archive: [item(a, { redirectTo: "old-c" }), item(c), item(twin)] }, /does not stay public/);
+  await refused({ ...plan, archive: [{ id: String(a._id), slug: "old-c" }, item(c), item(twin)] }, /not a public article with this id/);
+  const fresh = s.blog({ slug: "new-one", title: "Published after the plan was made" });
+  await refused(plan, /new-one: public, but missing/);
+  await call("POST", "/bulk/preview", { action: "ARCHIVE", ids: [String(fresh._id)], reason: "Test" }).then((r) => call("POST", `/bulk/${r.json.bulkId}/apply`, { confirm: 1 }));
+
+  const [first, second, third] = plan.archive; // the second one got its own address after the plan was made
+  const p = (await preview({ ...plan, archive: [first, { ...second, slug: "earlier-address", newSlug: second.slug }, third] })).json;
+  assert.deepEqual([p.report.selected, p.report.publicAfter, p.report.redirects], [3, 1, [{ from: "old-a", to: "guide" }]]);
+  await call("POST", `/bulk/${p.bulkId}/apply`, { confirm: 3 });
+  assert.deepEqual([keep, a, c, twin].map((b) => raw(b).status), ["PUBLISHED", "ARCHIVED", "ARCHIVED", "ARCHIVED"]);
+  assert.equal((await api.call("GET", "/api/blogs/old-a")).json.redirectTo, "guide");
+  assert.equal(sideEffects.emails.length, 0);
+});
+
+test("an article that shares its address with another one can get its own", async () => {
+  const [a, b, other] = [["same", "First"], ["same", "Second"], ["other", "Other"]].map(([slug, title]) => s.blog({ slug, title, content: pack(body(`<p>${title}</p>`)) }));
+  assert.deepEqual((await api.call("GET", "/api/blogs/sitemap")).json.map((x) => x.slug).sort(), ["other", "same"]);
+  assert.equal((await call("GET", `/articles/${b._id}`)).json.article.sharesAddressWith, "First");
+  const move = (x, slug) => call("PATCH", `/articles/${x._id}/address`, { slug });
+  assert.deepEqual([(await move(other, "new")).status, (await move(b, "other")).status, (await move(b, "Not OK")).status], [409, 409, 400]);
+  const before = JSON.stringify({ ...raw(b), slug: "" });
+  assert.equal((await move(b, "second")).status, 200);
+  assert.equal(JSON.stringify({ ...raw(b), slug: "" }), before);
+  assert.deepEqual([raw(a).slug, (await api.call("GET", "/api/blogs/second")).json.blog.title, (await api.call("GET", "/api/blogs/same")).json.blog.title], ["same", "Second", "First"]);
 });
 
 test("an archived article returns only when its new text is published with restore", async () => {

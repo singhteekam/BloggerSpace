@@ -289,6 +289,8 @@ JWT auth middleware** (`authenticate`/`adminMiddleware`/`reviewerMiddleware`) on
   ADMIN_PUBLISHED under the name of the site (`firstPublicStatus()`).
 - **Bulk archive/restore** needs a preview, then the exact count typed in. `ContentBulkAction` stores the
   ids, so undo touches only those. No emails, no gem changes, one cache refresh per batch.
+- **Archive plan**: a JSON file `{ archive: [{ id, slug, newSlug?, redirectTo? }], keep: [{ id, slug }] }` opened with Import.
+  It is refused unless every public article is in one list and every kept one is labelled KEEP with no draft waiting.
 - Imported and edited HTML passes `utils/contentHtml.js` `sanitizeArticle()`.
 
 ### 4.10 HTTP statuses, ads and SEO rules

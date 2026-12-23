@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiMessage, contentApi, downloadFile, type BulkPreview, type BulkProgress } from "@/lib/api/content";
+import { apiMessage, contentApi, downloadFile, type ArchivePlan, type BulkPreview, type BulkProgress } from "@/lib/api/content";
 
-export type BulkRequest = { action: "ARCHIVE" | "RESTORE"; ids?: string[]; undoOf?: string; reason?: string };
+export type BulkRequest = { action: "ARCHIVE" | "RESTORE"; ids?: string[]; undoOf?: string; plan?: ArchivePlan; reason?: string };
 
 /** Reason → preview of every effect → typed confirmation → progress. Nothing changes before the confirmation. */
 export function BulkDialog({ request, onClose, onDone }: { request: BulkRequest; onClose: () => void; onDone: () => void }) {
@@ -52,6 +52,9 @@ export function BulkDialog({ request, onClose, onDone }: { request: BulkRequest;
           </DialogDescription>
         </DialogHeader>
 
+        {request.plan && !preview && (
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm">The plan archives {request.plan.archive.length} articles and keeps {request.plan.keep.length} public. It is refused if it no longer matches the site.</p>
+        )}
         {!preview && (
           <div className="space-y-1.5">
             <Label htmlFor="bulkReason">Reason (kept in the history of each article)</Label>

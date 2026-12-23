@@ -28,6 +28,7 @@ router.post("/import", r.importArticles);
 // One article
 router.get("/articles/:id", r.detail);
 router.patch("/articles/:id/review", q.updateReview);
+router.patch("/articles/:id/address", q.separateAddress);
 router.post("/articles/:id/drafts", r.saveDraft);
 router.get("/revisions/:rid", r.revision);
 router.post("/revisions/:rid/approve", r.approve);

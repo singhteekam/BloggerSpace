@@ -2,15 +2,22 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { Badge } from "@/components/ui/badge";
 import { WriteReviewButton } from "@/app/_sections/write-review-button";
+import { fetchApprovedReviews } from "@/lib/api/reviews";
 import { AllReviewsList } from "./_list";
 
-export const metadata: Metadata = pageMetadata({
+const metadata: Metadata = pageMetadata({
   title: "Reviews",
   description:
     "Read what writers and reviewers say about their experience on BloggerSpace by Teekam Singh — honest reviews of the reviewed-blogging platform.",
   path: "/reviews",
   keywords: ["bloggerspace reviews", "platform reviews", "writer testimonials", "user reviews"],
 });
+
+// Without a single approved review the page has nothing for a searcher to read.
+export async function generateMetadata(): Promise<Metadata> {
+  const { total } = await fetchApprovedReviews(1, 9);
+  return total > 0 ? metadata : { ...metadata, robots: { index: false, follow: true } };
+}
 
 export default function AllReviewsPage() {
   return (

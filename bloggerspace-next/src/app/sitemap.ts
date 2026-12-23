@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { siteConfig } from "@/lib/constants/site";
 import { CACHE_TAGS, REVALIDATE } from "@/lib/constants/revalidate";
 import { getOrThrow } from "@/lib/api/public-fetch";
+import { fetchAdminPublishedBlogs } from "@/lib/api/blogs";
+import { fetchApprovedReviews } from "@/lib/api/reviews";
 
 const BASE = siteConfig.url;
 
@@ -10,9 +12,7 @@ const BASE = siteConfig.url;
 const STATIC_ROUTES: MetadataRoute.Sitemap = [
   { url: BASE,                          changeFrequency: "daily",   priority: 1.0 },
   { url: `${BASE}/blogs`,               changeFrequency: "hourly",  priority: 0.9 },
-  { url: `${BASE}/adminblogs`,          changeFrequency: "daily",   priority: 0.8 },
   { url: `${BASE}/community`,           changeFrequency: "hourly",  priority: 0.8 },
-  { url: `${BASE}/reviews`,             changeFrequency: "weekly",  priority: 0.6 },
   { url: `${BASE}/about`,               changeFrequency: "monthly", priority: 0.6 },
   { url: `${BASE}/guidelines`,          changeFrequency: "monthly", priority: 0.5 },
   { url: `${BASE}/aboutdeveloper`,      changeFrequency: "monthly", priority: 0.5 },
@@ -58,11 +58,23 @@ async function fetchAllCommunityPostSlugs(): Promise<{ id: string; slug: string 
     .map((p) => ({ id: p.communityPostId, slug: p.communityPostSlug }));
 }
 
+// /adminblogs is a 404 while the list is empty, so it is listed only when it has articles.
+async function hasAdminArticles(): Promise<boolean> {
+  try {
+    return (await fetchAdminPublishedBlogs(1)).blogs.length > 0;
+  } catch (error) {
+    if (process.env.NEXT_PHASE === "phase-production-build") return false;
+    throw error;
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [blogSlugs, communityPosts, authorUsernames] = await Promise.all([
+  const [blogSlugs, communityPosts, authorUsernames, adminArticles, reviews] = await Promise.all([
     fetchAllBlogSlugs(),
     fetchAllCommunityPostSlugs(),
     fetchAllAuthorUsernames(),
+    hasAdminArticles(),
+    fetchApprovedReviews(1, 9),
   ]);
 
   const blogEntries: MetadataRoute.Sitemap = blogSlugs.map(({ slug, lastModified }) => ({
@@ -86,5 +98,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.5,
   }));
 
-  return [...STATIC_ROUTES, ...blogEntries, ...communityEntries, ...profileEntries];
+  const adminEntry: MetadataRoute.Sitemap = adminArticles ? [{ url: `${BASE}/adminblogs`, changeFrequency: "daily", priority: 0.8 }] : [];
+  // The reviews page is noindex until it has a review.
+  const reviewsEntry: MetadataRoute.Sitemap = reviews.total > 0 ? [{ url: `${BASE}/reviews`, changeFrequency: "weekly", priority: 0.6 }] : [];
+
+  return [...STATIC_ROUTES, ...adminEntry, ...reviewsEntry, ...blogEntries, ...communityEntries, ...profileEntries];
 }

@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   ShieldCheck,
   Mail,
-  Shield,
   Gift,
   MessageSquare,
   BarChart2,
@@ -29,7 +28,6 @@ export type NavItem = {
 
 export const primaryNav: NavItem[] = [
   { title: "Browse", href: "/blogs", icon: Compass, description: "Discover blogs from the community" },
-  { title: "From the admin", href: "/adminblogs", icon: Shield, description: "Published by BloggerSpace" },
   { title: "Community", href: "/community", icon: Users, description: "Discussions & posts" },
   { title: "Write", href: "/bloggerspace/newblog", icon: Pencil, description: "Start a new blog", authRequired: true },
 ];
@@ -72,7 +70,6 @@ export const adminMenuNav: NavItem[] = [
 export const footerNav = {
   product: [
     { title: "Browse blogs", href: "/blogs" },
-    { title: "From the admin", href: "/adminblogs" },
     { title: "Community", href: "/community" },
     { title: "Reviews", href: "/reviews" },
   ],

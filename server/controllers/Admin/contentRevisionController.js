@@ -83,11 +83,12 @@ const revisionMeta = (r, liveHash, names) => ({
 // ── Read ─────────────────────────────────────────────────────────────────────
 exports.detail = wrap("detail", async (req, res) => {
   const blog = await loadBlog(req.params.id);
-  const [all, review, author, admins] = await Promise.all([
+  const [all, review, author, admins, twin] = await Promise.all([
     loadRevisions(blog._id),
     ContentReview.findOne({ blog: blog._id }).lean(),
     blog.authorDetails ? User.findById(blog.authorDetails).select("fullName userName status").lean() : null,
     Admin.find({}).select("fullName").lean(),
+    Blog.findOne({ slug: blog.slug, _id: { $ne: blog._id } }).select("title").lean(),
   ]);
   const names = new Map(admins.map((a) => [String(a._id), a.fullName]));
   const html = unpack(blog.content);
@@ -103,7 +104,7 @@ exports.detail = wrap("detail", async (req, res) => {
       status: blog.status, createdAt: blog.createdAt, lastUpdatedAt: blog.lastUpdatedAt, views: blog.blogViews ?? 0,
       author: author && author.status !== "DELETED" ? { fullName: author.fullName, userName: author.userName } : null,
       contentOrigin: blog.contentOrigin ?? null, archive: blog.archive ?? null, archiveHistory: blog.archiveHistory ?? [],
-      html, contentHash: liveHash,
+      html, contentHash: liveHash, sharesAddressWith: twin?.title ?? null,
       previewHtml: sanitizeArticle(html).html, // members' HTML must not run inside the admin's session
     },
     review: {

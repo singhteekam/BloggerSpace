@@ -139,6 +139,23 @@ exports.updateReview = wrap("updateReview", async (req, res) => {
   res.json({ message: "Saved." });
 });
 
+// Two old articles can share one address, and then visitors only ever reach one of them.
+// This gives one of the two its own address. Nothing else about the article changes, and
+// no redirect is needed, because the shared address keeps answering with the other one.
+exports.separateAddress = wrap("separateAddress", async (req, res) => {
+  const { id } = req.params;
+  const blog = isId(id) ? await Blog.findById(id).select("slug status").lean() : null;
+  if (!blog || !isPublic(blog)) return bad(res, "Unknown article.", "blog_not_found", 404);
+  const slug = text(req.body?.slug, 200);
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return bad(res, "Use small letters, numbers and single hyphens.");
+  if (!(await Blog.findOne({ slug: blog.slug, _id: { $ne: blog._id } }).select("_id").lean())) return bad(res, "No other article uses this address, so it stays as it is.", "address_not_shared", 409);
+  if (await Blog.findOne({ slug }).select("_id").lean()) return bad(res, "Another article already uses this address.", "address_taken", 409);
+  const saved = await Blog.findOneAndUpdate({ _id: blog._id, slug: blog.slug }, { $set: { slug } }, { new: true }).select("_id").lean();
+  if (!saved) return bad(res, "The article was just changed by someone else. Reload and try again.", "status_changed", 409);
+  revalidate({ slugs: [blog.slug, slug], paths: ["/", "/blogs", "/sitemap.xml"], tags: ["blog-lists"] });
+  res.json({ message: "The article has its own address now." });
+});
+
 // ── Analysis ─────────────────────────────────────────────────────────────────
 // Runs in small batches so one request never holds every article in memory. The page
 // calls it until `next` is null, then asks for the comparison between articles.
@@ -192,13 +209,16 @@ exports.importLabels = wrap("importLabels", async (req, res) => {
   if (!Array.isArray(labels) || !labels.length || labels.length > 5000) return bad(res, "Send between 1 and 5,000 labels.");
   const [blogs, reviews] = await Promise.all([Blog.find({ status: { $ne: "DRAFT" } }).select("slug blogId").lean(), ContentReview.find({}).select("blog classificationSource").lean()]);
   const bySlug = new Map(blogs.map((b) => [b.slug, b]));
+  const byId = new Map(blogs.map((b) => [String(b._id), b]));
   const sourceOf = new Map(reviews.map((r) => [String(r.blog), r.classificationSource]));
   const ops = [];
   const skipped = [];
   const counts = {};
   for (const l of labels) {
-    const blog = bySlug.get(l?.slug);
+    // An id is exact even when two articles share one address.
+    const blog = l?.id ? byId.get(l.id) : bySlug.get(l?.slug);
     const skip = (why) => skipped.push({ slug: text(l?.slug, 200), why });
+    if (blog && l.id && l.slug !== blog.slug) { skip("The id and the slug belong to different articles"); continue; }
     if (!blog) { skip("No article with this slug"); continue; }
     if (!CLASSIFICATIONS.includes(l.classification)) { skip("Unknown classification"); continue; }
     if (sourceOf.get(String(blog._id)) === "ADMIN" && !overwrite) { skip("Already decided by a person"); continue; }
@@ -276,12 +296,51 @@ function buildReport(rows, chosen, action) {
 }
 exports.buildReport = buildReport;
 
+// An archive plan is an exact list made outside the site: { archive: [{ id, slug,
+// redirectTo }], keep: [{ id, slug }] }. It is accepted only while it describes the site
+// completely: every public article stands in exactly one list, every kept one is labelled
+// Keep and has no draft waiting. `newSlug` allows for an article that gets its own address first. So a missing label or a new article stops the plan
+// instead of being archived by accident. Redirects come from the plan alone.
+function readPlan(rows, plan) {
+  const live = new Map(rows.filter(isPublic).map((r) => [r._id, r]));
+  const problems = [];
+  const seen = new Set();
+  const take = (items, check) => (Array.isArray(items) ? items : []).flatMap((x) => {
+    const row = live.get(String(x?.id));
+    const name = text(x?.slug, 120) || text(x?.id, 40);
+    if (!row || ![x.slug, x.newSlug].includes(row.slug)) problems.push(`${name}: not a public article with this id and address`);
+    else if (seen.has(row._id)) problems.push(`${name}: listed twice`);
+    else {
+      seen.add(row._id);
+      const problem = check(row, x);
+      if (problem) problems.push(`${name}: ${problem}`);
+      return [row];
+    }
+    return [];
+  });
+  const keep = take(plan.keep, (r) => (r.classification !== "KEEP" ? "stays public but is not labelled Keep" : r.draft ? "its improved draft is not published yet" : ""));
+  const kept = new Set(keep.map((r) => r.slug));
+  const archive = take(plan.archive, (r, x) => {
+    r.mergeInto = text(x.redirectTo, 300);
+    return r.classification === "KEEP" ? "labelled Keep" : r.mergeInto && !kept.has(r.mergeInto) ? "redirects to an article that does not stay public" : "";
+  });
+  for (const r of live.values()) if (!seen.has(r._id)) problems.push(`${r.slug}: public, but missing from the plan`);
+  return { archive, problems };
+}
+
 exports.bulkPreview = wrap("bulkPreview", async (req, res) => {
-  const { action, ids, undoOf, reason } = req.body ?? {};
+  const { action, ids, undoOf, reason, plan } = req.body ?? {};
   if (!["ARCHIVE", "RESTORE"].includes(action)) return bad(res, "Choose archive or restore.");
   const why = text(reason, 500);
   if (why.length < 3) return bad(res, "Give a short reason.", "reason_required");
+  if (plan && (action !== "ARCHIVE" || undoOf)) return bad(res, "A plan can only archive.");
+  const rows = await loadRows();
   let wanted = Array.isArray(ids) ? ids.filter(isId) : [];
+  if (plan) {
+    const { archive, problems } = readPlan(rows, plan);
+    if (problems.length) return bad(res, `The plan does not match the site (${problems.length}). ${problems.slice(0, 5).join(". ")}.`, "plan_mismatch", 409);
+    wanted = archive.map((r) => r._id);
+  }
   if (undoOf) {
     const earlier = isId(undoOf) ? await ContentBulkAction.findById(undoOf).lean() : null;
     if (!earlier || earlier.action === action) return bad(res, "That bulk action cannot be undone this way.");
@@ -290,7 +349,6 @@ exports.bulkPreview = wrap("bulkPreview", async (req, res) => {
   if (!wanted.length || wanted.length > 5000) return bad(res, "Select at least one article.");
 
   const set = new Set(wanted);
-  const rows = await loadRows();
   const selected = rows.filter((r) => set.has(r._id));
   const eligible = selected.filter((r) => (action === "ARCHIVE" ? isPublic(r) : r.statusGroup === "ARCHIVED"));
   if (!eligible.length) return bad(res, action === "ARCHIVE" ? "None of these articles is public." : "None of these articles is archived.", "nothing_to_do", 409);

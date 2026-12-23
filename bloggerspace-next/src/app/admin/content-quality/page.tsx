@@ -190,7 +190,7 @@ function Dashboard() {
 
       <History onUndo={setBulk} />
       {bulk && <BulkDialog request={bulk} onClose={() => setBulk(null)} onDone={() => setSelected(new Set())} />}
-      {importing && <ImportDialog onClose={() => setImporting(false)} />}
+      {importing && <ImportDialog onClose={() => setImporting(false)} onPlan={(plan) => { setImporting(false); setBulk({ action: "ARCHIVE", plan }); }} />}
     </main>
   );
 }

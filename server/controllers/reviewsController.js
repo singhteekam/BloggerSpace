@@ -169,7 +169,7 @@ const approveReview = async (req, res) => {
     if (!review) return res.status(404).json({ message: "Review not found." });
     // Home shows reviews via a client-side fetch + its own ISR timer, so only
     // purge /reviews here (avoids regenerating the homepage on every review action).
-    revalidate({ paths: ["/reviews"] });
+    revalidate({ paths: ["/", "/reviews", "/sitemap.xml"] });
     res.json({ message: "Review approved.", review });
   } catch (err) {
     console.error("approveReview:", err);
@@ -190,7 +190,7 @@ const rejectReview = async (req, res) => {
     );
     if (!review) return res.status(404).json({ message: "Review not found." });
     // Only purge /reviews — home is on its own ISR timer (no per-action churn).
-    revalidate({ paths: ["/reviews"] });
+    revalidate({ paths: ["/", "/reviews", "/sitemap.xml"] });
     res.json({ message: "Review rejected.", review });
   } catch (err) {
     console.error("rejectReview:", err);

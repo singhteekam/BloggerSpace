@@ -1,8 +1,11 @@
 // `npm run test:build`: a production build that talks only to the stub backend.
 // Do not deploy the result: its API address is the stub.
 import { spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { createStub, testEnv } from "./helpers/stub-backend.mjs";
+
+// Answers cached by an earlier local run would otherwise end up in this build.
+rmSync(".next/cache/fetch-cache", { recursive: true, force: true });
 
 const stub = createStub();
 await stub.start();

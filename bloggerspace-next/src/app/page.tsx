@@ -81,7 +81,7 @@ export default async function Home() {
       <HowItWorksSection />
       <WhatYouCanDoSection />
       <GemsSection />
-      <ReviewsSection reviews={reviews} total={reviewsTotal} />
+      {reviews.length > 0 && <ReviewsSection reviews={reviews} total={reviewsTotal} />}
       <TechStackSection />
       <DeveloperSection />
       <ContactSection />

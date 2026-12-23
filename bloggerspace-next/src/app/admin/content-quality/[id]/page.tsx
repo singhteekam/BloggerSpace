@@ -81,6 +81,7 @@ function Workspace({ id }: { id: string }) {
         </div>
       </header>
 
+      {article.sharesAddressWith && isPublic && <SharedAddress id={id} slug={article.slug} other={article.sharesAddressWith} onDone={reload} />}
       {draft && <DraftBar key={draft._id} data={data} onDone={reload} onCompare={() => setTab("compare")} />}
 
       <Tabs value={tab} onValueChange={setTab}>
@@ -102,6 +103,25 @@ function Workspace({ id }: { id: string }) {
       </Tabs>
       {bulk && <BulkDialog request={bulk} onClose={() => setBulk(null)} onDone={reload} />}
     </main>
+  );
+}
+
+function SharedAddress({ id, slug, other, onDone }: { id: string; slug: string; other: string; onDone: () => void }) {
+  const [value, setValue] = useState("");
+  const save = useMutation({
+    mutationFn: () => contentApi.separateAddress(id, value.trim()),
+    onSuccess: (m) => { toast.success(m.message); onDone(); },
+    onError: (e) => toast.error(apiMessage(e)),
+  });
+  return (
+    <form className="space-y-2 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <p>This article has the same address as “{other}” (/blogs/{slug}), so visitors can open only one of them. Give this one its own address. Nothing else changes.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="newAddress">/blogs/</Label>
+        <Input id="newAddress" value={value} onChange={(e) => setValue(e.target.value)} placeholder="a-clear-address" className="h-9 w-full max-w-sm" />
+        <Button size="sm" disabled={!value.trim() || save.isPending}>Save address</Button>
+      </div>
+    </form>
   );
 }
 

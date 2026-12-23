@@ -44,6 +44,12 @@ test("missing and archived content answers a real 404", async () => {
   }
 });
 
+test("the reviews page stays out of search while it is empty", async () => {
+  assert.match(await html("/reviews"), /name="robots" content="noindex/);
+  assert.ok(!(await html("/sitemap.xml")).includes("/reviews<"));
+  assert.doesNotMatch(await html("/"), /What our users say/);
+});
+
 test("the 404 page helps, is not indexable and has no ads", async () => {
   for (const path of ["/blogs/no-such-article", "/no-such-page", "/no/such/page"]) {
     const page = await html(path);
@@ -167,6 +173,23 @@ test("archive and restore reach every cached page", async () => {
   await revalidate();
   assert.equal(await status("/blogs/published-3"), 200);
   assert.deepEqual(await linked(), all(true));
+});
+
+test("the list of admin articles is gone while it is empty", async () => {
+  const revalidate = () => fetch(`${ORIGIN}/api/revalidate`, {
+    method: "POST", headers: { "content-type": "application/json", "x-revalidate-secret": "test-secret" },
+    body: JSON.stringify({ slug: "published-8", paths: ["/adminblogs", "/sitemap.xml"], tags: ["blog-lists"] }),
+  });
+  const listed = async () => [await status("/adminblogs"), (await html("/sitemap.xml")).includes(`<loc>${FRONTEND_URL}/adminblogs</loc>`)];
+  const only = stub.state.articles.find((a) => a.status === "ADMIN_PUBLISHED");
+  assert.deepEqual(await listed(), [200, true]);
+  only.status = "ARCHIVED";
+  await revalidate();
+  assert.deepEqual(await listed(), [404, false]);
+  only.status = "ADMIN_PUBLISHED";
+  await revalidate();
+  assert.deepEqual(await listed(), [200, true]);
+  assert.doesNotMatch(await html("/"), /href="\/adminblogs"/); // no menu entry, so an empty list leaves no dead link
 });
 
 // See outputFileTracingExcludes in next.config.ts: one traced file is enough to make every other

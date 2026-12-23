@@ -343,9 +343,10 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | GET | `/inventory?format=csv\|json` | full inventory download |
 | GET | `/articles/:id` · `/revisions/:rid` | one article with its history · one version |
 | PATCH | `/articles/:id/review` | label, score points with reasons, notes |
-| POST | `/labels/import` | labels from a file; never overwrites a person's decision |
+| PATCH | `/articles/:id/address` | new address for one of two articles that share a slug |
+| POST | `/labels/import` | labels from a file, by `slug` or `id`; never overwrites a person's decision |
 | POST | `/analyse` · `/analyse/compare` | measure texts in batches · find similar articles |
-| POST | `/bulk/preview` · `/bulk/:id/apply` · GET `/bulk` | dry run · apply (`confirm` must equal the count) · history, undo |
+| POST | `/bulk/preview` · `/bulk/:id/apply` · GET `/bulk` | dry run for `ids` or an exact `plan` · apply (`confirm` must equal the count) · history, undo |
 | POST | `/export` · `/import` | up to 50 / 60 articles; import saves drafts only |
 | POST | `/articles/:id/drafts` | save a draft version |
 | POST | `/revisions/:rid/{approve,publish,rollback,discard}` | the review steps |

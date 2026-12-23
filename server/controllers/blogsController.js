@@ -132,7 +132,9 @@ exports.fetchBlogsForSitemap = async (req, res) => {
       .select("slug lastUpdatedAt")
       .sort({ lastUpdatedAt: -1 })
       .lean();
-    res.json(blogs);
+    // An address is listed once, even if two old articles share it.
+    const seen = new Set();
+    res.json(blogs.filter((b) => !seen.has(b.slug) && seen.add(b.slug)));
   } catch (error) {
     res.status(500).json({ error: "Server error" });
   }
@@ -312,7 +314,7 @@ exports.fetchTopViewedBlogs = async (req, res) => {
 exports.getRecommendedBlogs = async (req, res) => {
   try {
     const userId = req.query.userId;
-    const LIMIT = 4;
+    const LIMIT = 6;
     const PUBLISHED = { status: { $in: PUBLIC_STATUSES } };
     const SELECT = "title slug category tags content status blogViews blogLikes comments createdAt lastUpdatedAt blogScore authorDetails";
 

@@ -78,11 +78,11 @@ export function HeroSection({ totalBlogs }: { totalBlogs: number }) {
         {totalBlogs > 0 && (
           <FadeIn delay={0.7}>
             <p className="text-xs text-muted-foreground">
-              Join{" "}
+              Read{" "}
               <span className="font-semibold text-foreground">
                 {totalBlogs.toLocaleString()}
               </span>{" "}
-              published articles and growing
+              published articles
             </p>
           </FadeIn>
         )}

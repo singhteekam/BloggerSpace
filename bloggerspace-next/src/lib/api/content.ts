@@ -57,7 +57,7 @@ export type ArticleDetail = {
     _id: string; blogId: number; slug: string; title: string; category: string; tags: string[]; status: string;
     createdAt: string; lastUpdatedAt: string; views: number; author: { fullName: string; userName: string } | null;
     contentOrigin: ContentOrigin | null; archive: { reason?: string; archivedAt?: string; redirectTo?: string } | null;
-    html: string; previewHtml: string; contentHash: string;
+    html: string; previewHtml: string; contentHash: string; sharesAddressWith: string | null;
   };
   review: {
     classification: Classification; source: LabelSource; reason: string; recommendedAction: string; mergeInto: string;
@@ -87,6 +87,8 @@ export type BulkPreview = {
     views: { selected: number; total: number };
   };
 };
+/** An exact archive list made outside the site. The server refuses it unless it covers every public article. */
+export type ArchivePlan = { archive: { id: string; slug: string; newSlug?: string; redirectTo?: string }[]; keep: { id: string; slug: string }[] };
 export type BulkProgress = { total: number; left: number; done: number; failed: { slug: string; error: string }[] };
 export type BulkRecord = { _id: string; action: "ARCHIVE" | "RESTORE"; state: string; reason: string; createdAt: string; total: number; done: number; failed: number };
 
@@ -129,6 +131,7 @@ export const contentApi = {
     api.post<LabelReport>(`${ROOT}/labels/import`, { labels, dryRun }, LONG).then((r) => r.data),
 
   updateReview: (id: string, body: ReviewUpdate) => api.patch<Message>(`${ROOT}/articles/${id}/review`, body).then((r) => r.data),
+  separateAddress: (id: string, slug: string) => api.patch<Message>(`${ROOT}/articles/${id}/address`, { slug }).then((r) => r.data),
   saveDraft: (id: string, body: DraftPayload) =>
     api.post<Message & { version: number; warnings: string[] }>(`${ROOT}/articles/${id}/drafts`, body).then((r) => r.data),
   approve: (rid: string, body: { checklist: string[]; note: string }) =>
@@ -137,7 +140,7 @@ export const contentApi = {
   rollback: (rid: string, note: string) => api.post<Message>(`${ROOT}/revisions/${rid}/rollback`, { note }).then((r) => r.data),
   discardDraft: (rid: string) => api.post<Message>(`${ROOT}/revisions/${rid}/discard`, {}).then((r) => r.data),
 
-  bulkPreview: (body: { action: "ARCHIVE" | "RESTORE"; ids?: string[]; undoOf?: string; reason: string }) =>
+  bulkPreview: (body: { action: "ARCHIVE" | "RESTORE"; ids?: string[]; undoOf?: string; plan?: ArchivePlan; reason: string }) =>
     api.post<BulkPreview>(`${ROOT}/bulk/preview`, body, LONG).then((r) => r.data),
   bulkApply: (id: string, confirm: number) => api.post<BulkProgress>(`${ROOT}/bulk/${id}/apply`, { confirm }, LONG).then((r) => r.data),
   bulkHistory: () => api.get<BulkRecord[]>(`${ROOT}/bulk`).then((r) => r.data),

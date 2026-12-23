@@ -40,13 +40,7 @@ export function ReviewsSection({ reviews, total }: ReviewsSectionProps) {
           </Link>
         </div>
 
-        {reviews.length > 0 ? (
-          <ReviewsCarousel reviews={reviews} total={total} />
-        ) : (
-          <p className="text-center text-sm text-muted-foreground">
-            No reviews yet — be the first!
-          </p>
-        )}
+        <ReviewsCarousel reviews={reviews} total={total} />
       </div>
     </section>
   );
