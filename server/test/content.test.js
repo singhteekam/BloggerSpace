@@ -153,6 +153,22 @@ test("export then import creates drafts only, keeps formatting and removes unsaf
   assert.match((await call("POST", "/import", { ...payload, dryRun: false })).json.results[0].errors[0], /Version 2 was saved/);
 });
 
+test("a new article can name a member as author and keeps that byline when published", async () => {
+  const text = (slug, author) => `---\nslug: ${slug}\ntitle: "Title ${slug}"\nnew: true\ncategory: Node.js\nauthor: ${author}\naiAssisted: true\n---\n${LONG}`;
+  const send = async (dryRun) => (await call("POST", "/import", { dryRun, files: [{ name: "a.md", text: text("by-member", s.author.userName) }, { name: "b.md", text: text("by-nobody", "no-such-user") }] })).json;
+  assert.match((await send(true)).results[1].errors[0], /no active account/);
+  assert.equal((await send(false)).saved, 1);
+  const fresh = rows(models.Blog).find((x) => x.slug === "by-member");
+  assert.deepEqual([fresh.status, String(fresh.authorDetails)], ["ADMIN_DRAFT", String(s.author._id)]);
+  assert.equal((await api.call("GET", "/api/blogs/by-member")).status, 404);
+  const { draft } = (await call("GET", `/articles/${fresh._id}`)).json;
+  await call("POST", `/revisions/${draft._id}/approve`, { checklist: ALL, note: "Ran every example" });
+  assert.equal((await call("POST", `/revisions/${draft._id}/publish`, {})).json.status, "PUBLISHED");
+  const page = (await api.call("GET", "/api/blogs/by-member")).json;
+  assert.equal((page.blog ?? page).authorDetails.userName, s.author.userName);
+  assert.equal(sideEffects.emails.length, 0);
+});
+
 test("import rejects unfinished, outdated and unknown files", async () => {
   const b = s.blog({ slug: "post", content: pack(body()) });
   const baseHash = hashHtml(body());

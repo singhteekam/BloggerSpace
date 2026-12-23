@@ -166,7 +166,7 @@ exports.saveSignals = saveSignals;
 exports.compareAll = wrap("compareAll", async (_req, res) => {
   const [blogs, reviews] = await Promise.all([
     Blog.find({ status: { $ne: "DRAFT" } }).select("slug title").lean(),
-    ContentReview.find({}).select("blog classificationSource signals +signals.signature").lean(),
+    ContentReview.find({}).select("+signals.signature").lean(), // naming `signals` too is a path collision in MongoDB
   ]);
   const of = new Map(reviews.map((r) => [String(r.blog), r]));
   const similar = findSimilar(blogs.map((b) => ({ slug: b.slug, title: b.title, signature: of.get(String(b._id))?.signals?.signature })));

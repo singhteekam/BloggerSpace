@@ -21,7 +21,7 @@ const { checkBlogDuplicate } = require("../../utils/checkBlogDuplicate");
 const { notifyEmail } = require("../../utils/notify");
 const { unsubscribeUrl } = require("../../utils/unsubscribe");
 const { STAFF_AUTHOR_SELECT, PUBLIC_STATUSES } = require("../../utils/publicBlog");
-const { assertNotArchived, approveForPublication, sendLifecycleError } = require("../../utils/blogLifecycle");
+const { assertNotArchived, approveForPublication, firstPublicStatus, sendLifecycleError } = require("../../utils/blogLifecycle");
 const { markAiAssisted } = require("../../utils/aiContent");
 const { withAvailability } = require("../../utils/savedReferences");
 const IST_OFFSET = 330;
@@ -1526,7 +1526,8 @@ exports.adminSaveEditedBlog = async (req, res) => {
     blog.content = compressedContent;
     blog.category = category;
     if (tags) blog.tags = tags;
-    blog.status = "ADMIN_PUBLISHED";
+    // An article that is already public keeps its status, and with it its byline.
+    if (!PUBLIC_STATUSES.includes(blog.status)) blog.status = await firstPublicStatus(blog);
     blog.lastUpdatedAt = new Date(new Date().getTime() + 330 * 60000);
 
     // Save the updated blog

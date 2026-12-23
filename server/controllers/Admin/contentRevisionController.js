@@ -329,11 +329,18 @@ async function importOne(item, { seen, openSlugs, dryRun, adminId }) {
   const { html, removed } = sanitizeArticle(raw);
 
   const blog = await Blog.findOne({ slug }).select("blogId slug title category tags content status authorDetails contentOrigin").lean();
+  let author = null;
   if (item.new === true) {
     if (blog) return stop("An article with this slug already exists. Remove `new` to import it as a draft of that article.");
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) result.errors.push("Use only lower-case letters, numbers and single hyphens in the slug.");
     if (!result.title) result.errors.push("A new article needs a title.");
     if (!text(item.category, 80)) result.errors.push("A new article needs a category.");
+    const byline = text(item.author, 60);
+    if (byline) {
+      author = await User.findOne({ userName: byline }).select("userName status").lean();
+      if (author?.status !== "ACTIVE") result.errors.push(`There is no active account with the username ${byline}.`);
+      else result.warnings.push(`Will be published with @${author.userName} as the author.`);
+    } else result.warnings.push("No author line: it will be published under the name of the site.");
     const dup = result.title ? await checkBlogDuplicate(Blog, { title: result.title }) : null;
     if (dup) result.errors.push(dup);
   } else {
@@ -371,7 +378,7 @@ async function importOne(item, { seen, openSlugs, dryRun, adminId }) {
   } else {
     const doc = new Blog({
       slug, title: result.title, category: text(item.category, 80), tags: cleanTags(item.tags), content: pack(html), status: "ADMIN_DRAFT",
-      authorDetails: adminId, lastUpdatedAt: istNow(), ...(common.aiAssisted ? { contentOrigin: "AI_ASSISTED" } : {}),
+      authorDetails: author?._id ?? adminId, lastUpdatedAt: istNow(), ...(common.aiAssisted ? { contentOrigin: "AI_ASSISTED" } : {}),
     });
     await doc.save();
     await BlogRevision.create({

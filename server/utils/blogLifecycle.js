@@ -156,6 +156,15 @@ async function restoreBlog(Blog, id, { adminId, reason }) {
   });
 }
 
+// The first public status decides the byline: ADMIN_PUBLISHED shows the site as author,
+// PUBLISHED shows the member. A draft written by an admin has an id that is not in Users.
+async function firstPublicStatus(blog) {
+  if (blog?.contentOrigin === "AI_GENERATED") return "ADMIN_PUBLISHED"; // the auto-writer stays under the name of the site
+  const User = require("../models/User"); // here, because models/Blog loads this file
+  const member = blog?.authorDetails ? await User.findById(blog.authorDetails).select("_id").lean() : null;
+  return member ? "PUBLISHED" : "ADMIN_PUBLISHED";
+}
+
 // ── Approved revisions ───────────────────────────────────────────────────────
 // Replaces the live text with an approved one in a single atomic update. The slug,
 // author, dates of creation, likes, comments, views and gems do not change and nobody
@@ -178,7 +187,7 @@ async function applyApprovedContent(Blog, id, { adminId, note, expectedContent, 
   const update = { $set };
   if (aiAssisted && !blog.contentOrigin) $set.contentOrigin = "AI_ASSISTED";
   if (blog.status === "ADMIN_DRAFT") {
-    $set.status = "ADMIN_PUBLISHED";
+    $set.status = await firstPublicStatus(blog);
   } else if (blog.status === ARCHIVED) {
     if (restore) {
       const to = blog.archive?.archivedFrom;
@@ -202,6 +211,7 @@ module.exports = {
   isPublicStatus,
   istNow,
   applyApprovedContent,
+  firstPublicStatus,
   BlogLifecycleError,
   sendLifecycleError,
   assertNotArchived,

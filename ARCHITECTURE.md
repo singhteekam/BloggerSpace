@@ -285,6 +285,8 @@ JWT auth middleware** (`authenticate`/`adminMiddleware`/`reviewerMiddleware`) on
 - **`BlogRevision`** keeps versions. Version 1 is the stored original. A draft goes live only through
   approve (checklist + note) and then publish; rollback makes a new version from an old one.
 - **Imports are drafts.** `baseHash` ties a file to the exact text it was written for; a stale file is refused.
+  A new article can carry `author: <username>`. Then it is published as PUBLISHED under that member; without it, as
+  ADMIN_PUBLISHED under the name of the site (`firstPublicStatus()`).
 - **Bulk archive/restore** needs a preview, then the exact count typed in. `ContentBulkAction` stores the
   ids, so undo touches only those. No emails, no gem changes, one cache refresh per batch.
 - Imported and edited HTML passes `utils/contentHtml.js` `sanitizeArticle()`.
