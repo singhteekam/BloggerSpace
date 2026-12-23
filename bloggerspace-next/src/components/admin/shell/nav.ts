@@ -21,7 +21,7 @@ export const adminNav: { label: string; items: Item[] }[] = [
     items: [
       { href: "/admin/manage/blogs", label: "Member blogs", icon: ShieldCheck },
       { href: "/admin/manage/adminblogs", label: "Admin blogs", icon: PenLine },
-      { href: "/admin/savedblogs", label: "Saved drafts", icon: Bookmark },
+      { href: "/admin/savedblogs", label: "Saved blogs", icon: Bookmark },
     ],
   },
   {

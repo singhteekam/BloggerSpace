@@ -166,7 +166,7 @@ function PostCard({
 
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
-      <div className="flex items-start justify-between gap-4 p-4">
+      <div className="flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
           {post.communityPostCategory && (
             <Badge variant="secondary" className="mb-1 text-xs">{post.communityPostCategory}</Badge>

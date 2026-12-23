@@ -36,13 +36,13 @@ function Overview() {
   const s = studio.data;
   const v = visits.data?.summary;
   const todo: [number, string, string][] = [
-    [d?.editorial.pendingReview ?? 0, "improved drafts to read", "/admin/content-quality?flag=draft"],
-    [d?.editorial.approved ?? 0, "approved drafts not public yet", "/admin/publish"],
-    [pending.data?.length ?? 0, "member blogs waiting for a reviewer", "/admin/manage/blogs"],
-    [inReview.data?.length ?? 0, "member blogs ready for your decision", "/admin/manage/blogs"],
-    [awaiting.data?.length ?? 0, "blogs waiting for their author", "/admin/manage/blogs"],
-    [reviewers.data?.length ?? 0, "reviewer applications", "/admin/manage/team"],
-    [s?.queue.failed ?? 0, "failed editorial jobs", "/admin/ai-editorial?tab=queue"],
+    [d?.editorial.pendingReview ?? 0, "Improved drafts to read", "/admin/content-quality?flag=draft"],
+    [d?.editorial.approved ?? 0, "Approved drafts not public yet", "/admin/publish"],
+    [pending.data?.length ?? 0, "Member blogs waiting for a reviewer", "/admin/manage/blogs"],
+    [inReview.data?.length ?? 0, "Member blogs ready for your decision", "/admin/manage/blogs"],
+    [awaiting.data?.length ?? 0, "Blogs waiting for their author", "/admin/manage/blogs"],
+    [reviewers.data?.length ?? 0, "Reviewer applications", "/admin/manage/team"],
+    [s?.queue.failed ?? 0, "Failed editorial jobs", "/admin/ai-editorial?tab=queue"],
   ];
   const open = todo.filter(([n]) => n > 0);
 
