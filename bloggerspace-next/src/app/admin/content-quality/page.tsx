@@ -1,17 +1,20 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Archive, ArrowDown, ArrowUp, Download, FileUp, Loader2, RotateCcw, ScanSearch, Search } from "lucide-react";
-import { useRequireAdmin } from "@/hooks/use-require-admin";
+import { Archive, ArrowDown, ArrowUp, Download, FileUp, Loader2, RotateCcw, ScanSearch, Search, Sparkles } from "lucide-react";
+import { useStored } from "@/hooks/use-stored";
 import { useDebounce } from "@/hooks/use-debounce";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AdminOnly, EDITORIAL_OPTIONS, EditorialBadge, Empty, ErrorBox, num, Page, Stats } from "@/components/admin/kit";
+import { ImproveDialog } from "@/components/admin/editorial/improve-dialog";
+import { ColumnPicker, COLUMNS, DEFAULT_COLUMNS, MoreFilters, RANGE_KEYS, SavedViews, type ColumnKey } from "@/components/admin/content/list-tools";
 import { BulkDialog, type BulkRequest } from "@/components/admin/content/bulk-dialog";
 import { ImportDialog } from "@/components/admin/content/import-dialog";
 import { CLASSIFICATIONS, ClassificationBadge, FLAGS, issueLabel, ScoreText, selectClass, STATUSES, StatusBadge } from "@/components/admin/content/labels";
@@ -20,13 +23,10 @@ import { formatDate } from "@/lib/utils/html";
 import { cn } from "@/lib/utils/cn";
 
 export default function ContentQualityPage() {
-  const { user, isLoading } = useRequireAdmin();
-  if (isLoading) return <div className="p-6"><Skeleton className="h-96 w-full" /></div>;
-  if (!user || user.role !== "Admin") return null;
-  return <Suspense><Dashboard /></Suspense>;
+  return <AdminOnly><Suspense><Dashboard /></Suspense></AdminOnly>;
 }
 
-const FILTER_KEYS = ["search", "status", "classification", "category", "author", "issue", "flag", "sort", "dir"] as const;
+const FILTER_KEYS = ["search", "status", "classification", "category", "author", "issue", "flag", "editorial", ...RANGE_KEYS, "sort", "dir"] as const;
 const DEFAULT_SORT = { sort: "views", dir: "desc" };
 
 function Dashboard() {
@@ -64,6 +64,8 @@ function Dashboard() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [bulk, setBulk] = useState<BulkRequest | null>(null);
   const [importing, setImporting] = useState(false);
+  const [improve, setImprove] = useState(false);
+  const [columns, setColumns] = useStored<ColumnKey[]>("bs-admin-article-columns", DEFAULT_COLUMNS);
   const rows = list.data?.articles ?? [];
   const pageSelected = rows.length > 0 && rows.every((r) => selected.has(r._id));
   const toggle = (ids: string[], on: boolean) => setSelected((prev) => {
@@ -111,27 +113,19 @@ function Dashboard() {
   const hasFilter = FILTER_KEYS.some((k) => k !== "sort" && k !== "dir" && params.get(k));
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-2xl font-semibold tracking-tight">Content quality</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Labels and scores are internal editorial opinions. They do not change what visitors see, and they are not a Google or AdSense rating.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => analyse.mutate()} disabled={analyse.isPending}>
-            {analyse.isPending ? <Loader2 className="animate-spin" /> : <ScanSearch />}
-            {analyse.isPending ? `Analysing… ${analysed}` : "Analyse"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setImporting(true)}><FileUp /> Import</Button>
-          <Button variant="outline" size="sm" onClick={() => inventory.mutate("csv")} disabled={inventory.isPending}><Download /> CSV</Button>
-          <Button variant="outline" size="sm" onClick={() => inventory.mutate("json")} disabled={inventory.isPending}><Download /> JSON</Button>
-        </div>
-      </header>
-
+    <Page
+      title="Articles"
+      intro="Every article, public or not. Labels and scores are internal opinions: they change nothing for visitors and are not a Google or AdSense rating."
+      actions={<>
+        <Button variant="outline" size="sm" onClick={() => analyse.mutate()} disabled={analyse.isPending}>{analyse.isPending ? <Loader2 className="animate-spin" /> : <ScanSearch />}{analyse.isPending ? `Analysing… ${analysed}` : "Analyse"}</Button>
+        <Button variant="outline" size="sm" onClick={() => setImporting(true)}><FileUp /> Import</Button>
+        <Button variant="outline" size="sm" onClick={() => inventory.mutate("csv")} disabled={inventory.isPending}><Download /> CSV</Button>
+        <Button variant="outline" size="sm" onClick={() => inventory.mutate("json")} disabled={inventory.isPending}><Download /> JSON</Button>
+      </>}
+    >
       {summary.isError && <ErrorBox message={apiMessage(summary.error)} retry={() => summary.refetch()} />}
-      <Cards data={summary.data} apply={(f) => { setText(""); setParams({ search: "", status: "", classification: "", category: "", author: "", issue: "", flag: "", ...f }); }} />
+      {/* A figure opens its own list, so an old search must not stay in the field. */}
+      <div onClick={(e) => { if ((e.target as Element).closest("a")) setText(""); }}><Cards data={summary.data} /></div>
       {summary.data && summary.data.unanalysed > 0 && (
         <p className="rounded-xl bg-warning/10 px-4 py-3 text-sm">
           {summary.data.unanalysed} articles have not been analysed yet. Press Analyse to measure them. It reads articles and changes none.
@@ -150,10 +144,14 @@ function Dashboard() {
           <Filter label="Author" value={filters.author} onChange={(author) => setParams({ author })} options={(summary.data?.authors ?? []).map((c) => [c.name, `${c.name} (${c.count})`])} />
           <Filter label="Issue" value={filters.issue} onChange={(issue) => setParams({ issue })} options={(summary.data?.issues ?? []).map((i) => [i.code, `${issueLabel(i.code)} (${i.articles})`])} />
           <Filter label="Show" value={filters.flag} onChange={(flag) => setParams({ flag })} options={Object.entries(FLAGS)} />
+          <Filter label="Editorial" value={filters.editorial} onChange={(editorial) => setParams({ editorial })} options={EDITORIAL_OPTIONS} />
+          <MoreFilters key={params.toString()} filters={filters} onApply={setParams} />
+          <SavedViews query={hasFilter ? params.toString() : ""} onOpen={(q) => { setText(new URLSearchParams(q).get("search") ?? ""); router.replace(`${pathname}?${q}`, { scroll: false }); }} />
+          <ColumnPicker value={columns} onChange={setColumns} />
           {hasFilter && <Button variant="ghost" size="sm" onClick={() => { setText(""); router.replace(pathname, { scroll: false }); }}>Clear</Button>}
         </div>
 
-        <div className={cn("flex min-h-11 flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-sm", selected.size ? "sticky top-2 z-20 border-primary/40 bg-card shadow-md" : "border-transparent")}>
+        <div className={cn("flex min-h-11 flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-sm", selected.size ? "sticky top-16 z-20 border-primary/40 bg-card shadow-md" : "border-transparent")}>
           {selected.size === 0 ? (
             <span className="text-muted-foreground" role="status">{list.isPending ? "Loading…" : `${total.toLocaleString("en-IN")} articles`}</span>
           ) : (
@@ -163,7 +161,8 @@ function Dashboard() {
                 <Button variant="link" size="sm" className="px-1" onClick={() => selectAll.mutate()} disabled={selectAll.isPending}>Select all {total} matching</Button>
               )}
               <span className="grow" />
-              <Button variant="outline" size="sm" onClick={() => exportSelected.mutate()} disabled={exportSelected.isPending || selected.size > 50} title={selected.size > 50 ? "Export up to 50 articles at a time" : undefined}><Download /> Export for editing</Button>
+              <Button size="sm" onClick={() => setImprove(true)} disabled={selected.size > 2000}><Sparkles /> Improve with Claude</Button>
+              <Button variant="outline" size="sm" onClick={() => exportSelected.mutate()} disabled={exportSelected.isPending || selected.size > 50} title={selected.size > 50 ? "Export up to 50 articles at a time" : undefined}><Download /> Export</Button>
               <Button variant="outline" size="sm" onClick={() => setBulk({ action: "RESTORE", ids: [...selected] })}><RotateCcw /> Restore</Button>
               <Button variant="destructive" size="sm" onClick={() => setBulk({ action: "ARCHIVE", ids: [...selected] })}><Archive /> Archive</Button>
               <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear</Button>
@@ -174,9 +173,9 @@ function Dashboard() {
         {list.isError ? <ErrorBox message={apiMessage(list.error)} retry={() => list.refetch()} /> : list.isPending ? (
           <div className="space-y-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16 w-full" />)}</div>
         ) : rows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">No article matches these filters.</p>
+          <Empty>No article matches these filters.</Empty>
         ) : (
-          <Table rows={rows} dim={list.isPlaceholderData} selected={selected} pageSelected={pageSelected} toggle={toggle} sort={filters.sort!} dir={filters.dir!} onSort={(sort) => setParams({ sort, dir: filters.sort === sort && filters.dir === "desc" ? "asc" : "desc" })} onBulk={setBulk} />
+          <Table columns={columns} rows={rows} dim={list.isPlaceholderData} selected={selected} pageSelected={pageSelected} toggle={toggle} sort={filters.sort!} dir={filters.dir!} onSort={(sort) => setParams({ sort, dir: filters.sort === sort && filters.dir === "desc" ? "asc" : "desc" })} onBulk={setBulk} />
         )}
 
         {pages > 1 && (
@@ -190,37 +189,18 @@ function Dashboard() {
 
       <History onUndo={setBulk} />
       {bulk && <BulkDialog request={bulk} onClose={() => setBulk(null)} onDone={() => setSelected(new Set())} />}
+      {improve && <ImproveDialog request={{ ids: [...selected] }} onClose={() => setImprove(false)} onDone={() => setSelected(new Set())} />}
       {importing && <ImportDialog onClose={() => setImporting(false)} onPlan={(plan) => { setImporting(false); setBulk({ action: "ARCHIVE", plan }); }} />}
-    </main>
+    </Page>
   );
 }
 
-const CARDS: { key: keyof Summary["cards"]; label: string; filter?: Filters }[] = [
-  { key: "total", label: "Total articles", filter: {} },
-  { key: "published", label: "Published", filter: { status: "PUBLISHED" } },
-  { key: "archived", label: "Archived", filter: { status: "ARCHIVED" } },
-  { key: "drafts", label: "Drafts", filter: { status: "DRAFT" } },
-  { key: "keep", label: "Recommended to keep", filter: { classification: "KEEP" } },
-  { key: "improve", label: "Needs improvement", filter: { classification: "IMPROVE" } },
-  { key: "duplicates", label: "Potential duplicates", filter: { classification: "MERGE" } },
-  { key: "pendingReview", label: "Pending manual review", filter: { classification: "REVIEW" } },
-  { key: "approved", label: "Editorially approved", filter: { flag: "approved" } },
-  { key: "improved", label: "Improved articles", filter: { flag: "improved" } },
-  { key: "openIssues", label: "Issues on public articles", filter: { flag: "issues", status: "PUBLISHED" } },
+const CARDS: [key: keyof Summary["cards"], label: string, query: string][] = [
+  ["published", "Public", "status=PUBLISHED"], ["archived", "Archived", "status=ARCHIVED"], ["drafts", "Author drafts", "status=DRAFT"],
+  ["improve", "Marked Improve", "classification=IMPROVE"], ["duplicates", "Marked Merge", "classification=MERGE"], ["pendingReview", "Not labelled yet", "classification=REVIEW"],
+  ["approved", "Approved by a person", "flag=approved"], ["openIssues", "Public with issues", "flag=issues&status=PUBLISHED"],
 ];
-
-function Cards({ data, apply }: { data?: Summary; apply: (f: Filters) => void }) {
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-      {CARDS.map((c) => (
-        <button key={c.key} type="button" onClick={() => apply(c.filter ?? {})} className="rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          {data ? <span className="block text-2xl font-bold tabular-nums">{data.cards[c.key].toLocaleString("en-IN")}</span> : <Skeleton className="h-8 w-16" />}
-          <span className="mt-0.5 block text-xs leading-tight text-muted-foreground">{c.label}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
+const Cards = ({ data }: { data?: Summary }) => <Stats items={CARDS.map(([key, label, query]) => ({ label, value: data && num(data.cards[key]), href: `/admin/content-quality?${query}` }))} />;
 
 function Filter({ label, value, onChange, options }: { label: string; value?: string; onChange: (v: string) => void; options: [string, string][] }) {
   return (
@@ -232,11 +212,16 @@ function Filter({ label, value, onChange, options }: { label: string; value?: st
 }
 
 type TableProps = {
+  columns: ColumnKey[];
   rows: ArticleRow[]; dim: boolean; selected: ReadonlySet<string>; pageSelected: boolean; toggle: (ids: string[], on: boolean) => void;
   sort: string; dir: string; onSort: (key: string) => void; onBulk: (r: BulkRequest) => void;
 };
 
-function Table({ rows, dim, selected, pageSelected, toggle, sort, dir, onSort, onBulk }: TableProps) {
+/** A public article nobody has sent to Claude has no editorial state worth showing. */
+const idle = (r: ArticleRow) => r.statusGroup === "PUBLISHED" && r.editorial === "NOT_STARTED";
+const SORTABLE: Partial<Record<ColumnKey, string>> = { score: "score", words: "words", views: "views", issues: "issues", created: "created", reviewed: "reviewed" };
+
+function Table({ columns, rows, dim, selected, pageSelected, toggle, sort, dir, onSort, onBulk }: TableProps) {
   const head = (label: string, key?: string, className?: string) => (
     <th scope="col" className={cn("px-3 py-2 text-left font-medium", className)} aria-sort={key && sort === key ? (dir === "asc" ? "ascending" : "descending") : undefined}>
       {key ? (
@@ -253,7 +238,7 @@ function Table({ rows, dim, selected, pageSelected, toggle, sort, dir, onSort, o
   const title = (r: ArticleRow) => <Link href={`/admin/content-quality/${r._id}`} className="font-medium text-foreground hover:text-primary hover:underline">{r.title}</Link>;
   const issues = (r: ArticleRow) => (
     <span className="flex flex-wrap gap-1">
-      {r.issues.slice(0, 3).map((i) => <Badge key={i.code} variant={i.severity === "high" ? "destructive" : "secondary"} title={i.detail} className="text-[10px]">{issueLabel(i.code)}</Badge>)}
+      {r.issues.slice(0, 3).map((i) => <Badge key={i.code} variant={i.severity === "high" ? "destructive" : "secondary"} title={i.detail} className="whitespace-nowrap text-[10px]">{issueLabel(i.code)}</Badge>)}
       {r.issues.length > 3 && <span className="text-xs text-muted-foreground" title={r.issues.map((i) => issueLabel(i.code)).join(", ")}>+{r.issues.length - 3}</span>}
       {!r.analyzedAt && <span className="text-xs text-muted-foreground">Not analysed</span>}
     </span>
@@ -265,22 +250,33 @@ function Table({ rows, dim, selected, pageSelected, toggle, sort, dir, onSort, o
   );
   const extra = (r: ArticleRow) => (
     <>
-      {r.draft && <Badge className="text-[10px]">{r.draft === "APPROVED" ? "Draft approved" : "Draft waiting"}</Badge>}
+      {r.draft && <Badge className="whitespace-nowrap text-[10px]">{r.draft === "APPROVED" ? "Draft approved" : "Draft waiting"}</Badge>}
       {r.approved && <Badge variant="success" className="text-[10px]">Approved</Badge>}
       {r.contentOrigin && <Badge variant="outline" className="text-[10px]">{r.contentOrigin === "AI_GENERATED" ? "AI generated" : "AI assisted"}</Badge>}
     </>
   );
 
+  const shown = COLUMNS.filter(([k]) => columns.includes(k));
+  const small = (text: React.ReactNode) => <span className="whitespace-nowrap text-xs">{text}</span>;
+  const cell: Record<ColumnKey, (r: ArticleRow) => React.ReactNode> = {
+    editorial: (r) => idle(r) ? <span className="text-muted-foreground">–</span> : <span title={r.editorialNote || undefined}><EditorialBadge value={r.editorial} /></span>,
+    label: (r) => <ClassificationBadge value={r.classification} />, score: (r) => <ScoreText row={r} />,
+    words: (r) => <span className="tabular-nums">{r.words ?? "–"}</span>, views: (r) => <span className="tabular-nums">{num(r.views)}</span>, issues,
+    action: (r) => <span className="text-xs" title={r.classificationReason}>{r.recommendedAction}</span>,
+    created: (r) => small(formatDate(r.createdAt)), reviewed: (r) => small(r.reviewedAt ? formatDate(r.reviewedAt) : <span className="text-muted-foreground">Never</span>),
+  };
+
   return (
     <div className={cn("transition-opacity", dim && "opacity-60")}>
       {/* Desktop */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card lg:block">
-        <table className="w-full min-w-[1080px] text-sm">
+      <div className="hidden overflow-x-auto rounded-xl border border-border bg-card lg:block">
+        <table className="w-full min-w-[860px] text-sm">
           <thead className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
             <tr>
               <th scope="col" className="w-10 px-3 py-2"><input type="checkbox" className="size-4 accent-primary" aria-label="Select this page" checked={pageSelected} onChange={(e) => toggle(rows.map((r) => r._id), e.target.checked)} /></th>
-              {head("Article", "title", "w-[30%]")}{head("Status")}{head("Label")}{head("Score", "score")}{head("Words", "words")}{head("Views", "views")}
-              {head("Issues", "issues")}{head("Action")}{head("Published", "created")}{head("Reviewed", "reviewed")}<th className="w-10"><span className="sr-only">Archive or restore</span></th>
+              {head("Article", "title", "w-[34%]")}{head("Status")}
+              {shown.map(([k, l]) => <Fragment key={k}>{head(l, SORTABLE[k])}</Fragment>)}
+              <th className="w-10"><span className="sr-only">Archive or restore</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -289,14 +285,7 @@ function Table({ rows, dim, selected, pageSelected, toggle, sort, dir, onSort, o
                 <td className="px-3 py-3">{box(r)}</td>
                 <td className="px-3 py-3">{title(r)}<span className="mt-0.5 block text-xs text-muted-foreground">{r.category || "No category"} · {r.author}</span>{similar(r)}</td>
                 <td className="px-3 py-3"><span className="flex flex-col items-start gap-1"><StatusBadge value={r.statusGroup} />{extra(r)}</span></td>
-                <td className="px-3 py-3"><ClassificationBadge value={r.classification} /></td>
-                <td className="px-3 py-3"><ScoreText row={r} /></td>
-                <td className="px-3 py-3 tabular-nums">{r.words ?? "–"}</td>
-                <td className="px-3 py-3 tabular-nums">{r.views.toLocaleString("en-IN")}</td>
-                <td className="px-3 py-3">{issues(r)}</td>
-                <td className="px-3 py-3 text-xs" title={r.classificationReason}>{r.recommendedAction}</td>
-                <td className="whitespace-nowrap px-3 py-3 text-xs">{formatDate(r.createdAt)}</td>
-                <td className="whitespace-nowrap px-3 py-3 text-xs">{r.reviewedAt ? formatDate(r.reviewedAt) : <span className="text-muted-foreground">Never</span>}</td>
+                {shown.map(([k]) => <td key={k} className="px-3 py-3">{cell[k](r)}</td>)}
                 <td className="px-1 py-2">{action(r)}</td>
               </tr>
             ))}
@@ -308,11 +297,11 @@ function Table({ rows, dim, selected, pageSelected, toggle, sort, dir, onSort, o
       <label className="mb-2 flex items-center gap-2 text-sm lg:hidden"><input type="checkbox" className="size-4 accent-primary" checked={pageSelected} onChange={(e) => toggle(rows.map((r) => r._id), e.target.checked)} /> Select this page</label>
       <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
         {rows.map((r) => (
-          <li key={r._id} className={cn("flex gap-3 rounded-2xl border border-border bg-card p-4", selected.has(r._id) && "border-primary/50 bg-primary/5")}>
+          <li key={r._id} className={cn("flex gap-3 rounded-xl border border-border bg-card p-4", selected.has(r._id) && "border-primary/50 bg-primary/5")}>
             <span className="pt-0.5">{box(r)}</span>
             <div className="min-w-0 flex-1 space-y-2 text-sm">
               <p className="break-words">{title(r)}<span className="mt-0.5 block text-xs text-muted-foreground">{r.category || "No category"} · {r.author} · {formatDate(r.createdAt)}</span></p>
-              <p className="flex flex-wrap gap-1.5"><StatusBadge value={r.statusGroup} /><ClassificationBadge value={r.classification} />{extra(r)}</p>
+              <p className="flex flex-wrap gap-1.5"><StatusBadge value={r.statusGroup} />{!idle(r) && <EditorialBadge value={r.editorial} />}<ClassificationBadge value={r.classification} />{extra(r)}</p>
               <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <div className="flex gap-1"><dt>Score</dt><dd><ScoreText row={r} /></dd></div>
                 <div className="flex gap-1"><dt>Words</dt><dd>{r.words ?? "–"}</dd></div>
@@ -335,7 +324,7 @@ function History({ onUndo }: { onUndo: (r: BulkRequest) => void }) {
   return (
     <section className="space-y-2">
       <h2 className="text-sm font-semibold">Recent archive and restore actions</h2>
-      <ul className="divide-y divide-border rounded-2xl border border-border bg-card text-sm">
+      <ul className="divide-y divide-border rounded-xl border border-border bg-card text-sm">
         {data.map((b) => (
           <li key={b._id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
             <span className="font-medium">{b.action === "ARCHIVE" ? "Archived" : "Restored"} {b.done} of {b.total}</span>
@@ -345,13 +334,5 @@ function History({ onUndo }: { onUndo: (r: BulkRequest) => void }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-function ErrorBox({ message, retry }: { message: string; retry: () => void }) {
-  return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-      {message}<Button variant="outline" size="sm" onClick={retry}>Try again</Button>
-    </div>
   );
 }

@@ -5,6 +5,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Providers } from "@/components/providers";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { SiteChrome } from "@/components/layout/site-chrome";
 import { ReadingProgress } from "@/components/layout/reading-progress";
 import { ChatWidget } from "@/components/chat/chat-widget";
 import { TrackPageView } from "@/components/analytics/track-pageview";
@@ -124,11 +125,13 @@ export default function RootLayout({
         <Providers>
           <TrackPageView />
           <PushListener />
-          <ReadingProgress />
-          <Navbar />
+          <SiteChrome><ReadingProgress /></SiteChrome>
+          <SiteChrome><Navbar /></SiteChrome>
           {children}
-          <Footer />
-          <ChatWidget />
+          <SiteChrome>
+            <Footer />
+            <ChatWidget />
+          </SiteChrome>
         </Providers>
         {/* These endpoints only exist on Vercel; elsewhere they are failed requests. */}
         {process.env.VERCEL && (

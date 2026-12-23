@@ -181,6 +181,7 @@ router.delete("/blogs/delete/:id", adminMiddleware, deleteBlogPermanently);
 
 // Content quality dashboard: labels, revisions, bulk archive, import/export.
 router.use("/content", adminMiddleware, require("./contentRoute"));
+router.use("/editorial", adminMiddleware, require("./editorialRoute"));
 
 router.get("/profile", adminMiddleware, adminGetInfo);
 router.patch("/profile/update", adminMiddleware, adminUpdateProfile);

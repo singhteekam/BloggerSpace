@@ -230,6 +230,9 @@ app.use("/api/reviewer/", reviewerRoutes);
 //Admin Panel
 app.use("/api/admin/", adminRoutes);
 
+// Claude cloud worker: private drafts only, needs the ticket of a running run
+app.use("/api/editorial-worker", require("./routes/editorialWorker"));
+
 // Community
 app.use("/api/community", communityRoutes);
 
@@ -332,6 +335,21 @@ exports.dailyTrendingNotification = onSchedule(
       console.log("dailyTrendingNotification:", JSON.stringify(summary));
     } catch (err) {
       console.error("dailyTrendingNotification failed:", err);
+    }
+  },
+);
+
+// ── Private editorial queue ───────────────────────────────────────────────────
+// Every 10 minutes: takes back work from lost runs and, while the owner has automation
+// switched on, starts the next Claude cloud task. While switched off it
+// exits after a few small reads, and it can only lead to private drafts.
+exports.editorialQueueTick = onSchedule(
+  { schedule: "every 10 minutes", timeZone: "Asia/Kolkata", memory: "256MiB", timeoutSeconds: 120, maxInstances: 1 },
+  async () => {
+    try {
+      console.log("editorialQueueTick:", JSON.stringify(await require("./services/editorialQueue").tick()));
+    } catch (err) {
+      console.error("editorialQueueTick failed:", err);
     }
   },
 );

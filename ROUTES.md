@@ -46,6 +46,7 @@ they map to each other.
 | `/api/autowrite` | `routes/autoWriteBlogs.js` | AI auto-write / auto-publish jobs |
 | `/api/analytics` | `routes/analyticsRoute.js` | Visitor tracking + admin analytics |
 | `/api/notifications` | `routes/notifications.js` | FCM push token register/status |
+| `/api/editorial-worker` | `routes/editorialWorker.js` | The Claude cloud worker's five calls, by run ticket only |
 
 ---
 
@@ -109,7 +110,11 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | URL | Page file | Auth | Primary backend calls |
 |---|---|---|---|
 | `/admin/login` | `app/admin/login/page.tsx` | 🌐 | `POST /api/admin/login`, `/login/verify-otp`, `/login/resend-otp` |
-| `/admin/dashboard` | `app/admin/dashboard/page.tsx` | 🛡️ | review queues (`/inreviewblogs`, `/pendingblogs`, `/underreviewblogs`, `/awaitingauthorblogs`, `/discardqueueblogs`), `/published` |
+| `/admin/dashboard` | `app/admin/dashboard/page.tsx` | 🛡️ | `/api/admin/editorial/{overview,state}`, `/api/analytics/stats`, review queues (`/inreviewblogs`, `/pendingblogs`, `/awaitingauthorblogs`), `/pendingrequests` |
+| `/admin/ai-editorial` | `app/admin/ai-editorial/page.tsx` | 🛡️ | `/api/admin/editorial/*` (§6.4.2). `?tab=queue\|activity\|settings\|connection`, `?add=<id>,<id>` offers these articles |
+| `/admin/publish` | `app/admin/publish/page.tsx` | 🛡️ | `/api/admin/editorial/publish*` |
+| `/admin/authors` · `/admin/authors/[id]` | `app/admin/authors/{page,[id]/page}.tsx` | 🛡️ | `/api/admin/editorial/authors*` |
+| `/admin/site-health` | `app/admin/site-health/page.tsx` | 🛡️ | `/api/admin/editorial/site-health*` |
 | `/admin/manage/blogs` | `app/admin/manage/blogs/page.tsx` | 🛡️ | review queues + `/allreviewers`, `PATCH /assign/blog/:id`, `POST /discard/blog/:id` |
 | `/admin/content-quality` · `/admin/content-quality/[id]` | `app/admin/content-quality/{page,[id]/page}.tsx` | 🛡️ | `/api/admin/content/*` (§6.4.1): labels, scores, drafts, compare, approve, publish, rollback, bulk archive/restore, import/export |
 | `/admin/manage/adminblogs` | `app/admin/manage/adminblogs/page.tsx` | 🛡️ | `GET /api/admin/blogs/{drafts,published,discarded}`, discard/edit/delete |
@@ -157,6 +162,7 @@ These run on the Next.js server (not the Express backend).
 | `reviews.ts` | `/api/reviews` | reviews page + admin reviews |
 | `reviewer.ts` | `/api/reviewer` | reviewer panel |
 | `admin.ts` | `/api/admin` | all admin pages |
+| `content.ts` · `editorial.ts` | `/api/admin/content` · `/api/admin/editorial` | articles and review · AI studio, overview, authors, site health, publish |
 | `analytics.ts` | `/api/analytics` | analytics page + page-view tracking |
 
 ---
@@ -351,6 +357,29 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | POST | `/articles/:id/drafts` | save a draft version |
 | POST | `/revisions/:rid/{approve,publish,rollback,discard}` | the review steps |
 
+#### 6.4.2 `/api/admin/editorial/` — `routes/Admin/editorialRoute.js` (all 🛡️)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/state` | everything the studio shows: automation, worker, progress, campaign, presets |
+| PATCH | `/settings` · POST `/presets` · DELETE `/presets/:id` | schedule and writing settings · saved presets |
+| PUT/DELETE | `/connection/:preset` | store (encrypted) or remove the start token of a cloud task |
+| POST | `/control/{start,resume,pause,stopRun,retryFailed,cancelPending}` · `/run` | automation · one run now |
+| GET/POST | `/jobs` · PATCH `/jobs/:id` | queue; add by `ids`, `next: n` or `all` · cancel, retry, priority |
+| GET | `/runs` · `/events` | cloud runs · log |
+| PATCH | `/articles/:id/status` | editorial status set by a person |
+| GET | `/overview` · `/authors` · `/authors/:id` · `/site-health` | figures from the database |
+| POST | `/site-health/live` | reads the public site like a visitor |
+| GET/POST | `/publish` · `/publish/preview` · `/publish/:id/{apply,undo}` | publish approved drafts in bulk, by hand only |
+
+#### 6.4.3 `/api/editorial-worker/` — `routes/editorialWorker.js` (header `x-editorial-ticket`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/next` | the next article of this run, or `null` |
+| POST | `/jobs/:id/{progress,result,fail}` | stage · proposal (422 lists what to correct) · give up |
+| POST | `/finish` | end of the run |
+
 ### 6.5 `/api/community` — `routes/community.js`
 
 | Method | Path | Handler | Auth |
@@ -418,6 +447,7 @@ dashboard's "Write next AI draft".
 |---|---|---|---|
 | `bloggerspacebackend2` | `onRequest(app)` | — | `server/app.js` (the whole Express app) |
 | `dailyTrendingNotification` | `onSchedule` | every day 09:00 IST | `server/app.js` → `services/notifications.runNotificationCycle` |
+| `editorialQueueTick` | `onSchedule` | every 10 minutes | `server/app.js` → `services/editorialQueue.tick` (starts a cloud run only when automation is on and work is due) |
 
 ---
 

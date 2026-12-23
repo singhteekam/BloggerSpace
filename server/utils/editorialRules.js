@@ -1,0 +1,103 @@
+// What the editorial queue may ask for and what it accepts back. Everything the worker
+// is told comes from these lists plus one short free-text note, so a dashboard field can
+// change how an article is written but never what the worker is allowed to do.
+
+// Each preset is one cloud task on claude.ai: model and effort are fixed there and
+// cannot be changed by the call that starts it. All of them use the plan's own usage.
+const PRESETS = {
+  ECONOMY: { label: "Economy", model: "Haiku 5.5", modelId: "claude-haiku-5-5", effort: "low", use: "Classification and basic grammar corrections", workload: "Light" },
+  BALANCED: { label: "Balanced", model: "Sonnet 5.6", modelId: "claude-sonnet-5-6", effort: "medium", use: "Standard article improvements", workload: "Medium" },
+  ADVANCED: { label: "Advanced", model: "Sonnet 5.6", modelId: "claude-sonnet-5-6", effort: "high", use: "Technical content and code examples", workload: "High" },
+  PREMIUM: { label: "Premium", model: "Opus 5.6", modelId: "claude-opus-5-6", effort: "high", use: "Complex technical reasoning and editorial reviews", workload: "Very high: uses the plan limit fastest" },
+  CUSTOM: { label: "Custom", model: "", modelId: "", effort: "", use: "Your own cloud task with another model and effort", workload: "Depends on the task" },
+};
+// Models that are billed to usage credits instead of the plan.
+const BILLED_SEPARATELY = /fable/i;
+
+const ACTIONS = {
+  IMPROVE: ["Improve article", "Improve the whole article: find what the reader needs, correct and update it, and write the best honest version."],
+  REGENERATE: ["Regenerate draft", "An earlier draft was not good enough. Write a new improved version from the original text, with a different structure."],
+  PARAGRAPH: ["Improve selected paragraph", "Improve only the passage in `paragraph`. Return the whole article with everything else unchanged."],
+  INTRO: ["Improve introduction", "Rewrite only the opening so it starts with the reader's concrete problem or a direct answer. Keep the rest unchanged."],
+  SIMPLIFY: ["Simplify explanation", "Explain the difficult parts in simpler words without losing accuracy."],
+  EXAMPLES: ["Add examples", "Add practical, realistic examples with verified output where the text is abstract."],
+  GRAMMAR: ["Correct grammar", "Correct grammar, spelling and formatting only. Do not change meaning, structure or voice."],
+  CODE: ["Improve code samples", "Run every sample that can run, correct mistakes, update old APIs and show the real output."],
+  ACCURACY: ["Check technical accuracy", "Check each technical claim against official documentation and correct what is wrong. List every claim you could not confirm in `concerns`."],
+  STRUCTURE: ["Improve structure", "Reorder and re-section the article so that it reads naturally. Do not add filler."],
+  SEO: ["Improve SEO", "Improve title, search title, description, headings, tags and internal links for the real search intent. No keyword stuffing."],
+  REPETITION: ["Remove repetition", "Remove repeated points, sections and phrases. A shorter article is fine."],
+  MERGE_CHECK: ["Suggest a merge", "Compare the article with `similarArticles`. Return DUPLICATE or MERGE with the strongest article in `mergeWith`, or IMPROVED with a draft if it deserves its own page."],
+};
+
+const CHOICES = {
+  style: { NATURAL: "Natural developer-to-developer", BEGINNER: "Beginner friendly", PROFESSIONAL: "Professional", CONVERSATIONAL: "Conversational", INTERVIEW: "Interview focused", ADVANCED: "Advanced technical", TUTORIAL: "Practical tutorial" },
+  language: { ENGLISH: "English", HINDI: "Hindi", HINGLISH: "Hinglish" },
+  length: { AUTO: "Automatic", CONCISE: "Concise", STANDARD: "Standard", DETAILED: "Detailed", CUSTOM: "Custom target" },
+  audience: { AUTO: "Automatic", BEGINNER: "Beginner", INTERMEDIATE: "Intermediate", ADVANCED: "Advanced", INTERVIEW: "Interview candidate", PROFESSIONAL: "Working professional" },
+};
+const FLAGS = {
+  keepVoice: ["Preserve original author voice", true],
+  examples: ["Include practical examples", true],
+  code: ["Include code", true],
+  output: ["Include expected output", true],
+  tables: ["Include comparison tables", false],
+  diagrams: ["Include diagrams when useful", false],
+  references: ["Include references", true],
+  readability: ["Improve readability", true],
+  seo: ["Improve SEO", true],
+  links: ["Suggest internal links", true],
+  duplicates: ["Check for duplication", true],
+  facts: ["Fact-check content", true],
+};
+
+function cleanOptions(raw = {}) {
+  const out = {};
+  for (const [k, values] of Object.entries(CHOICES)) out[k] = Object.hasOwn(values, raw?.[k]) ? raw[k] : Object.keys(values)[0];
+  const target = Math.round(Number(raw?.lengthTarget));
+  if (out.length === "CUSTOM") out.lengthTarget = Number.isFinite(target) ? Math.min(5000, Math.max(200, target)) : 1000;
+  for (const [k, [, def]] of Object.entries(FLAGS)) out[k] = typeof raw?.[k] === "boolean" ? raw[k] : def;
+  out.note = String(raw?.note ?? "").trim().slice(0, 1500);
+  return out;
+}
+
+// What the worker reports → the editorial status an admin sees.
+const OUTCOMES = {
+  IMPROVED: { draft: true, status: "READY_FOR_REVIEW" },
+  PARTIAL: { draft: true, status: "NEEDS_ATTENTION" },
+  TECHNICAL_REVIEW: { draft: true, status: "TECHNICAL_REVIEW" },
+  AUTHOR_CONFIRMATION: { draft: "optional", status: "AUTHOR_APPROVAL_REQUIRED" },
+  MERGE: { draft: "optional", status: "MERGE_SUGGESTED" },
+  DUPLICATE: { draft: false, status: "DUPLICATE" },
+  UNSUITABLE: { draft: false, status: "KEEP_ARCHIVED" },
+};
+const EDITORIAL_STATUSES = ["NOT_STARTED", "QUEUED", "IN_PROGRESS", "AI_IMPROVED", "READY_FOR_REVIEW", "NEEDS_ATTENTION", "TECHNICAL_REVIEW", "AUTHOR_APPROVAL_REQUIRED", "MERGE_SUGGESTED", "DUPLICATE", "KEEP_ARCHIVED", "FAILED", "APPROVED"];
+
+// Phrases that tell the reader nothing. A draft that contains one is sent back.
+const FILLER = [
+  /in today['’]s (fast-paced |modern )?(digital )?(world|age|landscape|era)/i, /ever-(evolving|changing) (landscape|world|field)/i,
+  /let['’]s (dive|delve)( deep| in|\b)/i, /\bdive deep(er)? into\b/i, /unlock(ing)? the (full )?(power|potential|secrets)/i,
+  /whether you(['’]re| are) a (beginner|seasoned|novice|newbie)/i, /\bgame[- ]changer\b/i, /buckle up/i, /embark on (a|this|your) journey/i,
+  /in this (comprehensive|ultimate) (guide|article)/i, /take your .{3,30} to the next level/i, /happy coding/i, /look no further/i,
+];
+// Claims an AI tool cannot have made truthfully. Allowed only when the original has them.
+const INVENTED = [
+  /\b(at|in) my (company|job|workplace|office|team|last job|previous job)\b/i, /\bwhen i (worked|was working)\b/i, /\bin my experience\b/i,
+  /\b(we|i) (once )?(had|faced|hit|ran into) (a|an|this) .{0,40}(in production|outage|incident)\b/i, /\bone of (my|our) (clients?|customers?)\b/i,
+  /\bin (my|our) (benchmarks?|tests?|measurements?)\b/i,
+];
+
+function checkStyle(html, original = "", action = "IMPROVE") {
+  const plain = (s) => s.replace(/<pre[\s\S]*?<\/pre>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+  const text = plain(html);
+  const before = plain(original);
+  const errors = [];
+  for (const re of FILLER) { const m = text.match(re); if (m) errors.push(`Filler phrase: "${m[0]}". Say something concrete or remove it.`); }
+  for (const re of INVENTED) { const m = text.match(re); if (m && !re.test(before)) errors.push(`Personal claim that is not in the original: "${m[0]}".`); }
+  const emoji = (t) => (t.match(/\p{Extended_Pictographic}/gu) ?? []).length;
+  // Correcting grammar leaves the author's own emojis alone.
+  if (emoji(text) > (action === "GRAMMAR" ? Math.max(3, emoji(before)) : 3)) errors.push("Too many emojis. Use none or very few.");
+  return errors;
+}
+
+module.exports = { PRESETS, BILLED_SEPARATELY, ACTIONS, CHOICES, FLAGS, cleanOptions, OUTCOMES, EDITORIAL_STATUSES, checkStyle };

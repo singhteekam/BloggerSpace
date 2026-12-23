@@ -16,6 +16,7 @@ import {
   BarChart2,
   Wrench,
   ListChecks,
+  Sparkles,
 } from "lucide-react";
 
 export type NavItem = {
@@ -55,7 +56,8 @@ export const reviewerMenuNav: NavItem[] = [
 /** Admin dropdown items */
 export const adminMenuNav: NavItem[] = [
   { title: "Admin Panel", href: "/admin/dashboard", icon: ShieldCheck },
-  { title: "Content Quality", href: "/admin/content-quality", icon: ListChecks },
+  { title: "AI Editorial Studio", href: "/admin/ai-editorial", icon: Sparkles },
+  { title: "Articles", href: "/admin/content-quality", icon: ListChecks },
   { title: "Analytics",   href: "/admin/analytics",  icon: BarChart2 },
   { title: "Redemptions", href: "/admin/redemptions", icon: Gift },
   { title: "Reviews", href: "/admin/reviews", icon: MessageSquare },

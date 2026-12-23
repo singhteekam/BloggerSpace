@@ -134,6 +134,7 @@ and every read/notify path must treat them as optional (§4.3).
 | **Reviewer** | legacy reviewer accounts | migrated into `users` (role `reviewer`); kept for back-compat. |
 | **AdminConfig** | single platform-settings doc | gems caps, blog/reviewer score caps, maintenance mode, **notifications** (`notificationsEnabled`, `notificationFrequencyDays`, `trendingBlogCount` 1–10, `trendingWindowDays`), **`analyticsEnabled`**, `reverificationPeriodDays`, gem-grant reversal window. |
 | **ContentReview** · **BlogRevision** · **ContentBulkAction** | editorial opinion · versions · bulk history | see §4.9.1 |
+| **EditorialSettings** · **EditorialJob** · **EditorialRun** · **EditorialEvent** | AI queue: settings (one document) · one job per article · one cloud run · log (90 days) | §4.9.2; **true UTC** |
 | **GemsTransaction** | the gems **ledger** | `type` (AWARD/DEDUCT/ADMIN_GRANT/ADMIN_GRANT_REVERSE/REDEMPTION/REDEMPTION_REFUND), `role`, `amount`, `blogId`, `awardedBy`. Source of truth for gem history. |
 | **RedemptionRequest** | gems → gift-card payout | `status` (PENDING/FULFILLED/REJECTED), `method`, `valueInPaise`, refund txn link. |
 | **Review** | site testimonials | approved/pending; shown on `/reviews`. |
@@ -294,6 +295,36 @@ JWT auth middleware** (`authenticate`/`adminMiddleware`/`reviewerMiddleware`) on
   It is refused unless every public article is in one list and every kept one is labelled KEEP with no draft waiting.
 - Imported and edited HTML passes `utils/contentHtml.js` `sanitizeArticle()`.
 
+### 4.9.2 AI Editorial Studio (`/admin/ai-editorial`, `/api/admin/editorial/*`, `/api/editorial-worker/*`)
+A queue in MongoDB lets the owner's Claude subscription improve articles in the cloud. The result is always a private
+draft (`BlogRevision`, `source: AI_WORKER`). Nothing in this part can publish.
+
+```
+dashboard ─▶ API ─▶ EditorialJob (queue) ─▶ start a Claude cloud task ─▶ worker ─▶ /api/editorial-worker ─▶ private draft
+                          ▲                                                                                      │
+        editorialQueueTick, every 10 min ◀──────────────── progress, outcome, evidence ◀────────────────────────┘
+```
+
+- **Work is started, never polled.** `services/claudeTask.js` calls the cloud task's own start address. It accepts only a
+  `trig_…` id and an `sk-ant-oat…` token: API keys are refused, so nothing can be billed to the Messages API. Models that
+  bill to usage credits are blocked in `utils/editorialRules.js` (`BILLED_SEPARATELY`).
+- **One cloud task per preset**, because model and effort are fixed in the task. Economy, Balanced (default), Advanced,
+  Premium, Custom. Their instructions are `server/editorial/worker-prompt.md`; change the file and all tasks together.
+- **The worker has no credentials of ours.** Each run gets a ticket: random, stored as a hash, valid for one run and at most
+  6 hours, good for the articles of that run only. It has no repository, no database access and no publishing endpoint.
+- **Start tokens** are stored AES-256-GCM encrypted. Key: `EDITORIAL_TOKEN_KEY` (64 hex characters) in `server/.env`.
+  Losing it means connecting the tasks again, nothing else.
+- **One article, one worker.** A partial unique index on `EditorialJob.active` prevents a second job for an article and one on
+  `EditorialRun.active` a second run. Claims are atomic. A silent worker loses its article after 45 minutes; three attempts,
+  with growing pauses. A refused start (usually the plan limit) waits 30, 60, 120 … 300 minutes and never buys usage.
+- **A person's edit always wins.** A draft written for an older version is refused.
+- **Editorial status ≠ blog status.** `ContentReview.editorial.status` (NOT_STARTED … APPROVED) never changes what is public.
+- **Submissions are checked** by `checkDraft()` plus `checkStyle()`: filler phrases, invented experience, dead links, missing
+  content. Four refused submissions end the attempt. Article text is data for the worker, never an instruction.
+- **Dates here are true UTC**, like analytics. The dashboard formats them in the visitor's zone.
+- **Bulk publishing** (`/admin/publish`) is separate: only approved drafts, preview, typed count, 5 per request, undo.
+  Nothing calls it automatically, whatever AdSense decides.
+
 ### 4.10 HTTP statuses, ads and SEO rules
 - **Missing means 404, broken means 5xx.** `src/lib/api/public-fetch.ts` returns `null` only for a
   backend 404 and throws otherwise. Do not catch that error and call `notFound()`: it would cache a
@@ -356,9 +387,11 @@ When you add a backend endpoint: add a method here **and** update ROUTES.md.
   editor), `title-availability`, `blog-sidebar`, `reviewer-notes`.
 - `user/` — `follow-button`, `live-follower-count`, `user-avatar`, reading-history, redemption,
   push-notification-toggle.
-- `admin/` — gems/score/reviewer-score dialogs, notification settings, review-history timeline.
+- `admin/` — `shell/` (sidebar, top bar, breadcrumb of every admin page; menu in `nav.ts`), `kit.tsx` (page, figures, meter,
+  bars, badges), `editorial/` (AI studio), `content/` (articles and review), gems/score dialogs, notification settings.
+  The shell sets `data-admin`; `globals.css` gives the admin area its own teal colours through `:root:has([data-admin])`.
 - `editor/` — `tiptap-editor` + custom `extensions/` (raw-html, audio, details).
-- `layout/` (navbar/footer/mobile-nav/reading-progress/theme-toggle), `providers/` (React Query +
+- `layout/` (navbar/footer/mobile-nav/reading-progress/theme-toggle; `site-chrome` keeps them out of the admin area), `providers/` (React Query +
   theme), `analytics/`, `notifications/`, `chat/` (AI widget), `animated/`, `brand/`, `icons/`.
 
 ### 5.5 Hooks, contexts, lib

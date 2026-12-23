@@ -9,7 +9,7 @@ const blogRevisionSchema = new mongoose.Schema({
   // DRAFT → APPROVED → PUBLISHED. SUPERSEDED = replaced by a later draft.
   // SNAPSHOT = a copy of live text (the original, or an edit made on another screen).
   state: { type: String, enum: ["DRAFT", "APPROVED", "PUBLISHED", "SUPERSEDED", "SNAPSHOT"], required: true },
-  source: { type: String, enum: ["ORIGINAL", "EXTERNAL_EDIT", "EDITOR", "IMPORT", "ROLLBACK"], required: true },
+  source: { type: String, enum: ["ORIGINAL", "EXTERNAL_EDIT", "EDITOR", "IMPORT", "ROLLBACK", "AI_WORKER"], required: true },
 
   title: { type: String, required: true },
   category: String,
@@ -27,6 +27,26 @@ const blogRevisionSchema = new mongoose.Schema({
     default: undefined,
   },
   publishedAt: Date,
+
+  // Written by the editorial queue: proposals and evidence for the person who reviews.
+  ai: {
+    type: new mongoose.Schema({
+      job: mongoose.Schema.Types.ObjectId,
+      action: String, preset: String, aiModel: String, effort: String,
+      outcome: String,
+      seoTitle: String, metaDescription: String,
+      internalLinks: [String],
+      changes: [new mongoose.Schema({ what: String, why: String }, { _id: false })],
+      checks: [new mongoose.Schema({ what: String, result: String, method: String }, { _id: false })],
+      sources: [new mongoose.Schema({ title: String, url: String }, { _id: false })],
+      quality: [new mongoose.Schema({ aspect: String, note: String }, { _id: false })],
+      concerns: [String],
+      authorQuestions: [String],
+      mergeWith: String,
+      warnings: [String],
+    }, { _id: false }),
+    default: undefined,
+  },
 });
 
 // Two people saving at once: one of them gets a duplicate-key error, not a lost edit.

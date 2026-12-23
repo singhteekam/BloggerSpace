@@ -1,349 +1,115 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { ArrowRight, Bot, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  ShieldCheck, FileText, Users, MessageSquare, Settings,
-  ArrowRight, BookOpen, Globe, Clock3,
-  MessageCircleWarning, Bot, Loader2, Sparkles, Map, RefreshCw, Gem, ListChecks,
-} from "lucide-react";
-import { useRequireAdmin } from "@/hooks/use-require-admin";
-import { adminApi } from "@/lib/api/admin";
-import { RefreshButton } from "@/components/ui/refresh-button";
-import { api } from "@/lib/api/client";
+import { AdminOnly, Bars, ErrorBox, Meter, num, Page, Panel, Stats } from "@/components/admin/kit";
+import { Events } from "@/components/admin/editorial/queue";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/contexts/auth-context";
+import { adminApi } from "@/lib/api/admin";
+import { analyticsApi } from "@/lib/api/analytics";
+import { api } from "@/lib/api/client";
+import { apiMessage } from "@/lib/api/content";
+import { editorialApi } from "@/lib/api/editorial";
 
 export default function AdminDashboardPage() {
-  const { user, isLoading: authLoading } = useRequireAdmin();
-  if (authLoading) return <DashboardSkeleton />;
-  if (!user) return null;
-  return <AdminOverview adminId={user._id} />;
+  return <AdminOnly><Overview /></AdminOnly>;
 }
 
-function AdminOverview({ adminId }: { adminId: string }) {
-  const qc = useQueryClient();
+const day = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 
-  const refreshAll = () => qc.invalidateQueries({ queryKey: ["admin"] });
+function Overview() {
+  const adminId = useAuth().user!._id;
+  const o = useQuery({ queryKey: ["editorial", "overview"], queryFn: editorialApi.overview });
+  const studio = useQuery({ queryKey: ["editorial", "state"], queryFn: editorialApi.state });
+  const visits = useQuery({ queryKey: ["admin", "visits"], queryFn: () => analyticsApi.getStats(adminId).then((r) => r.data), staleTime: 300_000 });
+  const count = (key: string, fn: () => Promise<{ data: unknown[] }>) => ({ queryKey: [key, adminId], queryFn: () => fn().then((r) => r.data as never[]), staleTime: 60_000 });
+  const pending = useQuery(count("admin-pending", () => adminApi.getPendingBlogs(adminId)));
+  const inReview = useQuery(count("admin-inreview", () => adminApi.getInReviewBlogs(adminId)));
+  const awaiting = useQuery(count("admin-awaiting", () => adminApi.getAwaitingAuthorBlogs(adminId)));
+  const reviewers = useQuery(count("admin-pending-reviewers", () => adminApi.getPendingReviewers(adminId)));
 
-  const { data: pending = [] } = useQuery({
-    queryKey: ["admin-pending", adminId],
-    queryFn: () => adminApi.getPendingBlogs(adminId).then((r) => r.data),
-    staleTime: 60_000,
-  });
-  const { data: inReview = [] } = useQuery({
-    queryKey: ["admin-inreview", adminId],
-    queryFn: () => adminApi.getInReviewBlogs(adminId).then((r) => r.data),
-    staleTime: 60_000,
-  });
-  const { data: underReview = [] } = useQuery({
-    queryKey: ["admin-underreview", adminId],
-    queryFn: () => adminApi.getUnderReviewBlogs(adminId).then((r) => r.data),
-    staleTime: 60_000,
-  });
-  const { data: publishedData } = useQuery({
-    queryKey: ["admin-published", adminId],
-    queryFn: () => adminApi.getPublishedBlogs(adminId).then((r) => r.data),
-    staleTime: 60_000,
-  });
-  const { data: pendingReviewers = [] } = useQuery({
-    queryKey: ["admin-pending-reviewers", adminId],
-    queryFn: () => adminApi.getPendingReviewers(adminId).then((r) => r.data),
-    staleTime: 60_000,
-  });
-  const { data: awaitingAuthor = [] } = useQuery({
-    queryKey: ["admin-awaiting", adminId],
-    queryFn: () => adminApi.getAwaitingAuthorBlogs(adminId).then((r) => r.data),
-    staleTime: 60_000,
-  });
-
-  const publishedCount = publishedData?.totalCount ?? 0;
-
-  const stats = [
-    { label: "Pending Review", value: pending.length, color: "text-amber-500" },
-    { label: "Under Review", value: underReview.length, color: "text-sky-500" },
-    { label: "Awaiting Author", value: awaitingAuthor.length, color: "text-orange-500" },
-    { label: "In Review", value: inReview.length, color: "text-blue-500" },
-    { label: "Published", value: publishedCount, color: "text-emerald-500" },
-    { label: "Pending Reviewers", value: pendingReviewers.length, color: "text-violet-500" },
+  const d = o.data;
+  const s = studio.data;
+  const v = visits.data?.summary;
+  const todo: [number, string, string][] = [
+    [d?.editorial.pendingReview ?? 0, "improved drafts to read", "/admin/content-quality?flag=draft"],
+    [d?.editorial.approved ?? 0, "approved drafts not public yet", "/admin/publish"],
+    [pending.data?.length ?? 0, "member blogs waiting for a reviewer", "/admin/manage/blogs"],
+    [inReview.data?.length ?? 0, "member blogs ready for your decision", "/admin/manage/blogs"],
+    [awaiting.data?.length ?? 0, "blogs waiting for their author", "/admin/manage/blogs"],
+    [reviewers.data?.length ?? 0, "reviewer applications", "/admin/manage/team"],
+    [s?.queue.failed ?? 0, "failed editorial jobs", "/admin/ai-editorial?tab=queue"],
   ];
-
-  const sections = [
-    {
-      href: "/admin/manage/blogs",
-      icon: <FileText className="size-5" />,
-      title: "Blog Management",
-      desc: "Review, assign, publish, and moderate all blogs across every stage of the workflow.",
-      accent: "bg-blue-500/10 text-blue-500",
-      badges: [
-        { label: `${pending.length} pending`, show: pending.length > 0 },
-        { label: `${inReview.length} in review`, show: inReview.length > 0 },
-      ],
-    },
-    {
-      href: "/admin/content-quality",
-      icon: <ListChecks className="size-5" />,
-      title: "Content Quality",
-      desc: "Label articles, compare and approve improved drafts, and archive or restore in bulk.",
-      accent: "bg-rose-500/10 text-rose-500",
-      badges: [],
-    },
-    {
-      href: "/admin/manage/team",
-      icon: <Users className="size-5" />,
-      title: "Team Management",
-      desc: "Approve reviewer applications, manage active reviewers, and moderate user accounts.",
-      accent: "bg-violet-500/10 text-violet-500",
-      badges: [
-        { label: `${pendingReviewers.length} pending requests`, show: pendingReviewers.length > 0 },
-      ],
-    },
-    {
-      href: "/admin/manage/community",
-      icon: <MessageSquare className="size-5" />,
-      title: "Community",
-      desc: "Moderate community discussions, questions, and posts.",
-      accent: "bg-emerald-500/10 text-emerald-500",
-      badges: [],
-    },
-    {
-      href: "/admin/gems",
-      icon: <Gem className="size-5" />,
-      title: "Gems Transactions",
-      desc: "Browse the full history of gem awards, grants, deductions, and redemptions.",
-      accent: "bg-amber-500/10 text-amber-500",
-      badges: [],
-    },
-    {
-      href: "/admin/manage/maintenance",
-      icon: <Settings className="size-5" />,
-      title: "Maintenance",
-      desc: "Run data migrations, download reports, and perform one-time admin operations.",
-      accent: "bg-muted text-muted-foreground",
-      badges: [],
-    },
-  ];
+  const open = todo.filter(([n]) => n > 0);
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      {/* Header */}
-      <div className="mb-8 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <ShieldCheck className="size-5" />
-          </div>
-          <div>
-            <h1 className="font-serif text-2xl font-semibold tracking-tight">Admin Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Overview &amp; quick navigation</p>
-          </div>
-        </div>
-        <RefreshButton onRefresh={refreshAll} />
-      </div>
+    <Page title="Overview">
+      {o.error && <ErrorBox message={apiMessage(o.error)} retry={() => o.refetch()} />}
+      <Stats items={[
+        { label: "Public articles", value: d && num(d.articles.public), href: "/admin/content-quality?status=PUBLISHED" },
+        { label: "Archived", value: d && num(d.articles.archived), href: "/admin/content-quality?status=ARCHIVED" },
+        { label: "Improved by Claude", value: s && num(s.progress.improved + s.progress.partlyImproved), href: "/admin/ai-editorial" },
+        { label: "Drafts to read", value: d && num(d.editorial.pendingReview), href: "/admin/content-quality?flag=draft" },
+        { label: "Duplicates", value: d && num(d.editorial.duplicates), href: "/admin/content-quality?flag=duplicate&status=ARCHIVED" },
+        { label: "Could be merged", value: d && num(d.editorial.mergeOpportunities), href: "/admin/content-quality?classification=MERGE" },
+        { label: "Authors", value: d && num(d.people.authors), href: "/admin/authors" },
+        { label: "Members", value: d && num(d.people.members), href: "/admin/manage/team" },
+      ]} />
 
-      {/* Stats strip */}
-      <div className="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-xl border border-border bg-card p-4">
-            <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground leading-tight">{s.label}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Quick alerts */}
-      {(pending.length > 0 || pendingReviewers.length > 0 || awaitingAuthor.length > 0) && (
-        <div className="mb-8 space-y-2">
-          {pending.length > 0 && (
-            <Alert icon={<BookOpen className="size-3.5" />} href="/admin/manage/blogs" color="amber">
-              {pending.length} blog{pending.length > 1 ? "s" : ""} waiting for reviewer assignment
-            </Alert>
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <Panel title="Needs you">
+          {!d ? <Skeleton className="h-28 w-full" /> : !open.length ? <p className="text-sm text-muted-foreground">Nothing is waiting for a decision.</p> : (
+            <ul className="divide-y divide-border">{open.map(([n, text, href]) => <li key={text}><Link href={href} className="flex min-h-11 items-center gap-3 text-sm hover:text-primary"><b className="min-w-8 text-right font-semibold tabular-nums">{num(n)}</b><span className="flex-1">{text}</span><ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" /></Link></li>)}</ul>
           )}
-          {awaitingAuthor.length > 0 && (
-            <Alert icon={<MessageCircleWarning className="size-3.5" />} href="/admin/manage/blogs" color="orange">
-              {awaitingAuthor.length} blog{awaitingAuthor.length > 1 ? "s" : ""} awaiting author response
-            </Alert>
-          )}
-          {inReview.length > 0 && (
-            <Alert icon={<Clock3 className="size-3.5" />} href="/admin/manage/blogs" color="blue">
-              {inReview.length} blog{inReview.length > 1 ? "s" : ""} ready for publishing
-            </Alert>
-          )}
-          {pendingReviewers.length > 0 && (
-            <Alert icon={<Users className="size-3.5" />} href="/admin/manage/team" color="violet">
-              {pendingReviewers.length} reviewer application{pendingReviewers.length > 1 ? "s" : ""} pending approval
-            </Alert>
-          )}
-        </div>
-      )}
-
-      {/* Section cards */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {sections.map((s) => (
-          <Link
-            key={s.href}
-            href={s.href}
-            className="group flex flex-col gap-3 rounded-2xl border border-border bg-card p-6 transition-shadow hover:shadow-md"
-          >
-            <div className="flex items-start justify-between">
-              <div className={`flex size-10 items-center justify-center rounded-xl ${s.accent}`}>
-                {s.icon}
-              </div>
-              <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </Panel>
+        <Panel title="Editorial automation" aside={<Link href="/admin/ai-editorial" className="font-medium text-primary hover:underline">Open studio</Link>} className="lg:col-span-2">
+          {!s ? <Skeleton className="h-28 w-full" /> : (
+            <div className="space-y-3 text-sm">
+              <p className="break-words">{s.run ? `Working on ${s.current?.title ?? "the next article"}.` : { WORKING: "", IDLE: "On. The next run starts by itself.", WAITING: "Waiting for the Claude plan limit.", COMPLETED: "Finished.", PAUSED: s.presets.some((p) => p.available) ? "Off." : "Off. Claude is not connected yet." }[s.status]} {s.settings.stateNote}</p>
+              <Meter value={s.progress.assessed} max={s.progress.total} label="Archived articles assessed" />
+              <p className="text-muted-foreground">{num(s.progress.assessed)} of {num(s.progress.total)} archived articles assessed, {num(s.queue.queued)} in the queue, {num(s.campaign.doneToday)} finished today.</p>
             </div>
-            <div>
-              <p className="font-semibold text-foreground">{s.title}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{s.desc}</p>
-            </div>
-            {s.badges.filter((b) => b.show).length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {s.badges.filter((b) => b.show).map((b) => (
-                  <span
-                    key={b.label}
-                    className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
-                  >
-                    {b.label}
-                  </span>
-                ))}
-              </div>
-            )}
-          </Link>
-        ))}
+          )}
+        </Panel>
       </div>
 
-      {/* AI Write card */}
-      <AIWriteCard />
-
-      {/* Sitemap card */}
-      <SitemapCard />
-
-      {/* Published link */}
-      <div className="mt-6 flex items-center justify-between rounded-xl border border-border bg-card px-5 py-4">
-        <div className="flex items-center gap-3">
-          <Globe className="size-4 text-emerald-500" />
-          <span className="text-sm font-medium text-foreground">
-            {publishedCount} published blog{publishedCount !== 1 ? "s" : ""} live
-          </span>
-        </div>
-        <Button asChild variant="outline" size="sm">
-          <Link href="/admin/manage/blogs">View all <ArrowRight className="size-3.5 ml-1" /></Link>
-        </Button>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Panel title="Page views, last 30 days" aside={v && `${num(v.todayViews)} today, ${num(v.weekViews)} this week`}>
+          {visits.error ? <p className="text-sm text-muted-foreground">{apiMessage(visits.error, "Visits could not be loaded.")}</p> : !visits.data ? <Skeleton className="h-36 w-full" /> : <Bars data={visits.data.timeline.map((t) => ({ label: day(t.date), value: t.views }))} unit="views" empty="No visit was recorded in this period." />}
+        </Panel>
+        <Panel title="Articles improved, last 14 days" aside="Finished by the editorial queue">
+          {!d ? <Skeleton className="h-36 w-full" /> : <Bars data={d.improvedPerDay.map((x) => ({ label: day(x.day), value: x.count }))} unit="articles" empty="Nothing has been improved yet." />}
+        </Panel>
       </div>
-    </main>
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Panel title="Most viewed public articles" aside={d && `${num(d.engagement.views)} views, ${num(d.engagement.likes)} likes, ${num(d.engagement.comments)} comments in total`}>
+          {!d ? <Skeleton className="h-40 w-full" /> : <ol className="divide-y divide-border">{d.top.map((t) => <li key={t._id}><Link href={`/admin/content-quality/${t._id}`} className="flex items-baseline justify-between gap-4 py-2.5 text-sm hover:text-primary"><span className="min-w-0 break-words">{t.title}</span><span className="shrink-0 tabular-nums text-muted-foreground">{num(t.views)}</span></Link></li>)}</ol>}
+        </Panel>
+        <Panel title="Recent activity"><Events list={d?.events.slice(0, 6)} /></Panel>
+      </div>
+      <TopicWriter />
+    </Page>
   );
 }
 
-function Alert({
-  icon, href, color, children,
-}: {
-  icon: React.ReactNode;
-  href: string;
-  color: "amber" | "orange" | "blue" | "violet";
-  children: React.ReactNode;
-}) {
-  const colors = {
-    amber: "bg-amber-500/8 border-amber-500/20 text-amber-700 dark:text-amber-400",
-    orange: "bg-orange-500/8 border-orange-500/20 text-orange-700 dark:text-orange-400",
-    blue: "bg-blue-500/8 border-blue-500/20 text-blue-700 dark:text-blue-400",
-    violet: "bg-violet-500/8 border-violet-500/20 text-violet-700 dark:text-violet-400",
-  };
+/** The older writer for new topics. It has always made drafts for the admin blogs only. */
+function TopicWriter() {
+  const write = useMutation({
+    mutationFn: () => api.get<{ message?: string }>("/api/autowrite/nextblog"),
+    onSuccess: (r) => toast.success(r.data?.message ?? "Draft created. Read it before publishing."),
+    onError: (e) => toast.error(apiMessage(e)),
+  });
   return (
-    <Link href={href} className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm ${colors[color]} hover:opacity-80 transition-opacity`}>
-      {icon}
-      {children}
-      <ArrowRight className="size-3.5 ml-auto shrink-0" />
-    </Link>
-  );
-}
-
-function SitemapCard() {
-  const [updating, setUpdating] = useState(false);
-
-  const checkSitemap = async () => {
-    setUpdating(true);
-    try {
-      const res = await api.get("/api/updatesitemap");
-      toast.success(res.data?.message ?? "Sitemap OK!");
-    } catch (err) {
-      toast.error(isAxiosError(err) ? (err.response?.data?.error ?? "Failed to reach sitemap endpoint.") : "Error.");
-    } finally {
-      setUpdating(false);
-    }
-  };
-
-  return (
-    <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
-          <Map className="size-5" />
-        </div>
-        <div>
-          <p className="font-semibold text-foreground">Sitemap</p>
-          <p className="text-sm text-muted-foreground">
-            Auto-generated by Next.js at{" "}
-            <code className="text-xs bg-muted px-1 py-0.5 rounded">/sitemap.xml</code>{" "}
-            · refreshes every hour. Click to verify URL count.
-          </p>
-        </div>
-      </div>
-      <Button variant="outline" size="sm" className="gap-1.5 shrink-0" disabled={updating} onClick={checkSitemap}>
-        {updating ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-        Check Sitemap
-      </Button>
-    </div>
-  );
-}
-
-function AIWriteCard() {
-  const [writingNext, setWritingNext] = useState(false);
-
-  const writeNext = async () => {
-    setWritingNext(true);
-    try {
-      const res = await api.get("/api/autowrite/nextblog");
-      toast.success(res.data?.message ?? "AI draft created. Review it before publishing.");
-    } catch (err) {
-      toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Failed to write blog.") : "Error.");
-    } finally {
-      setWritingNext(false);
-    }
-  };
-
-  return (
-    <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500">
-          <Bot className="size-5" />
-        </div>
-        <div>
-          <p className="font-semibold text-foreground">AI Blog Writer</p>
-          <p className="text-sm text-muted-foreground">Drafts the next topic. Nothing is published until you review and approve it.</p>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <Button variant="outline" size="sm" className="gap-1.5" disabled={writingNext} onClick={writeNext}>
-          {writingNext ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-          Write next AI draft
-        </Button>
-        <Button asChild size="sm" className="gap-1.5">
-          <Link href="/admin/manage/adminblogs">
-            <FileText className="size-3.5" />
-            Review drafts
-          </Link>
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function DashboardSkeleton() {
-  return (
-    <div className="mx-auto max-w-5xl px-6 py-10 space-y-6">
-      <Skeleton className="h-12 w-72" />
-      <div className="grid grid-cols-6 gap-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
-      <div className="grid gap-4 sm:grid-cols-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-2xl" />)}</div>
-    </div>
+    <Panel className="flex flex-wrap items-center gap-3">
+      <Bot aria-hidden="true" className="size-5 text-muted-foreground" />
+      <p className="min-w-0 flex-1 basis-60 text-sm">New topic draft<span className="block text-xs text-muted-foreground">The older AI writer drafts the next topic from its list. Nothing is published without your approval.</span></p>
+      <Button variant="outline" size="sm" disabled={write.isPending} onClick={() => write.mutate()}>{write.isPending && <Loader2 className="animate-spin" />} Write a draft</Button>
+      <Button asChild variant="ghost" size="sm"><Link href="/admin/manage/adminblogs">Read drafts</Link></Button>
+    </Panel>
   );
 }

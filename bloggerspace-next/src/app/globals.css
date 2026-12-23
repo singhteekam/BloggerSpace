@@ -92,7 +92,49 @@ a img, button img, [role="button"] img {
   --info-foreground: #0a0a0f;
 }
 
+/* The admin area: teal, calmer surfaces. :has() on the root also reaches dialogs and
+   menus, which render outside the shell. Public pages never match these rules. */
+:root:has([data-admin]) {
+  --background: #f7f9f9;
+  --foreground: #12201f;
+  --border: #dfe6e6;
+  --input: #cfdada;
+  --muted: #eef3f3;
+  --muted-foreground: #586968;
+  --primary: #167d7f;
+  --ring: #167d7f;
+  --chart: #008b95;
+  --success: #047857;
+  --warning: #a65407;
+}
+.dark:root:has([data-admin]) {
+  --background: #0c1213;
+  --foreground: #e2eae9;
+  --card: #131b1c;
+  --popover: #172021;
+  --border: #253233;
+  --input: #314142;
+  --muted: #1b2627;
+  --muted-foreground: #9db0af;
+  --primary: #5ec4c6;
+  --primary-foreground: #06201f;
+  --ring: #5ec4c6;
+  --chart: #00a9b3;
+  --success: #34d399;
+  --warning: #fbbf24;
+}
+.diff-removed [data-changed] { background: color-mix(in oklab, var(--destructive) 9%, transparent); }
+.diff-added [data-changed] { background: color-mix(in oklab, var(--success) 13%, transparent); }
+:root:has([data-admin]) .btn-gradient-border {
+  border: 1px solid var(--input);
+  background-image: none;
+  background-color: var(--card);
+  animation: none;
+}
+:root:has([data-admin]) .btn-gradient-border:hover { background-color: var(--muted); }
+
 @theme inline {
+  --color-chart: var(--chart);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

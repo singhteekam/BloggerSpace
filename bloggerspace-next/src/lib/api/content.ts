@@ -1,5 +1,6 @@
 import { isAxiosError } from "axios";
 import { api } from "./client";
+import type { AiReport, EditorialStatus } from "./editorial";
 import type { ContentOrigin } from "@/types/blog";
 
 // Typed client for /api/admin/content (server/routes/Admin/contentRoute.js).
@@ -20,6 +21,7 @@ export type ArticleRow = {
   words: number | null; codeBlocks: number | null; issues: Issue[]; similar: Similar[]; duplicate: boolean;
   analyzedAt: string | null; reviewedAt: string | null; improvedAt: string | null; approved: boolean;
   draft: "DRAFT" | "APPROVED" | null;
+  editorial: EditorialStatus; editorialNote: string; editorialAt: string | null; authorId: string;
 };
 
 export type Summary = {
@@ -37,7 +39,8 @@ export type Summary = {
 
 export type Filters = {
   search?: string; status?: string; classification?: string; category?: string; author?: string;
-  issue?: string; flag?: string; sort?: string; dir?: string; page?: number; limit?: number;
+  issue?: string; flag?: string; editorial?: string; wordsMin?: string; wordsMax?: string; viewsMin?: string; viewsMax?: string; since?: string; until?: string;
+  sort?: string; dir?: string; page?: number; limit?: number;
 };
 
 export type ScorePart = {
@@ -47,8 +50,8 @@ export type ScorePart = {
 export type RevisionState = "DRAFT" | "APPROVED" | "PUBLISHED" | "SUPERSEDED" | "SNAPSHOT";
 export type RevisionMeta = {
   _id: string; version: number; state: RevisionState;
-  source: "ORIGINAL" | "EXTERNAL_EDIT" | "EDITOR" | "IMPORT" | "ROLLBACK";
-  title: string; note: string; aiAssisted: boolean; createdAt: string; createdBy: string; publishedAt: string | null;
+  source: "ORIGINAL" | "EXTERNAL_EDIT" | "EDITOR" | "IMPORT" | "ROLLBACK" | "AI_WORKER";
+  title: string; ai: AiReport | null; note: string; aiAssisted: boolean; createdAt: string; createdBy: string; publishedAt: string | null;
   approval: { by: string; at: string; note: string } | null; isLive: boolean; stale: boolean;
 };
 
@@ -64,6 +67,7 @@ export type ArticleDetail = {
     notes: { text: string; byName: string; at: string }[]; reviewedAt: string | null;
     score: { parts: ScorePart[]; points: number; assessed: number; total: number | null };
     approval: { by: string; at: string; note: string; current: boolean } | null;
+    editorial: { status: EditorialStatus; at?: string; note?: string; mergeWith?: string };
   };
   signals: { words: number; codeBlocks: number; issues: Issue[]; similar: Similar[]; unavailableLinks: string[] };
   draft: (RevisionMeta & { html: string; category: string; tags: string[] }) | null;
@@ -138,7 +142,7 @@ export const contentApi = {
     api.post<Message>(`${ROOT}/revisions/${rid}/approve`, body).then((r) => r.data),
   publish: (rid: string, restore: boolean) => api.post<Message>(`${ROOT}/revisions/${rid}/publish`, { restore }).then((r) => r.data),
   rollback: (rid: string, note: string) => api.post<Message>(`${ROOT}/revisions/${rid}/rollback`, { note }).then((r) => r.data),
-  discardDraft: (rid: string) => api.post<Message>(`${ROOT}/revisions/${rid}/discard`, {}).then((r) => r.data),
+  discardDraft: (rid: string, note = "") => api.post<Message>(`${ROOT}/revisions/${rid}/discard`, { note }).then((r) => r.data),
 
   bulkPreview: (body: { action: "ARCHIVE" | "RESTORE"; ids?: string[]; undoOf?: string; plan?: ArchivePlan; reason: string }) =>
     api.post<BulkPreview>(`${ROOT}/bulk/preview`, body, LONG).then((r) => r.data),

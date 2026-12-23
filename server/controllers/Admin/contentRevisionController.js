@@ -75,10 +75,14 @@ const retireDrafts = (blogId, exceptVersion) =>
 
 const revisionMeta = (r, liveHash, names) => ({
   _id: r._id, version: r.version, state: r.state, source: r.source, title: r.title, note: r.note, aiAssisted: r.aiAssisted,
-  createdAt: r.createdAt, createdBy: names.get(String(r.createdBy)) ?? "Admin", publishedAt: r.publishedAt ?? null,
+  createdAt: r.createdAt, createdBy: r.source === "AI_WORKER" ? "Claude (editorial queue)" : names.get(String(r.createdBy)) ?? "Admin", ai: r.ai ?? null, publishedAt: r.publishedAt ?? null,
   approval: r.approval ? { ...r.approval, by: names.get(String(r.approval.by)) ?? "Admin" } : null,
   isLive: r.contentHash === liveHash, stale: ["DRAFT", "APPROVED"].includes(r.state) && r.baseHash !== liveHash,
 });
+
+// The editorial status is a note for editors and never changes who can see an article.
+const setEditorial = (blogId, fields) =>
+  ContentReview.findOneAndUpdate({ blog: blogId }, { $set: { editorial: { at: istNow(), ...fields } } }, { upsert: true });
 
 // ── Read ─────────────────────────────────────────────────────────────────────
 exports.detail = wrap("detail", async (req, res) => {
@@ -111,6 +115,7 @@ exports.detail = wrap("detail", async (req, res) => {
       classification: review?.classification ?? "REVIEW", source: review?.classificationSource ?? null, reason: review?.classificationReason ?? "",
       recommendedAction: review?.recommendedAction ?? "", mergeInto: review?.mergeInto ?? "", notes: [...(review?.notes ?? [])].reverse(),
       reviewedAt: review?.reviewedAt ?? null, score: summariseScore(review?.scores, signals.measured),
+      editorial: review?.editorial ?? { status: "NOT_STARTED" },
       approval: review?.approval ? { ...review.approval, by: names.get(String(review.approval.by)) ?? "Admin", current: review.approval.contentHash === liveHash } : null,
     },
     signals: { words: signals.words, codeBlocks: signals.codeBlocks, issues: signals.issues, similar, unavailableLinks: linked.filter((b) => !isPublic(b)).map((b) => b.slug) },
@@ -150,13 +155,13 @@ function checkDraft(html, { removed = [], before } = {}) {
 
 const cleanTags = (tags, fallback) => (Array.isArray(tags) ? [...new Set(tags.map((t) => text(t, 60)).filter(Boolean))].slice(0, 15) : fallback ?? []);
 
-async function addDraft({ blog, all, adminId, title, category, tags, html, note, aiAssisted, source }) {
+async function addDraft({ blog, all, adminId, title, category, tags, html, note, aiAssisted, source, ai }) {
   const snap = await snapshotLive(blog, all, adminId);
   const version = snap.all[0].version + 1;
   const doc = await BlogRevision.create({
     blog: blog._id, version, state: "DRAFT", source, title, category, tags,
     content: pack(html), contentHash: hashHtml(html), baseHash: snap.liveHash,
-    aiAssisted: Boolean(aiAssisted), note: text(note, 1000), createdBy: oid(adminId), createdAt: istNow(),
+    aiAssisted: Boolean(aiAssisted), note: text(note, 1000), createdBy: oid(adminId), createdAt: istNow(), ...(ai ? { ai } : {}),
   });
   await retireDrafts(blog._id, version);
   return { version, _id: doc?._id };
@@ -180,6 +185,8 @@ exports.saveDraft = wrap("saveDraft", async (req, res) => {
     // Once AI use is recorded on a line of drafts it stays recorded.
     html: clean, note, aiAssisted: req.body.aiAssisted === true || previous?.aiAssisted, source: "EDITOR",
   });
+  // A person has now worked on it, so whatever the queue reported is settled.
+  await setEditorial(blog._id, { status: "READY_FOR_REVIEW", note: "Edited by hand", by: oid(req.query.userId) });
   res.json({ message: `Draft saved as version ${saved.version}.`, version: saved.version, warnings: check.warnings });
 });
 
@@ -194,6 +201,7 @@ exports.approve = wrap("approve", async (req, res) => {
   const note = text(req.body?.note, 1000);
   if (note.length < 10) fail(400, "approval_note_required", "Write what you checked (at least 10 characters).");
   await BlogRevision.findByIdAndUpdate(rev._id, { $set: { state: "APPROVED", approval: { by: oid(req.query.userId), at: istNow(), note, checklist: Object.keys(CHECKLIST) } } });
+  await setEditorial(blog._id, { status: "APPROVED", note, by: oid(req.query.userId) });
   res.json({ message: `Version ${rev.version} approved. It is not public until you publish it.` });
 });
 
@@ -254,6 +262,8 @@ exports.discardDraft = wrap("discardDraft", async (req, res) => {
   const { rev } = await loadRevision(req.params.rid);
   if (!["DRAFT", "APPROVED"].includes(rev.state)) fail(409, "not_a_draft", "Only a draft can be set aside.");
   await BlogRevision.findByIdAndUpdate(rev._id, { $set: { state: "SUPERSEDED" } });
+  const why = text(req.body?.note, 1000);
+  if (["AI_WORKER"].includes(rev.source) || rev.state === "APPROVED") await setEditorial(rev.blog, { status: "NEEDS_ATTENTION", note: why ? `Draft rejected: ${why}` : "Draft rejected", by: oid(req.query.userId) });
   res.json({ message: "Draft set aside. It stays in the history." });
 });
 
@@ -392,3 +402,6 @@ async function importOne(item, { seen, openSlugs, dryRun, adminId }) {
   result.saved = true;
   return result;
 }
+
+// Shared with the editorial queue and with bulk publishing.
+exports.shared = { loadRevisions, snapshotLive, checkDraft, addDraft, cleanTags, goLive, setEditorial };

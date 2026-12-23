@@ -343,7 +343,7 @@ exports.bulkPreview = wrap("bulkPreview", async (req, res) => {
   }
   if (undoOf) {
     const earlier = isId(undoOf) ? await ContentBulkAction.findById(undoOf).lean() : null;
-    if (!earlier || earlier.action === action) return bad(res, "That bulk action cannot be undone this way.");
+    if (!earlier || earlier.action === action || earlier.action === "PUBLISH") return bad(res, "That bulk action cannot be undone this way.");
     wanted = earlier.items.filter((i) => i.state === "DONE").map((i) => String(i.blog));
   }
   if (!wanted.length || wanted.length > 5000) return bad(res, "Select at least one article.");
@@ -366,7 +366,7 @@ exports.bulkPreview = wrap("bulkPreview", async (req, res) => {
 exports.bulkApply = wrap("bulkApply", async (req, res) => {
   const { id } = req.params;
   const doc = isId(id) ? await ContentBulkAction.findById(id).lean() : null;
-  if (!doc) return bad(res, "Preview not found. Preview the change again.", "preview_missing", 404);
+  if (!doc || doc.action === "PUBLISH") return bad(res, "Preview not found. Preview the change again.", "preview_missing", 404);
   if (Number(req.body?.confirm) !== doc.items.length) return bad(res, `Type ${doc.items.length} to confirm.`, "confirmation_mismatch");
   if (doc.state === "PREVIEW" && istNow() - new Date(doc.createdAt) > PREVIEW_MINUTES * 60000) {
     return bad(res, "This preview is more than an hour old. Preview the change again.", "preview_expired", 409);
@@ -412,7 +412,7 @@ exports.bulkApply = wrap("bulkApply", async (req, res) => {
 });
 
 exports.bulkHistory = wrap("bulkHistory", async (_req, res) => {
-  const list = await ContentBulkAction.find({ state: { $ne: "PREVIEW" } }).sort({ createdAt: -1 }).limit(20).lean();
+  const list = await ContentBulkAction.find({ action: { $in: ["ARCHIVE", "RESTORE"] }, state: { $ne: "PREVIEW" } }).sort({ createdAt: -1 }).limit(20).lean();
   res.json(list.map((d) => ({
     _id: d._id, action: d.action, state: d.state, reason: d.reason, createdAt: d.createdAt, total: d.items.length,
     done: d.items.filter((i) => i.state === "DONE").length, failed: d.items.filter((i) => i.state === "FAILED").length,

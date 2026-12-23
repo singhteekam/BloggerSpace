@@ -24,6 +24,7 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
 | Frontend pages | `bloggerspace-next/src/app/**/page.tsx` (folder path = URL) |
 | Frontend ↔ backend bridge | `bloggerspace-next/src/lib/api/*.ts` |
 | UI components | `bloggerspace-next/src/components/{ui,blog,user,admin,editor,layout}` |
+| Admin menu and frame | `bloggerspace-next/src/components/admin/shell/` (`nav.ts` = menu) |
 | Caching windows | `bloggerspace-next/src/lib/constants/revalidate.ts` + ROUTES.md §8 |
 | Emails / template / unsubscribe | `server/services/mailer.js` (branded template) + `server/utils/notify.js` (recipient guard) + `server/utils/unsubscribe.js` (newsletter only) |
 | Security (CORS, rate limit, sanitiser, gates) | `server/app.js` + `server/middlewares/rateLimit.js` (+ ARCHITECTURE.md §4.8) |
@@ -31,7 +32,7 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
 ## Conventions that WILL bite you (read before editing)
 1. **Dates are stored in IST**, not UTC (`now + 330min` baked into a UTC instant). Frontend formats
    with `timeZone: "UTC"` (`src/lib/utils/html.ts` `formatDate`). **Exception:** analytics
-   (`Visitor`/`VisitorLog`) are true UTC.
+   (`Visitor`/`VisitorLog`) and the editorial queue (`Editorial*`) are true UTC.
 2. **Blog/community `content` is pako+base64 compressed.** Decompressed on read.
 3. **Admins are NOT in the `users` collection** (`admins` collection). So admin comment/reply ids
    don't populate from Users — `viewBlogComments` resolves authors against Users **then** Admins and
@@ -51,6 +52,8 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
    first. To take an article down use archive/restore, never discard (discard emails authors and takes
    gems back). ARCHITECTURE.md §4.9. Labels, drafts, versions and bulk archive live in
    `/admin/content-quality` (§4.9.1).
+   **AI Editorial Studio** (`/admin/ai-editorial`): a queue that lets Claude cloud tasks write private drafts. The worker
+   cannot publish and has no credentials of ours. Never add an API-key path. ARCHITECTURE.md §4.9.2.
 9. **Public API responses are an allow-list** (`server/utils/publicBlog.js`). Never `res.json()` a
    populated user or a raw blog from a public route.
 10. **404 vs 5xx, and no `loading.tsx`** above pages that can 404. AdSense script only through

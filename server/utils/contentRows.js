@@ -62,6 +62,8 @@ async function loadRows() {
       words: s?.words ?? null, codeBlocks: s?.codeBlocks ?? null, issues, links: s?.links ?? [],
       similar, duplicate: similar.some((x) => x.kind === "TEXT"),
       analyzedAt: s?.analyzedAt ?? null, reviewedAt: r?.reviewedAt ?? null, improvedAt: r?.improvedAt ?? null,
+      editorial: r?.editorial?.status ?? "NOT_STARTED", editorialNote: r?.editorial?.note ?? "", editorialAt: r?.editorial?.at ?? null,
+      authorId: u && u.status !== "DELETED" ? String(u._id) : "",
       approved: Boolean(r?.approval && r.approval.contentHash === s?.contentHash),
       draft: draftOf.has(String(b._id)) ? draftOf.get(String(b._id)).state : null,
     };
@@ -73,7 +75,14 @@ const list = (v) => (Array.isArray(v) ? v : String(v ?? "").split(",")).map((x) 
 function filterRows(rows, f = {}) {
   const q = String(f.search ?? "").trim().toLowerCase();
   const has = (key, value) => { const wanted = list(f[key]); return !wanted.length || wanted.includes(value); };
+  const from = (key) => (f[key] === undefined || f[key] === "" || Number.isNaN(Number(f[key])) ? null : Number(f[key]));
+  const inRange = (value, low, high) => (low === null || value >= low) && (high === null || value <= high);
+  const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) ? String(v) : null);
+  const [wordsMin, wordsMax, viewsMin, viewsMax, since, until] = [from("wordsMin"), from("wordsMax"), from("viewsMin"), from("viewsMax"), day(f.since), day(f.until)];
   return rows.filter((r) =>
+    has("editorial", r.editorial) &&
+    inRange(r.words ?? 0, wordsMin, wordsMax) && inRange(r.views, viewsMin, viewsMax) &&
+    (!since && !until || inRange(new Date(r.createdAt ?? 0).toISOString().slice(0, 10), since, until)) &&
     (!q || r.title.toLowerCase().includes(q) || r.slug.toLowerCase().includes(q) || String(r.blogId) === q) &&
     has("status", r.statusGroup) && has("classification", r.classification) &&
     // Category names may hold commas, so this one is a single exact value.

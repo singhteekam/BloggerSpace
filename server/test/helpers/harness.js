@@ -65,7 +65,10 @@ function test(value, cond) {
       if (op === "$in") return any((v) => arg.some((a) => same(a, v)));
       if (op === "$nin") return !any((v) => arg.some((a) => same(a, v)));
       if (op === "$ne") return !any((v) => same(v, arg));
-      if (op === "$gt") return any((v) => v > arg);
+      if (op === "$gt") return any((v) => v != null && v > arg);
+      if (op === "$gte") return any((v) => v != null && v >= arg);
+      if (op === "$lt") return any((v) => v != null && v < arg);
+      if (op === "$lte") return any((v) => v != null && v <= arg);
       if (op === "$regex") return any((v) => new RegExp(arg, cond.$options).test(v ?? ""));
       if (op === "$options") return true;
       throw new Error("fake db: unsupported operator " + op);
@@ -117,6 +120,17 @@ function applyPopulate(doc, where, select) {
   (Array.isArray(next) ? next : [next]).forEach((d) => applyPopulate(d, rest.join("."), select));
 }
 
+const inOrder = (list, order) => [...list].sort((a, b) => {
+  for (const [key, dir] of Object.entries(order)) if (a[key] > b[key] || a[key] < b[key]) return (a[key] > b[key] ? 1 : -1) * dir;
+  return 0;
+});
+// Partial unique indexes: at most one record with active: true (per article for jobs).
+const UNIQUE_ACTIVE = { EditorialJob: "blog", EditorialRun: "active" };
+function assertUnique(Model, doc) {
+  const key = UNIQUE_ACTIVE[Model.modelName];
+  if (key && doc.active === true && rows(Model).some((d) => d !== doc && d.active === true && same(d[key], doc[key]))) throw Object.assign(new Error("E11000 duplicate key"), { code: 11000 });
+}
+
 class FakeQuery {
   constructor(Model, filter, one) { Object.assign(this, { Model, filter, one, pops: [], n: Infinity, k: 0 }); }
   select(s) { this.sel = s; return this; }
@@ -128,8 +142,7 @@ class FakeQuery {
   async exec() {
     let list = rows(this.Model).filter((d) => matches(d, this.filter));
     if (this.order) {
-      const [[key, dir]] = Object.entries(this.order);
-      list = [...list].sort((a, b) => (a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : 0) * dir);
+      list = inOrder(list, this.order);
     }
     list = list.slice(this.k, this.k + this.n);
     if (this.one) list = list.slice(0, 1);
@@ -178,10 +191,15 @@ function installModel(Model) {
   Model.countDocuments = async (f) => rows(Model).filter((d) => matches(d, f)).length;
   Model.distinct = async (key, f) => [...new Map(rows(Model).filter((d) => matches(d, f)).flatMap((d) => d[key]).map((v) => [String(v), v])).values()];
   Model.findOneAndUpdate = (f, update, opts = {}) => {
-    let doc = rows(Model).find((d) => matches(d, f));
+    let doc = (opts.sort ? inOrder(rows(Model), opts.sort) : rows(Model)).find((d) => matches(d, f));
     const before = doc && structuredCloneSafe(doc);
     if (!doc && opts.upsert) rows(Model).push(doc = { _id: new mongoose.Types.ObjectId(), ...f });
-    if (doc) applyUpdate(doc, update);
+    if (doc) {
+      const next = structuredCloneSafe(doc);
+      applyUpdate(next, update);
+      assertUnique(Model, Object.assign(Object.create({}), next, { active: next.active && !(before?.active) ? true : undefined }));
+      applyUpdate(doc, update);
+    }
     const value = doc ? (opts.new ? structuredCloneSafe(doc) : before) : null;
     const q = { select: () => q, lean: () => q, populate: () => q, exec: async () => value, then: (a, b) => Promise.resolve(value).then(a, b) };
     return q;
@@ -192,10 +210,11 @@ function installModel(Model) {
     const list = rows(Model); const i = list.findIndex((d) => same(d._id, id?._id ?? id));
     return i < 0 ? null : list.splice(i, 1)[0];
   };
-  Model.create = async (d) => { const doc = { _id: new mongoose.Types.ObjectId(), ...structuredCloneSafe(d) }; rows(Model).push(doc); return doc; };
+  Model.create = async (d) => { const doc = { _id: new mongoose.Types.ObjectId(), ...structuredCloneSafe(d) }; assertUnique(Model, doc); rows(Model).push(doc); return doc; };
   Model.bulkWrite = async (ops) => { for (const { updateOne: u } of ops) await Model.findOneAndUpdate(u.filter, u.update, { upsert: u.upsert }); };
   Model.aggregate = async (stages) => {
     const list = rows(Model).filter((d) => matches(d, stages[0].$match));
+    if (stages[1]?.$project?.likes) return list.map((d) => ({ _id: d._id, likes: d.blogLikes?.length ?? 0, comments: d.comments?.length ?? 0 }));
     const total = list.reduce((s, d) => s + (d.blogScore ?? 0), 0);
     return list.length ? [{ _id: null, count: list.length, sum: total, best: Math.max(...list.map((d) => d.blogScore ?? 0)) }] : [];
   };
@@ -223,6 +242,10 @@ const models = {
   ContentReview: load("models/ContentReview.js"),
   BlogRevision: load("models/BlogRevision.js"),
   ContentBulkAction: load("models/ContentBulkAction.js"),
+  EditorialSettings: load("models/EditorialSettings.js"),
+  EditorialJob: load("models/EditorialJob.js"),
+  EditorialRun: load("models/EditorialRun.js"),
+  EditorialEvent: load("models/EditorialEvent.js"),
 };
 Object.values(models).forEach(installModel);
 Object.values(models).forEach((M) => {
@@ -291,6 +314,7 @@ function buildApp() {
   app.use("/api/admin", load("routes/Admin/adminRoute.js"));
   app.use("/api/reviewer", load("routes/Reviewer/reviewerRoute.js"));
   app.use("/api/community", load("routes/community.js"));
+  app.use("/api/editorial-worker", load("routes/editorialWorker.js"));
   app.use("/api/autowrite", load("middlewares/adminMiddleware.js"), load("routes/autoWriteBlogs.js"));
   return app;
 }
@@ -299,10 +323,10 @@ async function start() {
   const server = http.createServer(buildApp());
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const call = async (method, url, { auth, body } = {}) => {
+  const call = async (method, url, { auth, body, headers } = {}) => {
     const res = await fetch(base + url, {
       method,
-      headers: { "Content-Type": "application/json", ...(auth ? { Authorization: auth } : {}) },
+      headers: { "Content-Type": "application/json", ...(auth ? { Authorization: auth } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined,
     });
     const text = await res.text();

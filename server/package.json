@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node app.js",
     "test": "node --test --test-force-exit test/*.test.js",
-    "deploy": "firebase deploy --only functions:bloggerspacebackend2,functions:dailyTrendingNotification"
+    "deploy": "firebase deploy --only functions:bloggerspacebackend2,functions:dailyTrendingNotification,functions:editorialQueueTick"
   },
   "engines": {
     "node": "22"
