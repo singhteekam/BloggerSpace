@@ -324,6 +324,7 @@ dashboard ─▶ API ─▶ EditorialJob (queue) ─▶ start a Claude cloud tas
 - **Dates here are true UTC**, like analytics. The dashboard formats them in the visitor's zone.
 - **Bulk publishing** (`/admin/publish`) is separate: only approved drafts, preview, typed count, 5 per request, undo.
   Nothing calls it automatically, whatever AdSense decides.
+- **Running it** (connect, pilot, failures, rollback): `docs/EDITORIAL-OPERATIONS.md`.
 
 ### 4.10 HTTP statuses, ads and SEO rules
 - **Missing means 404, broken means 5xx.** `src/lib/api/public-fetch.ts` returns `null` only for a
