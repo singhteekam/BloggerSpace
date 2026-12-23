@@ -440,20 +440,22 @@ non-cache-HIT). Migrating off Vercel: see [`bloggerspace-next/DEPLOYMENT.md`](bl
 | ISR Reads | 360K | 1M | ok |
 
 ### 8.2 Caching model (route-segment ISR + on-demand revalidation)
-Time-based windows are the cost lever. **They never delay edits** — the backend fires
+Firebase App Hosting has its own CDN, which on-demand revalidation **cannot** clear. It keeps a page
+for the shortest window of its data, so content data uses **5 minutes** (`REVALIDATE.CONTENT`). An edit
+or archive is visible at the latest on the second visit after that. Inside Next, the backend fires
 on-demand `revalidatePath` (via `POST /api/revalidate`, §6.x) on publish/edit/discard/
-follow/review, purging the affected page instantly. Windows only govern *untouched* pages.
+follow/review, purging the affected page. A new rollout clears the CDN at once.
 
 | Route | Render | Window | Notes |
 |---|---|---|---|
-| `/blogs/[slug]` | ISR | **7d** | primary SEO surface (~2000 pages); edits purge on-demand |
-| `/` (home) | ISR | 24h (data) | latest articles + counts; refreshed by the `blog-index` tag when an article changes; recommended is client-rendered |
+| `/blogs/[slug]` | ISR | 5 min (data) | primary SEO surface ; edits purge on-demand |
+| `/` (home) | ISR | 5 min (data) | latest articles + counts; refreshed by the `blog-index` tag when an article changes; recommended is client-rendered |
 | `opengraph-image` (per blog) | ISR | **7d** | cached, served from CDN (was dynamic → regenerated per crawl) |
-| `/user/[username]` | ISR (fetch) | 24h | first page; follow/edit purge on-demand |
-| `sitemap.xml` | ISR (fetch) | 24h | auto-regenerates daily — **this is the live sitemap** Google crawls |
+| `/user/[username]` | ISR (fetch) | 5 min | first page; follow/edit purge on-demand |
+| `sitemap.xml` | ISR (fetch) | 5 min | regenerates on demand and by time — **this is the live sitemap** Google crawls |
 | `/blogs` (listing) | **dynamic** (`force-dynamic`) | — | reads `searchParams` (filters/search) → can't ISR; kept SSR for SEO; paginated (6/page) |
 
-**Where windows live:** fetch-level ones (`PROFILE`, `SITEMAP`) are the single source of
+**Where windows live:** fetch-level ones (`CONTENT`, `PROFILE`, `SITEMAP`) are the single source of
 truth in [`src/lib/constants/revalidate.ts`](bloggerspace-next/src/lib/constants/revalidate.ts).
 Route-level ones (`BLOG_DETAIL`, `HOME`, `OG_IMAGE`) **must be literals** in their page files
 (Next 16 rejects an imported constant for `export const revalidate`) — that file documents

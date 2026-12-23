@@ -213,8 +213,9 @@ Admins live in the `admins` collection, so an admin's comment/reply id never pop
 frontend re-fetches comments after posting (so a fresh admin reply appears immediately).
 
 ### 4.5 ISR caching + on-demand revalidation (cost control)
-Blog/home/OG pages are ISR-cached (7 days); `/blogs` listing is `force-dynamic` (reads
-searchParams). Edits never wait for the cache — backend actions call `revalidate()` to purge the
+OG images are ISR-cached for 7 days, content pages for 5 minutes, because the CDN of Firebase App
+Hosting keeps its copy that long and cannot be purged on demand. `/blogs` is `force-dynamic` (reads
+searchParams). Backend actions call `revalidate()` to purge the
 exact pages that changed. Data shared by many pages carries a tag (`CACHE_TAGS`): `blog-index`
 (listings, home, sitemap) expires on every article change; `blog-lists` (Related/Trending inside every
 article) expires only on archive/restore. **Live counters** (views, followers) are client-fetched from the backend

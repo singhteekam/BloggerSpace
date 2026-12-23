@@ -23,11 +23,12 @@ import { formatDate, htmlToText, readingTime, wrapTables } from "@/lib/utils/htm
 import { articleAuthorName, articleJsonLd, breadcrumbJsonLd } from "@/lib/utils/json-ld";
 import { siteConfig } from "@/lib/constants/site";
 
-// ISR window for blog pages = 7 days (604800s).
+// ISR window for blog pages = 7 days (604800s), lowered in practice by the 5-minute window
+// of the article data.
 // NOTE: Next 16 requires this route-segment value to be a LITERAL, so it can't be
 // imported. Keep it in sync with REVALIDATE.BLOG_DETAIL in lib/constants/revalidate.ts
-// (the reference table). Edits/publishes reflect instantly via on-demand
-// revalidation; this long window only governs untouched pages → low ISR writes.
+// (the reference table). Edits/publishes purge the page
+// on demand; the hosting CDN follows within that data window.
 export const revalidate = 604800;
 
 type Props = { params: Promise<{ slug: string }> };

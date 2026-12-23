@@ -17,7 +17,7 @@ import { LatestArticlesSection } from "./_sections/latest-articles-section";
 import { RecommendedSection } from "./_sections/recommended-section";
 import { PushCtaSection } from "./_sections/push-cta-section";
 
-// Home shell ISR window = 7 days (604800s), lowered in practice by the 24h window of
+// Home shell ISR window = 7 days (604800s), lowered in practice by the 5-minute window of
 // the article data it shows. That data carries the "blog-index" tag, so a publish,
 // edit or archive refreshes this page. Per-user blocks are client-rendered.
 // NOTE: Next 16 needs this to be a LITERAL — keep in sync with REVALIDATE.HOME in

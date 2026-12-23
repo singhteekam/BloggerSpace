@@ -7,16 +7,19 @@
 //     ships the fresh HTML from origin → CDN).
 //   • Shorter window → fresher background data, but more writes + origin transfer.
 //
-// These windows do NOT delay content edits: the backend fires on-demand
+// The effective window of a page is the SHORTEST one of its route and its fetches.
+//
+// Inside Next these windows do not delay content edits: the backend fires on-demand
 // revalidation (revalidatePath via /api/revalidate) on publish / edit / discard /
-// follow / review, which purges the affected page IMMEDIATELY. So a long window
-// only controls how often an UNTOUCHED page refreshes on its own.
+// follow / review, which purges the affected page IMMEDIATELY. The hosting CDN is not
+// purged by that, see `CDN` below.
 //
 // ── TWO KINDS OF WINDOWS ─────────────────────────────────────────────────────
 // 1) FETCH-LEVEL (imported below, single source of truth): set on `fetch(..., {
 //    next: { revalidate } })`. Change them HERE and they take effect everywhere.
 //      → PROFILE  (used in lib/api/user.ts → fetchPublicProfile)
 //      → SITEMAP  (used in app/sitemap.ts)
+//      → CONTENT  (used in lib/api/blogs.ts and lib/api/reviews.ts)
 //
 // 2) ROUTE-LEVEL (`export const revalidate` in a page): Next 16 requires these to
 //    be a LITERAL number — an imported constant is rejected ("Invalid segment
@@ -29,21 +32,27 @@
 
 const DAY = 86400; // 24h, in seconds
 
+// Firebase App Hosting puts a CDN in front of the site. It keeps a page for this long, and
+// on-demand revalidation cannot clear it: with a 24h window, archived articles, the homepage
+// and the sitemap stayed old for a day. So everything a visitor or crawler sees uses this.
+const CDN = 300; // 5 minutes, in seconds
+
 export const REVALIDATE = {
   // ── FETCH-LEVEL — imported & live (change here, applies everywhere) ──────────
 
   /**
    * Public author profile `/user/[username]` first page (fetchPublicProfile).
-   * 24h. Follow/unfollow + profile edits purge it on-demand, so this is only a
-   * fallback. The author's blog list pages in further client-side.
+   * The author's blog list pages in further client-side.
    */
-  PROFILE: DAY,
+  PROFILE: CDN,
+
+  /** Articles, listings, counts and reviews (lib/api/blogs.ts, lib/api/reviews.ts). */
+  CONTENT: CDN,
 
   /**
-   * `sitemap.xml` data fetches (all blog slugs / authors / community). 24h keeps
-   * the sitemap current for crawlers without refetching the whole DB per request.
+   * `sitemap.xml` data fetches (all blog slugs / authors / community).
    */
-  SITEMAP: DAY,
+  SITEMAP: CDN,
 
   // ── ROUTE-LEVEL — reference only (edit the LITERAL in the page file too) ─────
 

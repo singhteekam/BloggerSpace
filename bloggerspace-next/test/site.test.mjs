@@ -143,6 +143,15 @@ test("AI use is disclosed where it was recorded", async () => {
   assert.doesNotMatch(await html("/blogs/published-1"), /drafted with an AI tool/);
 });
 
+test("the hosting CDN may keep content for minutes only", async () => {
+  // On-demand revalidation cannot clear that CDN, so a long window would keep archived articles visible.
+  for (const path of ["/", "/blogs/published-1", "/user/testauthor"]) {
+    const header = (await fetch(ORIGIN + path)).headers.get("cache-control") ?? "";
+    const seconds = Number(/s-maxage=(\d+)/.exec(header)?.[1] ?? 0);
+    assert.ok(seconds <= 300, `${path}: ${header}`);
+  }
+});
+
 test("archive and restore reach every cached page", async () => {
   const revalidate = (secret = "test-secret") =>
     fetch(`${ORIGIN}/api/revalidate`, {

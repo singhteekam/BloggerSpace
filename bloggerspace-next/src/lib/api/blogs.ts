@@ -1,6 +1,6 @@
 import type { Blog, BlogListResponse } from "@/types/blog";
 import { api } from "./client";
-import { CACHE_TAGS } from "@/lib/constants/revalidate";
+import { CACHE_TAGS, REVALIDATE } from "@/lib/constants/revalidate";
 import { getOrNull, getOrThrow, pathParam } from "./public-fetch";
 
 export type RecommendedResponse = { personalized: boolean; blogs: Blog[] };
@@ -13,10 +13,9 @@ export async function fetchRecommendedBlogs(userId?: string): Promise<Recommende
   return res.data;
 }
 export const BLOGS_PER_PAGE = 6;
-const DAY = 86400;
 
-const INDEX_CACHE = { revalidate: DAY, tags: [CACHE_TAGS.BLOG_INDEX] };
-const LISTS_CACHE = { revalidate: DAY, tags: [CACHE_TAGS.BLOG_LISTS] };
+const INDEX_CACHE = { revalidate: REVALIDATE.CONTENT, tags: [CACHE_TAGS.BLOG_INDEX] };
+const LISTS_CACHE = { revalidate: REVALIDATE.CONTENT, tags: [CACHE_TAGS.BLOG_LISTS] };
 
 // ── Page data ────────────────────────────────────────────────────────────────
 // These throw when the backend is unavailable. The page must not present an
@@ -71,7 +70,7 @@ export function fetchBlogBySlug(
 ): Promise<{ blog: Blog; alreadyLiked: boolean } | null> {
   const key = pathParam(slug);
   return getOrNull(`/api/blogs/${key}`, {
-    revalidate: DAY,
+    revalidate: REVALIDATE.CONTENT,
     tags: [CACHE_TAGS.blog(key)],
   });
 }
@@ -136,7 +135,7 @@ export async function fetchCommunityPostCount(): Promise<number> {
   try {
     const data = await getOrThrow<{ total?: number }>(
       "/api/community/communityposts?page=1&limit=1",
-      { revalidate: DAY },
+      { revalidate: REVALIDATE.CONTENT },
     );
     return data.total ?? 0;
   } catch {

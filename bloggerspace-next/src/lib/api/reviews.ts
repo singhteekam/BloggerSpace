@@ -1,4 +1,5 @@
 import { api } from "./client";
+import { REVALIDATE } from "@/lib/constants/revalidate";
 
 const BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000";
 
@@ -38,7 +39,7 @@ export async function fetchApprovedReviews(
   try {
     const res = await fetch(
       `${BASE}/api/reviews/approved?page=${page}&limit=${limit}`,
-      { next: { revalidate: 86400 } },
+      { next: { revalidate: REVALIDATE.CONTENT } },
     );
     if (!res.ok) return { reviews: [], total: 0, pages: 0 };
     return await res.json();
