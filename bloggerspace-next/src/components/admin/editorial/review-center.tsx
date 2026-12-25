@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useStored } from "@/hooks/use-stored";
 import { apiMessage, contentApi, type ArticleDetail } from "@/lib/api/content";
-import { editorialApi, timeAgo, type Decision, type ReviewGroup } from "@/lib/api/editorial";
+import { editorialApi, timeAgo, type Decision, type ReviewGroup, type ReviewNeed } from "@/lib/api/editorial";
 import { cn } from "@/lib/utils/cn";
 import { Chips, Pager, useAction, useStudioNav } from "./context";
 import { ImproveDialog } from "./improve-dialog";
@@ -30,6 +30,8 @@ const GROUPS: [ReviewGroup, string, string][] = [
   ["ready", "Ready", "No draft is ready at the moment."], ["partial", "Partial", "No partially improved draft is waiting."], ["technical", "Technical", "No draft needs a technical review."],
   ["author", "Author", "No blog waits for its author."], ["overlap", "Overlaps", "No duplicate or merge candidate was found so far."], ["approved", "Approved", "No approved draft is waiting for publication."],
 ];
+const NEEDS: [ReviewNeed | "", string][] = [["", "All"], ["questions", "Open questions"], ["evidence", "Missing evidence"], ["clear", "Nothing open"], ["priority", "High priority"], ["new", "New blogs"]];
+const filterClass = "h-11 min-w-0 flex-1 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none";
 type Place = { blog: string; title: string; version: number; y: number };
 const NO_PLACE: Place | null = null;
 
@@ -41,12 +43,16 @@ export function ReviewCenter({ query, state }: PanelProps) {
   const page = Math.max(1, Number(params.get("page")) || 1);
   const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 350);
-  const list = useQuery({ queryKey: ["editorial", "review", group, search, page], queryFn: ({ signal }) => editorialApi.review({ group, search, page }, signal), placeholderData: keepPreviousData, staleTime: 20_000 });
+  const [need, category, sort] = [params.get("need") ?? "", params.get("category") ?? "", params.get("sort") ?? ""];
+  const list = useQuery({ queryKey: ["editorial", "review", group, search, page, need, category, sort], queryFn: ({ signal }) => editorialApi.review({ group, search, page, need, category, sort }, signal), placeholderData: keepPreviousData, staleTime: 20_000 });
   const [place] = useStored<Place | null>("bs-review-place", NO_PLACE);
   // The order is kept while reading: a decided draft leaves the list, but Next still works.
   const [trail, setTrail] = useState<string[]>([]);
-  const to = (next: { blog?: string; group?: ReviewGroup; page?: number }, push = true) => {
+  const to = (next: { blog?: string; group?: ReviewGroup; page?: number; need?: string; category?: string; sort?: string }, push = true) => {
     const p = new URLSearchParams();
+    // Another group begins without the filters of the last one, except for the order.
+    const kept = { need: next.group ? "" : need, category: next.group ? "" : category, sort, ...next };
+    for (const k of ["need", "category", "sort"] as const) if (kept[k]) p.set(k, kept[k]);
     if ((next.group ?? group) !== "ready") p.set("group", next.group ?? group);
     if ((next.page ?? 1) > 1) p.set("page", String(next.page));
     if (next.blog) p.set("blog", next.blog);
@@ -66,17 +72,23 @@ export function ReviewCenter({ query, state }: PanelProps) {
       <Chips label="Groups" value={group} onChange={(g) => to({ group: g }, false)} options={GROUPS.map(([g, l]) => [g, l, counts?.[g]] as const)} />
       {resume && page === 1 && <button type="button" onClick={() => { setTrail(list.data!.ids); to({ blog: resume.blog }); }} className="flex w-full items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 px-4 py-3 text-left text-sm"><span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">Continue where you stopped</span><span className="block break-words font-medium">{resume.title}</span></span><ChevronRight className="size-4 shrink-0 text-primary" /></button>}
       <div className="relative lg:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input type="search" aria-label="Search drafts" value={text} onChange={(e) => { setText(e.target.value); if (page > 1) to({}, false); }} placeholder="Search drafts" className="h-11 pl-9 text-sm" /></div>
+      <div className="grid grid-cols-2 gap-2 lg:max-w-2xl lg:grid-cols-3">
+        <select aria-label="Order" className={cn(filterClass, "col-span-2 lg:order-last lg:col-span-1")} value={sort} onChange={(e) => to({ sort: e.target.value }, false)}><option value="">Open questions first</option><option value="topic">Grouped by subject</option></select>
+        <select aria-label="What is open" className={filterClass} value={need} onChange={(e) => to({ need: e.target.value }, false)}>{NEEDS.map(([k, l]) => <option key={k} value={k}>{l}{k && list.data ? ` (${list.data.needs[k]})` : ""}</option>)}</select>
+        <select aria-label="Subject" className={filterClass} value={category} onChange={(e) => to({ category: e.target.value }, false)}><option value="">Every subject</option>{(list.data?.categories ?? []).map((c) => <option key={c.name} value={c.name}>{c.name} ({c.count})</option>)}</select>
+      </div>
       {list.error && !list.data ? <ErrorBox message={apiMessage(list.error)} retry={() => list.refetch()} /> : !list.data ? <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)}</div>
         : !rows.length ? <Empty>{search ? "No draft matches this search." : GROUPS.find(([g]) => g === group)![2]}{others > 0 && ` ${others} ${others === 1 ? "waits" : "wait"} in the other groups above.`}</Empty> : (
           <ul className={cn("divide-y divide-border overflow-hidden rounded-xl border border-border bg-card transition-opacity", list.isPlaceholderData && "opacity-60")}>
-            {rows.map((r) => (
+            {rows.map((r, i) => (
               <li key={r._id}>
+                {sort === "topic" && r.category !== rows[i - 1]?.category && <h2 className="border-b border-border bg-muted px-4 py-2 text-xs font-medium">{r.category || "No category"}</h2>}
                 <button type="button" onClick={() => { setTrail(list.data!.ids); to({ blog: r._id, page }); }} className="flex w-full items-start gap-3 px-4 py-3 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none">
                   {r.readAt || r.draft === "APPROVED" ? <CheckCircle2 aria-label="Read" className="mt-0.5 size-4 shrink-0 text-success" /> : <Circle aria-label="Not read" className="mt-0.5 size-4 shrink-0 text-primary" />}
                   <span className="min-w-0 flex-1 space-y-1">
                     <span className={cn("block break-words leading-snug", !r.readAt && "font-medium")}>{r.title}</span>
                     {r.note && <span className="line-clamp-2 break-words text-xs text-muted-foreground">{r.note}</span>}
-                    <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"><EditorialBadge value={r.editorial} />{r.scheduledAt && <Badge variant="success">Scheduled</Badge>}{r.category}, {num(r.views)} views{r.at && `, ${timeAgo(r.at)}`}</span>
+                    <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"><EditorialBadge value={r.editorial} />{r.scheduledAt && <Badge variant="success">Scheduled</Badge>}{r.isNew && <Badge variant="outline">New blog</Badge>}{r.highStakes && <Badge variant="destructive">Needs a qualified person</Badge>}{r.questions > 0 && <Badge variant="warning">{r.questions} open {r.questions === 1 ? "point" : "points"}</Badge>}{r.evidence > 0 && <Badge variant="warning">{r.evidence} not proven</Badge>}{r.priority > 0 && <Badge variant="outline">High priority</Badge>}{r.category}, {num(r.views)} views{r.at && `, ${timeAgo(r.at)}`}</span>
                   </span>
                   <ChevronRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 </button>

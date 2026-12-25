@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { CircleAlert, FlaskConical, BookOpenCheck, CircleDashed } from "lucide-react";
+import { Calculator, CircleAlert, FlaskConical, BookOpenCheck, CircleDashed } from "lucide-react";
 import { EditorialBadge, Panel } from "@/components/admin/kit";
 import { studioHref } from "@/lib/api/editorial";
 import type { ArticleDetail } from "@/lib/api/content";
 import { readingMinutes, wordCount } from "./compare-view";
 
-const METHOD = { RUN: [FlaskConical, "Ran it"], DOCS: [BookOpenCheck, "Read in the documentation"], NOT_RUN: [CircleDashed, "Not run"] } as const;
+const METHOD = { RUN: [FlaskConical, "Ran it"], DOCS: [BookOpenCheck, "Read at the source"], CALCULATED: [Calculator, "Worked out again"], NOT_RUN: [CircleDashed, "Not run"] } as const;
+const SUPPORT = { SUPPORTED: "Supported", UNCERTAIN: "Not confirmed", CHANGING: "May change", HIGH_STAKES: "Needs a qualified person" } as const;
 const OUTCOME: Record<string, string> = {
   IMPROVED: "Claude considers this complete.", PARTIAL: "Better, but something important is still open.", TECHNICAL_REVIEW: "Someone who knows this subject has to confirm it.", AUTHOR_CONFIRMATION: "Only the author can confirm some facts.",
   MERGE: "Claude suggests moving the useful part into another blog.",
@@ -43,12 +44,15 @@ export function AiPanel({ data }: { data: ArticleDetail }) {
             {[...ai.concerns, ...ai.warnings, ...ai.authorQuestions].length > 0 && (
               <div className="space-y-3 rounded-lg bg-warning/10 p-3"><p className="flex items-center gap-2 text-sm font-medium"><CircleAlert aria-hidden="true" className="size-4 text-warning" /> Look at this before you approve</p>{list("Still uncertain", ai.concerns)}{list("Automatic checks", ai.warnings)}{list("Questions for the author", ai.authorQuestions)}</div>
             )}
-            <details className="group" open={wide}><summary className="cursor-pointer text-sm font-medium text-primary">{[[ai.changes.length, "change"], [ai.checks.length, "check"], [ai.sources.length, "reference"]].map(([n, w]) => `${n} ${w}${n === 1 ? "" : "s"}`).join(", ")}</summary>
+            {ai.usedNotes && <p className="rounded-lg bg-muted px-3 py-2.5 text-sm">Personal parts of this text come from your notes or answers. Check that they still say what you meant.</p>}
+            {(ai.visuals ?? []).length > 0 && <div><h3 className="text-sm font-medium">Pictures drawn from data</h3><ul className="mt-1.5 space-y-1.5 text-sm">{ai.visuals!.map((v) => <li key={v.id} className="break-words">{v.title || v.id}<span className="block text-muted-foreground">{v.shown ? `In the draft. Compare it with the text.${v.problems.length ? ` ${v.problems.join(" ")}` : ""}` : `Left out: ${v.problems.join(" ")}`}</span></li>)}</ul></div>}
+            <details className="group" open={wide}><summary className="cursor-pointer text-sm font-medium text-primary">{[[ai.changes.length, "change"], [ai.checks.length, "check"], [ai.claims?.length ?? 0, "claim"], [ai.sources.length, "reference"]].map(([n, w]) => `${n} ${w}${n === 1 ? "" : "s"}`).join(", ")}</summary>
             <div className="mt-4 grid gap-5 lg:grid-cols-2">
               {ai.changes.length > 0 && <div><h3 className="text-sm font-medium">Changes and reasons</h3><ul className="mt-1.5 space-y-2 text-sm">{ai.changes.map((c) => <li key={c.what} className="break-words">{c.what}<span className="block text-muted-foreground">{c.why}</span></li>)}</ul></div>}
               {ai.checks.length > 0 && <div><h3 className="text-sm font-medium">Code and facts checked</h3><ul className="mt-1.5 space-y-2 text-sm">{ai.checks.map((c, i) => { const [Icon, label] = METHOD[c.method] ?? METHOD.NOT_RUN; return <li key={i} className="flex gap-2"><Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 break-words">{c.what}<span className="block text-muted-foreground">{label}{c.result && `: ${c.result}`}</span></span></li>; })}</ul></div>}
+              {(ai.claims ?? []).length > 0 && <div><h3 className="text-sm font-medium">Claims and what supports them</h3><ul className="mt-1.5 space-y-2 text-sm">{ai.claims!.map((c, i) => <li key={i} className="break-words">{c.claim}<span className="block text-muted-foreground"><span className={c.status === "SUPPORTED" ? "" : "font-medium text-foreground"}>{SUPPORT[c.status]}</span>{c.support && <>: {/^https?:/.test(c.support) ? <a href={c.support} target="_blank" rel="noreferrer nofollow" className="break-all text-primary underline underline-offset-2">{c.support}</a> : c.support}</>}</span></li>)}</ul></div>}
               {ai.quality.length > 0 && <div><h3 className="text-sm font-medium">Observations</h3><dl className="mt-1.5 space-y-2 text-sm">{ai.quality.map((q) => <div key={q.aspect}><dt>{q.aspect}</dt><dd className="break-words text-muted-foreground">{q.note}</dd></div>)}</dl></div>}
-              {ai.sources.length > 0 && <div><h3 className="text-sm font-medium">References</h3><ul className="mt-1.5 space-y-1 text-sm">{ai.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer nofollow" className="break-words text-primary underline underline-offset-2">{s.title || s.url}</a></li>)}</ul></div>}
+              {ai.sources.length > 0 && <div><h3 className="text-sm font-medium">References</h3><ul className="mt-1.5 space-y-1 text-sm">{ai.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer nofollow" className="break-words text-primary underline underline-offset-2">{s.title || s.url}</a>{s.date && <span className="text-muted-foreground"> ({s.date})</span>}</li>)}</ul></div>}
               {(ai.seoTitle || ai.metaDescription) && (
                 <div><h3 className="text-sm font-medium">Search preview</h3>
                   <div className="mt-1.5 max-w-xl rounded-lg border border-border p-3"><p className="break-all text-xs text-muted-foreground">singhteekam.in › blogs › {article.slug}</p><p className="mt-0.5 text-lg leading-snug text-info">{ai.seoTitle || draft.title}</p><p className="mt-0.5 text-sm text-muted-foreground">{ai.metaDescription}</p></div>

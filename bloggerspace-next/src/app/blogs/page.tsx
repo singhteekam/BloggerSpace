@@ -44,11 +44,11 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const base = pageMetadata({
     title: page > 1 ? `Browse Articles – Page ${page}` : "Browse Articles",
     description:
-      "Browse articles on technology, programming, careers, and ideas published on BloggerSpace by Teekam Singh and its community of writers.",
+      "Browse articles on BloggerSpace by Teekam Singh and its community of writers. Search, or filter by category and tag.",
     // Every page is its own canonical: pointing page 2 at page 1 hides the
     // articles that are only linked from page 2.
     path: params ? `/blogs?${params}` : "/blogs",
-    keywords: ["browse blogs", "tech blogs", "programming blogs", "career blogs", "latest blog posts"],
+    keywords: ["browse blogs", "latest blog posts", "blogs by category", "blogs by topic"],
   });
 
   // Search and filter views re-list the same articles. They stay crawlable
@@ -96,7 +96,7 @@ export default async function BlogsPage({ searchParams }: Props) {
           Browse blogs
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Articles on technology, careers, and ideas from the BloggerSpace community.
+          Articles from BloggerSpace and its community. Search, or pick a category or tag.
         </p>
       </div>
 

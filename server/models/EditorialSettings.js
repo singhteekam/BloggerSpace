@@ -33,14 +33,15 @@ const editorialSettingsSchema = new mongoose.Schema({
   stateNote: { type: String, default: "" },
   preset: { type: String, default: "BALANCED" },
   options: { type: mongoose.Schema.Types.Mixed, default: {} },
-  batchSize: { type: Number, default: 5 },
-  autoTarget: { type: Boolean, default: true }, // remaining articles ÷ remaining days
-  dailyTarget: { type: Number, default: 79 },
+  batchSize: { type: Number, default: 5 }, // most blogs in one cloud run
   order: { type: String, enum: ["VIEWS", "NEWEST", "IMPROVE_FIRST"], default: "VIEWS" },
   timezone: { type: String, default: "Asia/Kolkata" },
-  hours: { type: new mongoose.Schema({ from: Number, to: Number }, { _id: false }), default: { from: 0, to: 24 } },
-  weekends: { type: Boolean, default: true },
+  // The campaign: Indian time slots on chosen weekdays. See utils/campaignPlan.js.
   campaignDays: { type: Number, default: 15 },
+  slots: { type: [String], default: undefined },
+  weekdays: { type: [Number], default: undefined }, // 0 = Sunday
+  dailyCap: { type: Number }, // never exceeded, not even to catch up
+  startNow: { type: Boolean, default: false }, // one extra portion right after Start
   duplicatesFirst: { type: Boolean, default: true }, // settle likely duplicates before rewriting anything
   campaignStartedAt: Date, // may lie in the future: automation waits for it
   pauseAfterRun: { type: Boolean, default: false },

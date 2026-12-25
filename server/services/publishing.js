@@ -3,6 +3,7 @@
 // this exact version, and the article has not changed since. The improvement queue never
 // calls this file.
 const mongoose = require("mongoose");
+const Admin = require("../models/Admin");
 const Blog = require("../models/Blog");
 const ContentReview = require("../models/ContentReview");
 const BlogRevision = require("../models/BlogRevision");
@@ -13,21 +14,27 @@ const { unpack, hashHtml } = require("../utils/contentHtml");
 const { istNow } = require("../utils/blogLifecycle");
 const { isLocked, assertPublishingOpen } = require("../utils/publishingLock");
 const { revalidate } = require("../utils/revalidate");
+const { MINUTE, dayOf, atTime, addDays, weekday } = require("../utils/indianTime");
+const { PUBLIC_STATUSES } = require("../utils/publicBlog");
 const queue = require("./editorialQueue");
 
-const MINUTE = 60000;
-const IST = 330 * MINUTE;
 const MISSED = 12 * 60 * MINUTE; // an entry this late is not published on its own any more
 const DEFAULTS = { locked: true, automation: false, perDay: 5, maxPerDay: 5, times: ["09:00", "11:30", "14:00", "17:00", "20:00"], weekdays: [0, 1, 2, 3, 4, 5, 6], minGap: 60, spreadCategories: true, spreadAuthors: true };
 const config = (s) => ({ ...DEFAULTS, ...(s?.publishing ?? {}), locked: isLocked(s) });
 
-// Calendar days and times of the plan are Indian time.
-const dayOf = (at) => new Date(+new Date(at) + IST).toISOString().slice(0, 10);
-const atTime = (day, time) => new Date(+new Date(`${day}T${time}:00.000Z`) - IST);
-const addDays = (day, n) => new Date(+new Date(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
-const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay();
-
 const refresh = (slugs) => revalidate({ slugs, paths: ["/", "/blogs", "/adminblogs", "/sitemap.xml"], tags: ["blog-lists"] });
+
+// The approval belongs to one exact text with its pictures. Anything else is not approved.
+const visualIds = (rev) => (rev.ai?.visuals ?? []).filter((v) => v.shown).map((v) => v.id).join("|");
+function approvalProblem(rev) {
+  if (rev?.state !== "APPROVED" || !rev.approval?.by) return "The draft is not approved any more.";
+  const hash = hashHtml(unpack(rev.content));
+  if (hash !== rev.contentHash || hash !== (rev.approval.contentHash ?? rev.contentHash)) return "The text is not the one that was approved. Read and approve it again.";
+  if (rev.approval.visuals && rev.approval.visuals.join("|") !== visualIds(rev)) return "The pictures are not the ones that were approved. Read and approve it again.";
+  return "";
+}
+// Another public blog on the same address would hide one of the two.
+const addressTaken = async (blog) => Boolean(await Blog.findOne({ slug: blog.slug, status: { $in: PUBLIC_STATUSES }, _id: { $ne: blog._id } }).select("_id").lean());
 
 // Everything is read and checked again here, because a preview or plan may be days old.
 async function publishOne({ blogId, revisionId, adminId }) {
@@ -36,7 +43,10 @@ async function publishOne({ blogId, revisionId, adminId }) {
   const [blog, rev] = await Promise.all([
     Blog.findById(blogId).select("blogId slug title category tags content status authorDetails contentOrigin archive reviewedBy").lean(), BlogRevision.findById(revisionId).lean(),
   ]);
-  if (rev?.state !== "APPROVED" || !rev.approval?.by) throw new Error("The draft is not approved any more.");
+  if (!(await Admin.findById(adminId).select("_id").lean())) throw new Error("The admin account behind this does not exist any more.");
+  const problem = approvalProblem(rev);
+  if (problem) throw new Error(problem);
+  if (blog && (await addressTaken(blog))) throw new Error("Another public blog uses this address now.");
   if (!blog || rev.baseHash !== hashHtml(unpack(blog.content))) throw new Error("The blog changed after the preview.");
   const { at } = await shared.goLive({ blog, rev, adminId, note: rev.approval.note, restore: true });
   await BlogRevision.findByIdAndUpdate(rev._id, { $set: { state: "PUBLISHED", publishedAt: at } });
@@ -45,6 +55,8 @@ async function publishOne({ blogId, revisionId, adminId }) {
   await PublishingSlot.updateMany({ blog: blog._id, state: "SCHEDULED" }, { $set: { state: "PUBLISHED", finishedAt: new Date() }, $unset: { active: 1 } });
   return blog;
 }
+
+const missedBefore = (c, now = Date.now()) => new Date(Math.max(now - MISSED, +new Date(c.changedAt ?? 0)));
 
 // Called by the scheduler. Does nothing unless the owner has unlocked publishing AND
 // switched its automation on.
@@ -61,7 +73,12 @@ async function publishDue(now = Date.now()) {
   const today = dayOf(now);
   const doneToday = await PublishingSlot.countDocuments({ state: "PUBLISHED", finishedAt: { $gte: atTime(today, "00:00") } });
   if (doneToday >= c.maxPerDay) return { publishing: "daily limit reached" };
-  const due = await PublishingSlot.find({ state: "SCHEDULED", at: { $lte: new Date(now), $gt: new Date(now - MISSED) } }).sort({ at: 1 }).limit(Math.min(3, c.maxPerDay - doneToday)).lean();
+  // One per check, and never closer together than the owner allowed.
+  const [last] = await PublishingSlot.find({ state: "PUBLISHED" }).sort({ finishedAt: -1 }).limit(1).select("finishedAt").lean();
+  if (last && now - new Date(last.finishedAt) < (c.minGap - 10) * MINUTE) return { publishing: "waiting for the gap between two blogs" };
+  // What came due while publishing was locked or switched off stays where it is until the
+  // owner gives it a new time. Unlocking never lets a pile of old entries out.
+  const due = await PublishingSlot.find({ state: "SCHEDULED", at: { $lte: new Date(now), $gt: missedBefore(c, now) } }).sort({ at: 1 }).limit(1).lean();
   let done = 0;
   for (const slot of due) {
     const mine = await PublishingSlot.findOneAndUpdate({ _id: slot._id, state: "SCHEDULED" }, { $set: { state: "PUBLISHING", claimedAt: new Date(now) } }, { new: true }).lean();
@@ -69,6 +86,7 @@ async function publishDue(now = Date.now()) {
     const adminId = String(slot.createdBy);
     try {
       const before = await Blog.findById(slot.blog).select("slug content status archive").lean();
+      if (before && slot.redirectTo !== undefined && (before.archive?.redirectTo ?? "") !== slot.redirectTo) throw new Error("The redirect of this blog was changed after it was planned. Plan it again.");
       const blog = await publishOne({ blogId: slot.blog, revisionId: slot.revision, adminId });
       const record = await ContentBulkAction.create({
         action: "PUBLISH", state: "DONE", reason: "Published by the plan", createdBy: slot.createdBy, createdAt: istNow(), finishedAt: istNow(),
@@ -121,4 +139,4 @@ function propose(blogs, { startDate, perDay, maxPerDay, times, weekdays, minGap,
   return { items: items.map((x) => ({ ...x, at: new Date(x.at).toISOString() })), unplaced: left.length };
 }
 
-module.exports = { config, dayOf, atTime, addDays, publishOne, publishDue, cancelSlots, propose, refresh, MISSED };
+module.exports = { config, dayOf, atTime, addDays, publishOne, publishDue, cancelSlots, propose, refresh, missedBefore, approvalProblem, addressTaken, visualIds };

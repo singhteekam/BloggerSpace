@@ -6,6 +6,7 @@ const pako = require("pako");
 process.env.EDITORIAL_TOKEN_KEY = "ab".repeat(32);
 const { models, rows, seed, start, tokenFor, pack, sideEffects, SECRET } = require("./helpers/harness");
 const queue = require("../services/editorialQueue");
+const scheduler = require("../services/editorialScheduler");
 
 const TOKEN = "sk-ant-oat01-FAKE-START-TOKEN-MUST-NOT-LEAK";
 const URL_OK = "https://api.anthropic.com/v1/claude_code/routines/trig_01ABCDEFGHJKLMNOP/fire";
@@ -38,7 +39,7 @@ const worker = (path, body = {}, t = ticket()) => api.call("POST", "/api/editori
 const good = (over = {}) => ({
   outcome: "IMPROVED", title: "Why a closure keeps the old value", summary: "Rewrote the explanation around one concrete bug and ran the sample.",
   markdown: `The counter prints 3 three times, because all callbacks share one variable.\n\n## What happens\n\n${LONG}\n\n\`\`\`js\nconst a = 1;\nconsole.log(a);\n\`\`\``,
-  changes: [{ what: "New opening", why: "The old one had no problem to solve" }], checks: [{ what: "Sample", result: "1", method: "RUN" }], sources: [{ title: "MDN", url: "https://developer.mozilla.org/" }], ...over,
+  changes: [{ what: "New opening", why: "The old one had no problem to solve" }], checks: [{ what: "Sample", result: "1", method: "RUN" }], sources: [{ title: "MDN", url: "https://developer.mozilla.org/" }], editorialCheck: true, ...over,
 });
 const startOne = async (over) => { const b = archived(over); await connect(); await admin("POST", "/jobs", { ids: [String(b._id)], startNow: true }); return b; };
 
@@ -148,35 +149,38 @@ test("a lost run gives its article back, failures stop after three tries, and a 
   assert.equal(job().state, "QUEUED", "no article is lost when Claude refuses");
 });
 
-test("the schedule starts nothing while paused, outside hours or after the daily target, and completes on its own", async () => {
+test("the schedule starts nothing while paused or after the daily limit, and completes on its own", async () => {
   const list = [archived({ blogViews: 1 }), archived({ blogViews: 90 }), archived({ blogViews: 50 })];
   s.blog({}); // a public article is never taken by the campaign
   await connect();
-  assert.deepEqual(await queue.tick(), { idle: "paused" });
-  await admin("PATCH", "/settings", { batchSize: 2, autoTarget: false, dailyTarget: 2 });
-  await admin("POST", "/control/start");
-  const hour = queue.localTime("Asia/Kolkata").hour;
-  await admin("PATCH", "/settings", { hours: { from: (hour + 2) % 24, to: (hour + 3) % 24 } });
-  assert.deepEqual(await queue.tick(), { idle: "outside working hours" });
-  await admin("PATCH", "/settings", { hours: { from: 0, to: 24 } });
+  assert.deepEqual(await scheduler.tick(), { idle: "paused" });
+  assert.equal((await admin("POST", "/control/start")).status, 409, "a few blogs have to be tried first");
+  rows(models.EditorialRun).push({ _id: "p", preset: "BALANCED", state: "FINISHED", done: 1 });
+  await admin("PATCH", "/settings", { dailyCap: 2, slots: ["00:00"], campaignDays: 2 });
+  await admin("POST", "/control/start", { at: "SLOT" });
+  assert.deepEqual(await scheduler.tick(), { idle: "campaign has not begun" }, "the only start time of today is over");
   assert.equal(fired.length, 0);
-  assert.equal((await queue.tick()).ok, true);
-  assert.deepEqual(await queue.tick(), { idle: "run in progress" });
+  await admin("POST", "/control/start", { at: "NOW" });
+  assert.equal((await scheduler.tick()).ok, true);
+  assert.deepEqual(await scheduler.tick(), { idle: "run in progress" });
   const seen = [];
   for (let n; (n = (await worker("/next")).json.job);) { seen.push(n.article.slug); await worker(`/jobs/${n.id}/result`, good({ outcome: "UNSUITABLE", title: undefined })); }
   assert.deepEqual(seen, [list[1].slug, list[2].slug], "most viewed first, and no more than the target");
   await worker("/finish");
-  assert.deepEqual(await queue.tick(), { idle: "daily target reached" });
-  await admin("PATCH", "/settings", { dailyTarget: 50 });
-  await queue.tick();
+  assert.deepEqual(await scheduler.tick(), { idle: "next slot has not come" });
+  await admin("PATCH", "/settings", { dailyCap: 50, campaignDays: 1 });
+  await admin("POST", "/control/start", { at: "NOW", restart: true });
+  await scheduler.tick();
   await admin("POST", "/control/pause");
   assert.equal((await worker("/next")).json.job, null, "pause also stops a running schedule");
   await worker("/finish");
+  assert.deepEqual(await scheduler.tick(), { idle: "paused" });
   await admin("POST", "/control/resume");
-  await queue.tick();
+  await scheduler.tick();
   await worker(`/jobs/${(await worker("/next")).json.job.id}/result`, good({ outcome: "UNSUITABLE" }));
   await worker("/finish");
-  assert.deepEqual(await queue.tick(), { idle: "completed" });
+  await admin("POST", "/control/resume", { at: "NOW" });
+  assert.deepEqual(await scheduler.tick(), { idle: "completed" });
   const st = (await admin("GET", "/state")).json;
   assert.equal(st.settings.state, "COMPLETED");
   assert.deepEqual([st.progress.total, st.progress.remaining, st.progress.unsuitable], [3, 0, 3]);

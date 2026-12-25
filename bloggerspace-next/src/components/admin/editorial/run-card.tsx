@@ -1,41 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert, ExternalLink, Loader2, Pause, Play, RotateCcw, Square, StopCircle } from "lucide-react";
+import { CircleAlert, ExternalLink, Loader2, Pause, Play, RotateCcw, Sparkles, Square, StopCircle } from "lucide-react";
 import { Meter, num, Panel } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { duration, editorialApi, formatDay, formatTime, timeAgo, type Live, type StudioState } from "@/lib/api/editorial";
+import { duration, editorialApi, formatTime, timeAgo, type Live, type StudioState } from "@/lib/api/editorial";
 import { cn } from "@/lib/utils/cn";
+import { BatchCard, blogs, RunDialog, type RunRequest } from "./batches";
+import { StartDialog } from "./campaign";
 import { SureButton, TabLink, useAction, useNow } from "./context";
 
 const MINUTE = 60_000;
 
 /** What is happening right now, what went wrong last, and the buttons to start and stop. */
 export function RunCard({ live, state }: { live: Live; state: StudioState }) {
-  const run = useAction(editorialApi.run);
   const retry = useAction(editorialApi.retryRun);
   const test = useAction(editorialApi.testRun);
   const control = useAction(editorialApi.control);
   const [starting, setStarting] = useState(false);
-  const busy = run.isPending || retry.isPending || test.isPending || control.isPending;
+  const [asking, setAsking] = useState<RunRequest | null>(null);
+  const busy = retry.isPending || test.isPending || control.isPending;
   const waiting = live.queue.queued;
-  const count = Math.min(waiting, state.settings.batchSize, 10);
   const on = live.state === "RUNNING";
   const failed = !live.run && live.lastRun?.state === "FAILED" ? live.lastRun : null;
   const canStart = state.presets.some((p) => p.available);
-  const resumes = Boolean(live.campaignStartedAt) && live.status !== "COMPLETED";
+  const mine = live.batches.filter((b) => b.state !== "PREPARING" || b.total > 0);
+  const { next } = live;
 
   if (live.run) return <Running live={live} />;
   return (
     <Panel className="space-y-4">
       <div aria-live="polite">
-        <p className="text-lg font-semibold leading-snug">{live.status === "WAITING" ? "Waiting before the next try" : live.status === "COMPLETED" ? "Campaign finished" : waiting ? `${num(waiting)} ${waiting === 1 ? "blog is" : "blogs are"} waiting` : on ? "Automation is on" : "Nothing is running"}</p>
+        <p className="text-lg font-semibold leading-snug">{live.status === "WAITING" ? "Waiting before the next try" : live.status === "COMPLETED" ? "Campaign finished" : mine.some((b) => b.state === "ACTIVE" && b.kind !== "CAMPAIGN") ? "Between two groups" : waiting ? `${num(waiting)} ${waiting === 1 ? "blog is" : "blogs are"} waiting` : on ? "Automation is on" : "Nothing is running"}</p>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          {live.stateNote && !failed ? live.stateNote : on
-            ? live.nextStartAt && +new Date(live.nextStartAt) > +new Date(live.now) + 11 * MINUTE ? `The next run can start on ${formatTime(live.nextStartAt)}.` : "The next run starts within ten minutes if there is work left for today."
-            : waiting ? "Automation is off. You can run them by hand: no other blog is added." : "Automation is off. Add blogs, or start the campaign when you are ready."}
+          {live.stateNote && !failed ? `${live.stateNote} ` : ""}{next.reason}{next.startsAt && <> Next start: <b className="whitespace-nowrap font-medium text-foreground">about {formatTime(next.startsAt)}</b>.</>}
         </p>
       </div>
       {failed && (
@@ -49,14 +47,17 @@ export function RunCard({ live, state }: { live: Live; state: StudioState }) {
           </div>
         </div>
       )}
+      {mine.length > 0 && <div className="divide-y divide-border rounded-lg border border-border px-3 *:py-3">{mine.map((b) => <BatchCard key={b._id} batch={b} live={live} />)}</div>}
       <div className="grid gap-2 sm:flex sm:flex-wrap">
-        <Button className="sm:min-w-44" variant={failed && waiting ? "outline" : "default"} disabled={busy || !waiting || !canStart} onClick={() => run.mutate({})}>{run.isPending ? <Loader2 className="animate-spin" /> : <Play />} {waiting ? `Run ${count} now` : "Run now"}</Button>
+        {state.waiting > 0 && <Button variant={failed ? "outline" : "default"} disabled={busy || !canStart} onClick={() => setAsking({ scope: "WAITING", count: Math.min(50, state.waiting) })}><Play /> Run {blogs(Math.min(50, state.waiting))}</Button>}
+        <Button variant={state.waiting || failed ? "outline" : "default"} disabled={busy || !canStart || !state.eligible} onClick={() => setAsking({ scope: "NEXT" })}><Sparkles /> Improve next blogs</Button>
         {on ? (
           <Button variant="outline" disabled={busy} onClick={() => control.mutate("pause")}><Pause /> Pause automation</Button>
-        ) : <Button variant="outline" disabled={busy || !canStart} onClick={() => (resumes ? control.mutate("resume") : setStarting(true))}>{resumes ? "Resume automation" : "Start campaign…"}</Button>}
+        ) : <Button variant="outline" disabled={busy || !canStart} onClick={() => (live.canResume ? control.mutate("resume") : setStarting(true))}>{live.canResume ? "Resume campaign" : "Start campaign…"}</Button>}
       </div>
       {!canStart && <p className="text-sm">Claude is not connected yet. <TabLink to="connections" className="font-medium text-primary underline underline-offset-2">Open Connections</TabLink></p>}
-      {canStart && !waiting && !on && <p className="text-xs text-muted-foreground">Run now starts blogs that already wait in the <TabLink to="queue" className="font-medium text-primary underline underline-offset-2">Work Queue</TabLink>. It never adds any.</p>}
+      <p className="text-xs text-muted-foreground">Last check {timeAgo(live.schedulerAt)}{next.nextCheckAt ? `, next about ${formatTime(next.nextCheckAt)}` : ", time of the next one unknown"}. {next.slotAt ? `Next campaign time: ${formatTime(next.slotAt)}.` : "No campaign time is set."}</p>
+      {asking && <RunDialog request={asking} state={state} onClose={() => setAsking(null)} />}
       {starting && <StartDialog state={state} onClose={() => setStarting(false)} />}
     </Panel>
   );
@@ -84,41 +85,19 @@ function Running({ live }: { live: Live }) {
         </p>
       </div>
       {!test && met && (
-        <div className="space-y-1.5"><Meter value={run.done} max={run.jobLimit} label="Blogs finished in this batch" />
-          <p className="text-xs text-muted-foreground">{run.done} finished, {run.drafts} {run.drafts === 1 ? "draft" : "drafts"} saved{run.failed ? `, ${run.failed} failed` : ""}. Running for {duration(since)}, last contact {timeAgo(run.lastContactAt)}.</p></div>
+        <div className="space-y-1.5"><Meter value={run.done} max={run.jobLimit} label="Blogs finished in this cloud run" />
+          <p className="text-xs text-muted-foreground">{run.done} finished in this cloud run, {run.drafts} {run.drafts === 1 ? "draft" : "drafts"} saved{run.failed ? `, ${run.failed} failed` : ""}. Running for {duration(since)}, last contact {timeAgo(run.lastContactAt)}.</p></div>
       )}
+      {live.batches.filter((b) => b.kind !== "CAMPAIGN" || b.total > run.jobLimit).map((b) => <div key={b._id} className="rounded-lg border border-border p-3"><BatchCard batch={b} live={live} /></div>)}
       {late && <p className="rounded-lg bg-warning/10 p-3 text-sm">{met ? "Claude has been silent for a while. It may still be working on a long blog." : "This takes longer than usual. The cloud environment may not allow the site's address. You can end the run and try again: no blog is lost."}</p>}
       <div className="grid grid-cols-2 gap-2 *:min-w-0 sm:flex sm:flex-wrap">
         {!test && met && !run.stopRequested && <Button variant="outline" disabled={control.isPending} onClick={() => control.mutate("stopRun")}><Square /> <span className="truncate">Stop after this blog</span></Button>}
         {run.stopRequested && <p className="self-center text-sm text-muted-foreground">Stops after this blog.</p>}
-        {live.state === "RUNNING" && !live.pauseAfterRun && <Button variant="outline" disabled={control.isPending} onClick={() => control.mutate("pauseAfterBatch")}><Pause /> <span className="truncate">Pause after batch</span></Button>}
-        {live.pauseAfterRun && <p className="self-center text-sm text-muted-foreground">Automation pauses after this batch.</p>}
+        {live.state === "RUNNING" && !live.pauseAfterRun && <Button variant="outline" disabled={control.isPending} onClick={() => control.mutate("pauseAfterBatch")}><Pause /> <span className="truncate">Pause after run</span></Button>}
+        {live.pauseAfterRun && <p className="self-center text-sm text-muted-foreground">The campaign pauses after this run.</p>}
         <SureButton variant={late ? "default" : "outline"} sure="End it now" pending={control.isPending} onSure={() => control.mutate("endRun")}><StopCircle /> End run</SureButton>
         {run.sessionUrl && <Button asChild variant="outline"><a href={run.sessionUrl} target="_blank" rel="noreferrer">Watch live <ExternalLink /></a></Button>}
       </div>
     </Panel>
-  );
-}
-
-/** The only place that starts the campaign clock. */
-function StartDialog({ state, onClose }: { state: StudioState; onClose: () => void }) {
-  const [today] = useState(() => new Date(Date.now() + 330 * MINUTE).toISOString().slice(0, 10)); // the campaign counts Indian days
-  const [startDate, setDate] = useState(today);
-  const { settings: s, campaign: c } = state;
-  const start = useAction(() => editorialApi.control("start", { startDate }), onClose);
-  const preset = state.presets.find((p) => p.id === s.preset)!;
-  const end = new Date(+new Date(`${startDate || today}T00:00:00+05:30`) + (s.campaignDays - 1) * 86_400_000);
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Start the improvement campaign?</DialogTitle><DialogDescription>Claude then works through the archived blogs batch by batch until you pause it. It writes private drafts only and publishes nothing.</DialogDescription></DialogHeader>
-        <dl className="grid grid-cols-2 gap-3 text-sm">
-          {([["Blogs left", num(c.remaining)], ["Length", `${s.campaignDays} days, to ${formatDay(end.toISOString())}`], ["Needed per day", num(Math.ceil(c.remaining / s.campaignDays))], ["Preset", `${preset.label}: ${preset.model}, ${preset.effort}`]] as const).map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd>{v}</dd></div>)}
-        </dl>
-        <label className="block space-y-1.5 text-sm font-medium">First day<Input type="date" min={today} value={startDate} onChange={(e) => setDate(e.target.value)} className="h-11 rounded-lg" /></label>
-        <p className="text-sm text-muted-foreground">{c.ceiling ? `At the measured time per blog, up to ${num(c.ceiling)} a day would fit into your working hours. ` : "How many a day are realistic is not known before the first blogs are finished. "}Your Claude plan limit can stop work earlier; it then waits and goes on by itself. No extra usage is bought.</p>
-        <DialogFooter><Button variant="ghost" onClick={onClose}>Not yet</Button><Button disabled={start.isPending || !startDate} onClick={() => start.mutate(undefined)}>{start.isPending && <Loader2 className="animate-spin" />} Start campaign</Button></DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

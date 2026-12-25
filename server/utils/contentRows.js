@@ -12,6 +12,10 @@ const { summariseScore } = require("./contentScore");
 
 const GROUPS = { PUBLISHED: "PUBLISHED", ADMIN_PUBLISHED: "PUBLISHED", ARCHIVED: "ARCHIVED", DRAFT: "DRAFT", ADMIN_DRAFT: "DRAFT", DISCARD_QUEUE: "DISCARDED", ADMIN_DISCARDED: "DISCARDED" };
 const statusGroup = (status) => GROUPS[status] ?? "IN_REVIEW";
+// The site was once meant for software only, and a rule held back everything else. Such a
+// label says nothing about quality, so it is shown as "judge again". Nothing is restored.
+const OLD_SUBJECT_RULE = /outside software development/i;
+const needsReassessing = (r) => r?.classification === "HOLD" && r.classificationSource !== "ADMIN" && OLD_SUBJECT_RULE.test(r.classificationReason ?? "");
 const isPublic = (row) => PUBLIC_STATUSES.includes(row.status);
 
 const DEFAULT_ACTION = {
@@ -28,7 +32,7 @@ const scheduledSlots = () => PublishingSlot.find({ active: true }).select("blog 
 async function loadLightRows() {
   const [blogs, reviews, drafts, slots] = await Promise.all([
     Blog.find({ status: { $ne: "DRAFT" } }).select("slug title category authorDetails status createdAt blogViews").lean(),
-    ContentReview.find({}).select("blog classification editorial campaign improvedAt signals.similar").lean(),
+    ContentReview.find({}).select("blog classification classificationSource classificationReason editorial campaign improvedAt signals.similar").lean(),
     BlogRevision.find({ state: { $in: ["DRAFT", "APPROVED"] } }).select("blog state source read").lean(),
     scheduledSlots(),
   ]);
@@ -41,7 +45,7 @@ async function loadLightRows() {
     const similar = r?.signals?.similar ?? [];
     return {
       _id: id, slug: b.slug, title: b.title, category: b.category ?? "", authorId: b.authorDetails ? String(b.authorDetails) : "", status: b.status, statusGroup: statusGroup(b.status), createdAt: b.createdAt, views: b.blogViews ?? 0,
-      classification: r?.classification ?? "REVIEW", similar, duplicate: similar.some((x) => x.kind === "TEXT"),
+      reassess: needsReassessing(r), classification: r?.classification ?? "REVIEW", similar, duplicate: similar.some((x) => x.kind === "TEXT"),
       editorial: r?.editorial?.status ?? "NOT_STARTED", editorialNote: r?.editorial?.note ?? "", editorialAt: r?.editorial?.at ?? null, improvedAt: r?.improvedAt ?? null,
       excluded: Boolean(r?.campaign?.excluded), priority: r?.campaign?.priority ?? 0, preset: r?.campaign?.preset ?? "",
       draft: d?.state ?? null, draftBy: d?.source ?? "", readAt: d?.read?.at ?? null, scheduledAt: slotOf.get(id)?.at ?? null,
@@ -86,8 +90,8 @@ async function loadRows() {
       status: b.status, statusGroup: statusGroup(b.status),
       createdAt: b.createdAt, lastUpdatedAt: b.lastUpdatedAt, views: b.blogViews ?? 0,
       contentOrigin: b.contentOrigin ?? null, archive: b.archive ?? null,
-      classification, classificationSource: r?.classificationSource ?? null, classificationReason: r?.classificationReason ?? "",
-      recommendedAction: r?.recommendedAction || DEFAULT_ACTION[classification], mergeInto: r?.mergeInto ?? "",
+      classification, classificationSource: r?.classificationSource ?? null, classificationReason: r?.classificationReason ?? "", reassess: needsReassessing(r),
+      recommendedAction: needsReassessing(r) ? "Judge again: held back only because of its subject. Every subject is welcome now" : r?.recommendedAction || DEFAULT_ACTION[classification], mergeInto: r?.mergeInto ?? "",
       score: score.total, scorePoints: score.points, scoreAssessed: score.assessed,
       words: s?.words ?? null, codeBlocks: s?.codeBlocks ?? null, issues, links: s?.links ?? [],
       similar, duplicate: similar.some((x) => x.kind === "TEXT"),
@@ -126,7 +130,7 @@ function filterRows(rows, f = {}) {
       (f.flag === "improved" && Boolean(r.improvedAt)) || (f.flag === "draft" && Boolean(r.draft)) ||
       (f.flag === "ai" && Boolean(r.contentOrigin)) || (f.flag === "unread" && r.classificationSource !== "ADMIN") ||
       (f.flag === "unanalysed" && !r.analyzedAt) || (f.flag === "read" && Boolean(r.draft && r.readAt)) ||
-      (f.flag === "scheduled" && Boolean(r.scheduledAt)) || (f.flag === "excluded" && r.excluded) || (f.flag === "priority" && r.priority > 0) ||
+      (f.flag === "scheduled" && Boolean(r.scheduledAt)) || (f.flag === "reassess" && r.reassess) || (f.flag === "excluded" && r.excluded) || (f.flag === "priority" && r.priority > 0) ||
       (f.flag === "overlap" && (r.duplicate || r.classification === "MERGE" || ["MERGE_SUGGESTED", "DUPLICATE"].includes(r.editorial)))));
 }
 

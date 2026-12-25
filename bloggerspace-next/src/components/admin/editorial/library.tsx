@@ -100,7 +100,7 @@ export function Library({ query, state }: PanelProps) {
   const c = summary.data?.cards;
   const views = [
     ["", "All", summary.data && c!.total - summary.data.privateDrafts], ["status=ARCHIVED&editorial=NOT_STARTED", "Pending", state.progress.pending], ["status=PUBLISHED", "Published", c?.published], ["status=ARCHIVED", "Archived", c?.archived],
-    ["flag=draft", "With a draft", undefined], ["flag=overlap", "Duplicates and merges", undefined], ["editorial=TECHNICAL_REVIEW", "Technical review", state.progress.technicalReview], ["flag=ai", "AI-assisted", undefined], ["flag=priority", "Prioritised", undefined], ["flag=excluded", "Left out", state.progress.excluded],
+    ["flag=draft", "With a draft", undefined], ["flag=overlap", "Duplicates and merges", undefined], ["editorial=TECHNICAL_REVIEW", "Technical review", state.progress.technicalReview], ["flag=ai", "AI-assisted", undefined], ["flag=priority", "Prioritised", undefined], ["flag=excluded", "Left out", state.progress.excluded], ["flag=reassess", "Judge again", state.reassess],
   ] as const;
   const plain = new URLSearchParams(Object.entries(filters) as [string, string][]).toString();
   const view = views.find(([q]) => q === plain)?.[0] ?? "-";
@@ -112,7 +112,7 @@ export function Library({ query, state }: PanelProps) {
   return (
     <div className="space-y-3">
       <Chips label="Quick views" value={view} onChange={open} options={views} />
-      {summary.data && summary.data.unanalysed > 0 && <p className="rounded-xl bg-warning/10 px-4 py-3 text-sm">{summary.data.unanalysed} blogs have not been analysed yet. Choose Analyse in the menu. It reads blogs and changes none.</p>}
+      {summary.data && summary.data.unanalysed > 0 && <p className="rounded-xl bg-warning/10 px-4 py-3 text-sm">{summary.data.unanalysed} {summary.data.unanalysed === 1 ? "blog has" : "blogs have"} not been analysed yet. Choose Analyse in the menu. It reads blogs and changes none.</p>}
 
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1 lg:max-w-sm">

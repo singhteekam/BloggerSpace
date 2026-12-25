@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 const shareTitle = `${siteConfig.fullName} — ${siteConfig.tagline}`;
 const shareDescription =
-  "Read and write articles on technology, careers, and ideas. Community submissions are reviewed before they are published.";
+  "Share what you've learned, where you've been, or how you solved a problem. Write about any subject you know well.";
 
 export const metadata: Metadata = {
   title: shareTitle,

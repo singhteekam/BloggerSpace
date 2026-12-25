@@ -44,7 +44,7 @@ export function PresetPicker({ presets, value, onChange }: { presets: Preset[]; 
 
 export function OptionFields({ options, choices, onChange }: { options: Options; choices: StudioState["choices"]; onChange: (o: Options) => void }) {
   const set = (key: string, value: string | number | boolean) => onChange({ ...options, [key]: value });
-  const labels = { style: "Writing style", language: "Language", length: "Length", audience: "Audience" } as const;
+  const labels = { style: "Writing style", language: "Language", length: "Length", audience: "Audience", visual: "Visuals" } as const;
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -54,7 +54,7 @@ export function OptionFields({ options, choices, onChange }: { options: Options;
       <div className="grid gap-x-4 sm:grid-cols-2">{Object.entries(choices.flags).map(([k, l]) => <Check key={k} label={l} checked={Boolean(options[k])} onChange={(v) => set(k, v)} />)}</div>
       <div className="space-y-1.5">
         <Label htmlFor="ownerNote">Extra instructions</Label>
-        <Textarea id="ownerNote" rows={3} maxLength={1500} value={String(options.note ?? "")} onChange={(e) => set("note", e.target.value)} placeholder="For example: prefer Express examples over plain Node.js." />
+        <Textarea id="ownerNote" rows={3} maxLength={1500} value={String(options.note ?? "")} onChange={(e) => set("note", e.target.value)} placeholder="For example: add prices in rupees and say when they were checked." />
         <p className="text-xs text-muted-foreground">They change how a blog is written. They cannot give Claude more access.</p>
       </div>
     </div>

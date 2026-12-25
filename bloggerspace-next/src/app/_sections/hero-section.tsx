@@ -42,8 +42,8 @@ export function HeroSection({ totalBlogs }: { totalBlogs: number }) {
 
         <FadeIn delay={0.3}>
           <p className="max-w-xl text-balance text-base leading-7 text-muted-foreground sm:text-lg">
-            {siteConfig.name} is a place to read and write about technology, careers, and ideas.
-            Community articles are reviewed before they are published.
+            Share what you&apos;ve learned, where you&apos;ve been, or how you solved a problem. Write
+            about any subject you know well.
           </p>
         </FadeIn>
 

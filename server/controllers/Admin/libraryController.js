@@ -25,19 +25,37 @@ const GROUPS = {
   overlap: (r) => ["MERGE_SUGGESTED", "DUPLICATE"].includes(r.editorial) && r.statusGroup === "ARCHIVED",
   approved: (r) => r.draft === "APPROVED",
 };
+// Open points of the waiting drafts. Only short fields, never a text.
+async function openPoints() {
+  const list = await BlogRevision.find({ state: { $in: ["DRAFT", "APPROVED"] } }).select("blog source ai.concerns ai.authorQuestions ai.checks ai.claims ai.sources ai.visuals ai.action").lean();
+  return new Map(list.map((d) => {
+    const ai = d.ai ?? {};
+    const unproven = (ai.claims ?? []).filter((c) => c.status !== "SUPPORTED").length + (ai.checks ?? []).filter((c) => c.method === "NOT_RUN").length;
+    return [String(d.blog), { questions: (ai.concerns ?? []).length + (ai.authorQuestions ?? []).length, evidence: unproven, highStakes: (ai.claims ?? []).some((c) => c.status === "HIGH_STAKES"), sources: (ai.sources ?? []).length, visuals: (ai.visuals ?? []).filter((v) => v.shown).length, isNew: ai.action === "NEW_BLOG" }];
+  }));
+}
+const NONE = { questions: 0, evidence: 0, highStakes: false, sources: 0, visuals: 0, isNew: false };
+const NEEDS = { questions: (r) => r.questions > 0, evidence: (r) => r.evidence > 0, clear: (r) => !r.questions && !r.evidence, priority: (r) => r.priority > 0, new: (r) => r.isNew };
 exports.reviewList = wrap("reviewList", async (req, res) => {
-  const rows = await loadLightRows();
+  const [light, points] = await Promise.all([loadLightRows(), openPoints()]);
+  const rows = light.map((r) => ({ ...r, ...(r.draft ? points.get(r._id) ?? NONE : NONE) }));
   const group = Object.hasOwn(GROUPS, req.query.group) ? req.query.group : "ready";
   const q = text(req.query.search, 100).toLowerCase();
-  const list = rows.filter((r) => GROUPS[group](r) && (!q || r.title.toLowerCase().includes(q) || r.slug.includes(q)))
-    // Unread first, then the ones that have waited longest.
-    .sort((a, b) => Number(Boolean(a.readAt)) - Number(Boolean(b.readAt)) || new Date(a.editorialAt ?? 0) - new Date(b.editorialAt ?? 0));
+  const inGroup = rows.filter(GROUPS[group]);
+  const need = Object.hasOwn(NEEDS, req.query.need) ? NEEDS[req.query.need] : () => true;
+  const category = text(req.query.category, 80);
+  const list = inGroup.filter((r) => need(r) && (!category || (r.category || "No category") === category) && (!q || r.title.toLowerCase().includes(q) || r.slug.includes(q)))
+    // Unread first. Among those: open questions, then priority, then the longest wait.
+    .sort((a, b) => (req.query.sort === "topic" ? (a.category || "~").localeCompare(b.category || "~") : 0)
+      || Number(Boolean(a.readAt)) - Number(Boolean(b.readAt)) || Number(b.questions > 0) - Number(a.questions > 0) || b.priority - a.priority || new Date(a.editorialAt ?? 0) - new Date(b.editorialAt ?? 0));
   const limit = 20;
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   res.json({
     group, counts: Object.fromEntries(Object.entries(GROUPS).map(([k, is]) => [k, rows.filter(is).length])),
+    needs: Object.fromEntries(Object.entries(NEEDS).map(([k, is]) => [k, inGroup.filter(is).length])),
+    categories: [...inGroup.reduce((m, r) => m.set(r.category || "No category", (m.get(r.category || "No category") ?? 0) + 1), new Map())].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
     ids: list.map((r) => r._id), total: list.length, page, pages: Math.max(1, Math.ceil(list.length / limit)),
-    rows: list.slice((page - 1) * limit, page * limit).map((r) => ({ _id: r._id, slug: r.slug, title: r.title, category: r.category, statusGroup: r.statusGroup, editorial: r.editorial, note: r.editorialNote, at: r.editorialAt, draft: r.draft, readAt: r.readAt, scheduledAt: r.scheduledAt, views: r.views })),
+    rows: list.slice((page - 1) * limit, page * limit).map((r) => ({ _id: r._id, slug: r.slug, title: r.title, category: r.category, statusGroup: r.statusGroup, editorial: r.editorial, note: r.editorialNote, at: r.editorialAt, draft: r.draft, readAt: r.readAt, scheduledAt: r.scheduledAt, views: r.views, priority: r.priority, questions: r.questions, evidence: r.evidence, highStakes: r.highStakes, sources: r.sources, visuals: r.visuals, isNew: r.isNew })),
   });
 });
 

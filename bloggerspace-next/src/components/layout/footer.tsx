@@ -21,7 +21,7 @@ export function Footer() {
           <div className="col-span-2 md:col-span-1">
             <Logo size={36} />
             <p className="mt-3 max-w-[220px] text-sm leading-6 text-muted-foreground">
-              Articles on technology, careers, and ideas, by Teekam Singh and community writers.
+              Articles on any subject worth sharing, by Teekam Singh and community writers.
             </p>
           </div>
 

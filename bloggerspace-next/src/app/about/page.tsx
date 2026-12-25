@@ -22,7 +22,7 @@ const STEPS = [
     number: "01",
     icon: PenLine,
     title: "Write",
-    body: "Craft your post in our clean, distraction-free editor. Markdown, rich text, and code blocks all supported.",
+    body: "Pick any subject you know well and write it in the editor, with photos, tables, lists, or code where they help.",
   },
   {
     number: "02",
@@ -34,7 +34,7 @@ const STEPS = [
     number: "03",
     icon: BookMarked,
     title: "Get read",
-    body: "Approved articles appear on the site, where readers can find them by topic, tag, or search.",
+    body: "The approved version appears on the site, right away or on a date the admin picks. Readers can find it by topic, tag, or search.",
   },
 ] as const;
 
@@ -47,7 +47,7 @@ const VALUES = [
   {
     icon: UserCheck,
     title: "A person decides",
-    body: "AI tools may help with a draft. A person has to approve it before it can be published.",
+    body: "AI tools may help with a draft. A person has to approve that exact version before it can be published.",
   },
   {
     icon: Users,
@@ -83,8 +83,9 @@ export default function AboutPage() {
         </FadeIn>
         <FadeIn delay={0.2}>
           <p className="mx-auto mt-6 max-w-2xl text-balance text-base leading-7 text-muted-foreground sm:text-lg">
-            BloggerSpace publishes articles on technology, careers, and ideas. Some are written by
-            community authors, and some are published by the site itself.
+            Share what you&apos;ve learned, where you&apos;ve been, or how you solved a problem. Write
+            about any subject you know well. Some articles here are written by community authors, and
+            some are published by the site itself.
           </p>
         </FadeIn>
       </section>

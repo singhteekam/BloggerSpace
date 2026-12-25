@@ -72,8 +72,8 @@ export default function OgImage() {
             {siteConfig.tagline}
           </div>
           <div style={{ fontSize: "28px", color: "#cbd5e1", lineHeight: 1.4, maxWidth: "980px" }}>
-            Articles on technology, careers, and ideas. Community submissions are reviewed before they
-            are published.
+            Share what you&apos;ve learned, where you&apos;ve been, or how you solved a problem. Write
+            about any subject you know well.
           </div>
         </div>
 

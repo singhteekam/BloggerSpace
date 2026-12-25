@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, BookOpenCheck, CalendarDays, Files, History, LayoutDashboard, ListChecks, Loader2, Plug, Settings, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpenCheck, CalendarDays, Files, History, LayoutDashboard, Lightbulb, ListChecks, Loader2, Plug, Settings, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { apiMessage } from "@/lib/api/content";
@@ -11,7 +11,7 @@ import { editorialApi, studioHref } from "@/lib/api/editorial";
 import { cn } from "@/lib/utils/cn";
 
 export const TABS = [
-  ["overview", "Overview", LayoutDashboard], ["queue", "Work Queue", ListChecks], ["library", "Blog Library", Files], ["review", "Review Center", BookOpenCheck],
+  ["overview", "Overview", LayoutDashboard], ["queue", "Work Queue", ListChecks], ["library", "Blog Library", Files], ["review", "Review Center", BookOpenCheck], ["topics", "New Blogs", Lightbulb],
   ["planner", "Publishing Planner", CalendarDays], ["analytics", "Analytics", BarChart3], ["activity", "Activity", History], ["settings", "Settings", Settings], ["connections", "Connections", Plug],
 ] as const satisfies readonly (readonly [string, string, LucideIcon])[];
 export type Tab = (typeof TABS)[number][0];
@@ -92,16 +92,16 @@ export function useLive() {
   const qc = useQueryClient();
   const live = useQuery({
     queryKey: ["editorial", "live"], queryFn: ({ signal }) => editorialApi.live(signal), staleTime: 15_000, refetchOnWindowFocus: true,
-    refetchInterval: (q) => (q.state.data?.run ? 30_000 : q.state.data?.state === "RUNNING" ? 120_000 : false),
+    refetchInterval: (q) => (q.state.data?.run ? 30_000 : q.state.data?.state === "RUNNING" || q.state.data?.batches.some((b) => b.state === "ACTIVE") ? 120_000 : false),
   });
   // The larger figures are fetched again only when this small answer shows that something moved.
   const d = live.data;
-  const mark = d ? [d.run?._id, d.run?.done, d.run?.failed, d.queue.queued, d.queue.failed, d.state].join() : null;
+  const mark = d ? [d.run?._id, d.run?.done, d.run?.failed, d.queue.queued, d.queue.failed, d.state, d.batches.map((b) => `${b._id}${b.state}${b.done}${b.failed}`)].join() : null;
   const seen = useRef<string | null>(null);
   useEffect(() => {
     if (mark === null) return;
     if (seen.current !== null && seen.current !== mark) {
-      for (const key of ["state", "jobs", "runs", "events", "review", "analytics"]) void qc.invalidateQueries({ queryKey: ["editorial", key] });
+      for (const key of ["state", "jobs", "runs", "events", "review", "analytics", "batches", "topics"]) void qc.invalidateQueries({ queryKey: ["editorial", key] });
       void qc.invalidateQueries({ queryKey: ["content", "articles"] });
     }
     seen.current = mark;

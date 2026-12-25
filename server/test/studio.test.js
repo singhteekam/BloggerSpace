@@ -4,7 +4,7 @@ const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 process.env.EDITORIAL_TOKEN_KEY = "ab".repeat(32);
 const { models, rows, seed, start, tokenFor, pack, sideEffects } = require("./helpers/harness");
-const queue = require("../services/editorialQueue");
+const scheduler = require("../services/editorialScheduler");
 const publishing = require("../services/publishing");
 
 const URL_OK = "https://api.anthropic.com/v1/claude_code/routines/trig_01ABCDEFGHJKLMNOP/fire";
@@ -35,7 +35,7 @@ const connect = (preset = "BALANCED") => admin("PUT", `/connection/${preset}`, {
 const ticket = () => JSON.parse(fired.at(-1).init.body).text.match(/ticket: (\S+)/)[1];
 const worker = (path, body = {}, t = ticket()) => api.call("POST", "/api/editorial-worker" + path, { body, headers: { "x-editorial-ticket": t } });
 let n = 0;
-const good = (over = {}) => ({ outcome: "IMPROVED", title: `Why a closure keeps the old value ${++n}`, summary: "Rewrote the explanation around one concrete bug and ran the sample.", markdown: `All callbacks share one variable, version ${n}.\n\n## What happens\n\n${LONG}`, changes: [{ what: "New opening", why: "No problem to solve" }], ...over });
+const good = (over = {}) => ({ outcome: "IMPROVED", title: `Why a closure keeps the old value ${++n}`, summary: "Rewrote the explanation around one concrete bug and ran the sample.", markdown: `All callbacks share one variable, version ${n}.\n\n## What happens\n\n${LONG}`, changes: [{ what: "New opening", why: "No problem to solve" }], editorialCheck: true, ...over });
 const CHECK = ["accuracy", "code", "links", "authorship"];
 const NOTE = "Read it fully and ran the sample.";
 const draftOf = (b) => rows(models.BlogRevision).find((r) => String(r.blog) === String(b._id) && ["DRAFT", "APPROVED"].includes(r.state));
@@ -43,11 +43,15 @@ async function improved(count, over) {
   const list = Array.from({ length: count }, (_, i) => archived(typeof over === "function" ? over(i) : over));
   await connect();
   await admin("POST", "/jobs", { ids: list.map((b) => String(b._id)), startNow: true });
-  for (let j; (j = (await worker("/next")).json.job);) assert.equal((await worker(`/jobs/${j.id}/result`, good())).status, 200);
-  await worker("/finish");
+  do {
+    for (let j; (j = (await worker("/next")).json.job);) assert.equal((await worker(`/jobs/${j.id}/result`, good())).status, 200);
+    await worker("/finish");
+  } while ((await scheduler.tick()).ok); // the next group of five
   return list;
 }
 const approve = (b) => api.call("POST", `/api/admin/content/revisions/${draftOf(b)._id}/approve`, { auth, body: { checklist: CHECK, note: NOTE } });
+// The campaign needs one finished run of its preset first.
+const pilot = () => rows(models.EditorialRun).unshift({ _id: "pilot", preset: "BALANCED", state: "FINISHED", done: 1 });
 const lock = () => { delete settings().publishing; }; // a settings document from before the lock existed
 
 test("a run that never reports back is closed on the next look and does not hold up its blogs", async () => {
@@ -77,10 +81,11 @@ test("a run that never reports back is closed on the next look and does not hold
 test("blocked domains stop automation at once, while a proven task gets bounded retries", async () => {
   archived();
   await connect();
+  pilot();
   await admin("POST", "/control/start");
-  await queue.tick();
+  await scheduler.tick();
   run().startedAt = new Date(Date.now() - 11 * MIN);
-  await queue.tick();
+  await scheduler.tick();
   assert.equal(settings().state, "PAUSED");
   assert.match(settings().stateNote, /allowed domains/);
   assert.equal(fired.length, 1, "no wasteful repetition");
@@ -88,9 +93,9 @@ test("blocked domains stop automation at once, while a proven task gets bounded 
   await admin("POST", "/control/resume");
   for (let i = 0; i < 3; i++) {
     settings().waitUntil = null;
-    await queue.tick();
+    await scheduler.tick();
     run().startedAt = new Date(Date.now() - 11 * MIN);
-    await queue.tick();
+    await scheduler.tick();
     assert.equal(settings().state, i < 2 ? "RUNNING" : "PAUSED", `try ${i + 1}`);
   }
   assert.equal(fired.length, 4);
@@ -158,13 +163,14 @@ test("the campaign waits for its date, keeps to chosen blogs, and settles likely
   await bulk({ action: "EXCLUDE", ids: [String(x._id)], dryRun: false, confirm: 1 });
   await bulk({ action: "PRIORITY", value: 1, ids: [String(first._id)], dryRun: false, confirm: 1 });
   await connect();
-  await admin("PATCH", "/settings", { autoTarget: false, dailyTarget: 3 });
+  pilot();
+  await admin("PATCH", "/settings", { campaignDays: 1 });
   const tomorrow = new Date(Date.now() + 330 * MIN + 86400000).toISOString().slice(0, 10);
   await admin("POST", "/control/start", { startDate: tomorrow });
-  assert.deepEqual(await queue.tick(), { idle: "campaign has not begun" });
+  assert.deepEqual(await scheduler.tick(), { idle: "campaign has not begun" });
   assert.equal((await admin("GET", "/state")).json.campaign.day, 0);
-  settings().campaignStartedAt = new Date();
-  await queue.tick();
+  Object.assign(settings(), { campaignStartedAt: new Date(), startNow: true, slots: ["00:00"] });
+  await scheduler.tick();
   assert.deepEqual(jobs().map((j) => [j.slug, j.action]).sort(), [[dup.slug, "MERGE_CHECK"], [first.slug, "IMPROVE"], [plain.slug, "IMPROVE"]].sort());
   assert.equal(Object.keys(settings().dayTargets).length, 1);
   await admin("POST", "/control/pauseAfterBatch");
@@ -226,6 +232,9 @@ test("a plan is only a proposal, spreads topics, and goes out only unlocked, swi
   await admin("POST", "/planner/automation", { on: true });
   assert.deepEqual(await publishing.publishDue(Date.parse(items[0].at) - MIN), { publishing: "0 of 0 due", due: 0 });
   assert.deepEqual(await publishing.publishDue(due), { publishing: "1 of 1 due", due: 1 });
+  slots[0].finishedAt = new Date(due);
+  assert.deepEqual(await publishing.publishDue(due), { publishing: "waiting for the gap between two blogs" }, "never two at once");
+  slots[0].finishedAt = new Date(0);
   assert.deepEqual(await publishing.publishDue(due), { publishing: "0 of 0 due", due: 0 }, "never twice");
   assert.deepEqual(slots.map((x) => x.state), ["PUBLISHED", ...Array(5).fill("SCHEDULED")]);
   assert.equal(raw({ _id: slots[0].blog }).status, "PUBLISHED");

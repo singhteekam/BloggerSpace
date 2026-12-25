@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowUpToLine, Loader2, Play, Plus, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowUpToLine, Play, Plus, RotateCcw, Sparkles, X } from "lucide-react";
 import { Empty, ErrorBox, num, Panel } from "@/components/admin/kit";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiMessage } from "@/lib/api/content";
-import { duration, editorialApi, formatTime, type AddJobs, type Job, type PresetId } from "@/lib/api/editorial";
+import { duration, editorialApi, formatTime, type AddJobs, type Job } from "@/lib/api/editorial";
 import { cn } from "@/lib/utils/cn";
+import { BatchList, blogs, RunDialog, type RunRequest } from "./batches";
 import { Chips, Pager, SelectionBar, SureButton, TabLink, useAction, useStudioNav } from "./context";
 import type { PanelProps } from "./studio";
 
@@ -29,19 +30,15 @@ export function WorkQueue({ query, live, state: data }: PanelProps) {
   const open = (next: { state?: State; page?: number }) => { const p = new URLSearchParams({ state: next.state ?? state }); if (next.page && next.page > 1) p.set("page", String(next.page)); setQuery(p); if (next.state) setPicked([]); };
   const jobs = useQuery({ queryKey: ["editorial", "jobs", state, page], queryFn: ({ signal }) => editorialApi.jobs({ state: state === "ALL" ? undefined : state, page }, signal), placeholderData: keepPreviousData, staleTime: 5_000 });
   const [picked, setPicked] = useState<string[]>([]);
-  const [count, setCount] = useState(data.settings.batchSize);
-  const [preset, setPreset] = useState<PresetId | "">("");
+  const [asking, setAsking] = useState<RunRequest | null>(null);
   const [adding, setAdding] = useState(false);
   const clear = () => setPicked([]);
-  const run = useAction(editorialApi.run, clear);
   const bulk = useAction(editorialApi.bulkJobs, clear);
   const control = useAction(editorialApi.control);
   const update = useAction(({ id, ...body }: { id: string; action?: "cancel" | "retry"; priority?: number }) => editorialApi.updateJob(id, body));
-  const busy = run.isPending || bulk.isPending || control.isPending;
+  const busy = bulk.isPending || control.isPending;
   const { queued, failed } = live.queue;
-  const waitingFor = (p: PresetId) => live.queue.byPreset[p] ?? 0;
   const usable = data.presets.filter((p) => p.available);
-  const n = Math.min(count, preset ? waitingFor(preset) : queued);
   const rows = jobs.data?.jobs ?? [];
   const pickable = rows.filter((j) => j.state === "QUEUED" || j.state === "FAILED");
   const chosen = rows.filter((j) => picked.includes(j._id));
@@ -50,14 +47,14 @@ export function WorkQueue({ query, live, state: data }: PanelProps) {
   return (
     <div className="space-y-4">
       <Panel>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button className="min-w-40 flex-1 sm:flex-none" disabled={busy || Boolean(live.run) || !n || !usable.length} onClick={() => run.mutate({ count, preset: preset || undefined })}>{run.isPending ? <Loader2 className="animate-spin" /> : <Play />} {live.run ? "Run in progress" : n ? `Run ${n} now` : "Nothing to run"}</Button>
-          <select aria-label="How many blogs to run" className={selectClass} value={count} onChange={(e) => setCount(Number(e.target.value))}>{Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1} {i ? "blogs" : "blog"}</option>)}</select>
-          {usable.length > 1 && <select aria-label="Preset to run" className={selectClass} value={preset} onChange={(e) => setPreset(e.target.value as PresetId | "")}><option value="">Any preset</option>{usable.map((p) => <option key={p.id} value={p.id}>{p.label} ({waitingFor(p.id)})</option>)}</select>}
-          <Button variant="outline" className="flex-1 sm:ml-auto sm:flex-none" onClick={() => setAdding(true)}><Plus /> Add blogs</Button>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <Button disabled={busy || !data.waiting || !usable.length} onClick={() => setAsking({ scope: "WAITING", count: Math.min(50, data.waiting) })}><Play /> Run waiting</Button>
+          <Button variant="outline" disabled={busy || !data.eligible || !usable.length} onClick={() => setAsking({ scope: "NEXT" })}><Sparkles /> Improve next</Button>
+          <Button variant="ghost" className="col-span-2 sm:ml-auto" onClick={() => setAdding(true)}><Plus /> Only add to the queue</Button>
         </div>
-        <p className="mt-2.5 text-xs text-muted-foreground">Runs blogs that already wait, also while automation is off. One run at a time, up to ten blogs. {!usable.length && <TabLink to="connections" className="font-medium text-primary underline underline-offset-2">Connect Claude first</TabLink>}</p>
+        <p className="mt-2.5 text-xs text-muted-foreground">{data.waiting ? `${blogs(data.waiting)} ${data.waiting === 1 ? "waits" : "wait"} without a batch. ` : ""}Up to 50 with one tap, also while the campaign is off. {!usable.length && <TabLink to="connections" className="font-medium text-primary underline underline-offset-2">Connect Claude first</TabLink>}</p>
       </Panel>
+      <BatchList live={live} />
 
       <Chips label="Show" value={state} onChange={(v) => open({ state: v })} options={[["QUEUED", "Waiting", queued], ["IN_PROGRESS", "Processing", live.queue.running], ["FAILED", "Failed", failed], ["DONE", "Finished"], ["CANCELLED", "Cancelled"], ["ALL", "All"]]} />
 
@@ -101,7 +98,7 @@ export function WorkQueue({ query, live, state: data }: PanelProps) {
       <Pager page={page} pages={jobs.data?.pages ?? 1} total={jobs.data?.total} onPage={(p) => { open({ page: p }); clear(); }} />
 
       <SelectionBar count={picked.length} onClear={clear}>
-        {allQueued && <Button size="sm" className="h-10 shrink-0" disabled={busy || Boolean(live.run) || picked.length > 10 || !usable.length} title={picked.length > 10 ? "Up to ten at once" : undefined} onClick={() => run.mutate({ ids: picked, preset: preset || undefined })}><Play /> Run selected</Button>}
+        {allQueued && <Button size="sm" className="h-10 shrink-0" disabled={busy || picked.length > 50 || !usable.length} title={picked.length > 50 ? "Up to 50 at once" : undefined} onClick={() => setAsking({ scope: "SELECTED", ids: picked })}><Play /> Run selected</Button>}
         {allQueued && <Button size="sm" className="h-10 shrink-0" variant="outline" disabled={busy} onClick={() => bulk.mutate({ action: "priority", ids: picked, value: 100 })}><ArrowUpToLine /> First</Button>}
         {allQueued && usable.length > 0 && (
           <select aria-label="Change the preset" className={cn(selectClass, "h-10 shrink-0")} value="" disabled={busy} onChange={(e) => bulk.mutate({ action: "preset", ids: picked, value: e.target.value })}><option value="" disabled>Preset…</option>{data.presets.filter((p) => !p.billed && (p.id !== "CUSTOM" || p.connected)).map((p) => <option key={p.id} value={p.id}>{p.label}{p.connected ? "" : " (not connected)"}</option>)}</select>
@@ -109,20 +106,20 @@ export function WorkQueue({ query, live, state: data }: PanelProps) {
         {allQueued && <SureButton size="sm" className="h-10 shrink-0" variant="outline" sure={`Cancel ${picked.length}`} pending={bulk.isPending} onSure={() => bulk.mutate({ action: "cancel", ids: picked })}><X /> Cancel</SureButton>}
         {chosen.some((j) => j.state === "FAILED") && <Button size="sm" className="h-10 shrink-0" disabled={busy} onClick={() => bulk.mutate({ action: "retry", ids: picked })}><RotateCcw /> Retry selected</Button>}
       </SelectionBar>
-      {adding && <AddDialog eligible={data.eligible} canStart={Boolean(usable.length) && !live.run} onClose={() => setAdding(false)} />}
+      {adding && <AddDialog eligible={data.eligible} onClose={() => setAdding(false)} />}
+      {asking && <RunDialog request={asking} state={data} onClose={() => setAsking(null)} onDone={clear} />}
     </div>
   );
 }
 
-function AddDialog({ eligible, canStart, onClose }: { eligible: number; canStart: boolean; onClose: () => void }) {
-  const [startNow, setStart] = useState(false);
+function AddDialog({ eligible, onClose }: { eligible: number; onClose: () => void }) {
   const add = useAction((body: AddJobs) => editorialApi.addJobs(body), onClose);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>Add blogs to the queue</DialogTitle><DialogDescription>{num(eligible)} archived blogs have not been started. They are taken in the order set in Settings: your priorities, then likely duplicates, then the most valuable.</DialogDescription></DialogHeader>
-        <label className="flex min-h-10 items-center gap-2.5 text-sm"><input type="checkbox" className="size-5 accent-primary" checked={startNow && canStart} disabled={!canStart} onChange={(e) => setStart(e.target.checked)} /> Start Claude right after adding</label>
-        <div className="grid grid-cols-2 gap-2">{[5, 10].map((n) => <Button key={n} variant="outline" disabled={add.isPending || !eligible} onClick={() => add.mutate({ next: n, startNow: startNow && canStart })}><Sparkles /> Next {n}</Button>)}</div>
+        <p className="text-sm text-muted-foreground">They only wait there. To add and run in one step, use Improve next.</p>
+        <div className="grid grid-cols-3 gap-2">{[10, 20, 50].map((n) => <Button key={n} variant="outline" disabled={add.isPending || !eligible} onClick={() => add.mutate({ next: n })}><Sparkles /> Next {n}</Button>)}</div>
         <SureButton variant="ghost" disabled={!eligible} sure={`Queue all ${num(eligible)}`} pending={add.isPending} onSure={() => add.mutate({ all: true })}>Queue all that are left</SureButton>
         <p className="text-sm text-muted-foreground">To choose them yourself, open the <TabLink to="library" query="status=ARCHIVED&editorial=NOT_STARTED" onClick={onClose} className="font-medium text-primary underline underline-offset-2">Blog Library</TabLink>.</p>
       </DialogContent>

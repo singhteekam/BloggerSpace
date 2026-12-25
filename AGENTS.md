@@ -54,7 +54,8 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
    **Publishing lock** (`server/utils/publishingLock.js`, on by default): nothing new becomes public while it is on. Any new path to a
    public status must call `assertPublishingOpen()`. Never unlock it for the owner.
    **AI Editorial Studio** (`/admin/ai-editorial`): a queue that lets Claude cloud tasks write private drafts. The worker
-   cannot publish and has no credentials of ours. Never add an API-key path. Tabs change with `history.pushState`, not the router.
+   cannot publish and has no credentials of ours. Never add an API-key path. Work runs in batches (`server/services/editorialScheduler.js`).
+   Every subject is welcome: never add a rule or text that favours technical blogs. Tabs change with `history.pushState`, not the router.
    ARCHITECTURE.md §4.9.2; running it and cost rules: docs/EDITORIAL-OPERATIONS.md.
 9. **Public API responses are an allow-list** (`server/utils/publicBlog.js`). Never `res.json()` a
    populated user or a raw blog from a public route.

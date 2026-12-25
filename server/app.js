@@ -340,15 +340,15 @@ exports.dailyTrendingNotification = onSchedule(
 );
 
 // ── Private editorial queue ───────────────────────────────────────────────────
-// Every 10 minutes: takes back work from lost runs and, while the owner has automation
-// switched on, starts the next Claude cloud task. While switched off it
-// exits after a few small reads, and it can only lead to private drafts.
+// Every 10 minutes: takes back work from lost runs and starts the next Claude cloud task of
+// a batch the owner confirmed, or of the campaign while it is switched on. With nothing to
+// do it exits after a few small reads, and it can only lead to private drafts.
 exports.editorialQueueTick = onSchedule(
   { schedule: "every 10 minutes", timeZone: "Asia/Kolkata", memory: "256MiB", timeoutSeconds: 120, maxInstances: 1 },
   async () => {
     try {
       // An idle check leaves no log line. The studio shows when the scheduler last ran.
-      const r = await require("./services/editorialQueue").tick();
+      const r = await require("./services/editorialScheduler").tick();
       if (!r?.idle) console.log("editorialQueueTick:", JSON.stringify(r));
     } catch (err) {
       console.error("editorialQueueTick failed:", err);

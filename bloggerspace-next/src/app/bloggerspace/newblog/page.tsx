@@ -397,7 +397,7 @@ function NewBlogForm() {
             key={editorKey}
             content={content}
             onChange={setContent}
-            placeholder="Start writing your blog post… Use the toolbar above for formatting, headings, lists, images, and more."
+            placeholder="Share what you've learned, where you've been, or how you solved a problem…"
             minHeight="520px"
           />
 

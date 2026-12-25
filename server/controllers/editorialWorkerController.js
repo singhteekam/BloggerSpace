@@ -1,24 +1,23 @@
 // /api/editorial-worker — the only door for the Claude cloud task. A caller needs the
-// ticket of a running run, and can do five things: take the next article of that run,
-// report progress, hand in a proposal, report a failure, finish. There is no route here
-// that publishes, restores, archives, lists articles or reads people's data.
+// ticket of a running run, and can do five things: take the next job of that run, report
+// progress, hand in a proposal, report a failure, finish. There is no route here that
+// publishes, restores, archives, lists articles or reads people's data.
 const Blog = require("../models/Blog");
 const ContentReview = require("../models/ContentReview");
 const EditorialJob = require("../models/EditorialJob");
 const EditorialRun = require("../models/EditorialRun");
 const queue = require("../services/editorialQueue");
-const { ACTIONS, CHOICES, FLAGS, OUTCOMES, checkStyle, PRESETS } = require("../utils/editorialRules");
-const { MAX_HTML_BYTES, unpack, hashHtml, sanitizeArticle, markdownToHtml } = require("../utils/contentHtml");
+const topicWork = require("../services/topicWork");
+const { readDraft, text, list } = require("../services/draftIntake");
+const { ACTIONS, CHOICES, FLAGS, OUTCOMES, PRESETS } = require("../utils/editorialRules");
+const { unpack, hashHtml } = require("../utils/contentHtml");
 const { analyseArticle } = require("../utils/contentAnalysis");
 const { PUBLIC_STATUSES } = require("../utils/publicBlog");
-const { checkBlogDuplicate } = require("../utils/checkBlogDuplicate");
 const { shared } = require("./Admin/contentRevisionController");
 
-const text = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 const wrap = (fn) => async (req, res) => {
   try { await fn(req, res); } catch (error) {
-    if (error?.code === 11000) return res.status(409).json({ error: "newer_revision", message: "Someone saved a version at the same moment. Report this article as failed." });
+    if (error?.code === 11000) return res.status(409).json({ error: "newer_revision", message: "Another version was saved at the same moment. Send the result once more." });
     console.error("editorial worker failed:", error);
     res.status(500).json({ error: "worker_failed", message: "Something went wrong on the site. Try once more, then report the article as failed." });
   }
@@ -36,6 +35,12 @@ exports.guard = async (req, res, next) => {
   }
 };
 
+// Hands out a job and notes its size for the cost figures.
+async function give(res, run, job, body, extra = {}) {
+  const bytes = Buffer.byteLength(JSON.stringify(body), "utf8");
+  await Promise.all([EditorialJob.findByIdAndUpdate(job._id, { $set: { bytesOut: bytes, ...extra } }), EditorialRun.findByIdAndUpdate(run._id, { $inc: { bytesOut: bytes } })]);
+  return res.json({ job: body });
+}
 const pendingDraft = (all) => all.find((r) => ["DRAFT", "APPROVED"].includes(r.state));
 
 exports.next = wrap(async (req, res) => {
@@ -45,9 +50,19 @@ exports.next = wrap(async (req, res) => {
     const run = await EditorialRun.findById(req.run._id).lean();
     const job = run?.active ? await queue.claim(run) : null;
     if (!job) return res.json({ job: null, message: "No more articles in this run. Call finish." });
+    if (queue.isTopicJob(job)) {
+      const body = await topicWork.payload(job);
+      if (body) return give(res, run, job, body);
+      await EditorialJob.findOneAndUpdate({ _id: job._id }, { $set: { state: "CANCELLED", error: "The topic no longer exists.", finishedAt: new Date() }, $unset: { active: 1, leaseUntil: 1 } });
+      await EditorialRun.findByIdAndUpdate(run._id, { $inc: { claimed: -1, skipped: 1 } });
+      continue;
+    }
     const blog = await Blog.findById(job.blog).select("slug title category tags content status createdAt").lean();
     const all = blog ? await shared.loadRevisions(blog._id) : [];
     const draft = pendingDraft(all);
+    // Saved by an earlier try whose last step was lost: closed now, not written again.
+    const saved = all.find((r) => String(r.ai?.job) === String(job._id) && r.version > (job.queuedVersion ?? 0));
+    if (saved) { await queue.finishJob(run, job, { outcome: saved.ai.outcome, revision: saved._id, status: statusFor(saved.ai), note: saved.note, mergeWith: saved.ai.mergeWith }); continue; }
     // A person saved or approved something after this was queued: leave their work alone.
     const byPerson = all.some((r) => r.version > (job.queuedVersion ?? 0) && r.state !== "SNAPSHOT" && r.source !== "AI_WORKER");
     if (!blog || draft?.state === "APPROVED" || byPerson) {
@@ -59,8 +74,6 @@ exports.next = wrap(async (req, res) => {
     const live = unpack(blog.content);
     const useDraft = draft && job.action !== "REGENERATE" && job.action !== "IMPROVE";
     const html = useDraft ? unpack(draft.content) : live;
-    await EditorialJob.findByIdAndUpdate(job._id, { $set: { baseHash: hashHtml(live), baseVersion: all[0]?.version ?? 0 } });
-
     const [review, open] = await Promise.all([
       ContentReview.findOne({ blog: blog._id }).lean(),
       Blog.find({ status: { $in: PUBLIC_STATUSES } }).select("slug title").lean(),
@@ -68,9 +81,9 @@ exports.next = wrap(async (req, res) => {
     const s = analyseArticle({ html, title: blog.title, category: blog.category });
     const o = job.options ?? {};
     // Only what the work needs. No author name, no e-mail, no comments, no statistics.
-    return res.json({
-      job: {
+    return give(res, run, job, {
         id: String(job._id),
+        kind: "IMPROVE",
         task: ACTIONS[job.action][1],
         action: job.action,
         ...(job.action === "PARAGRAPH" ? { paragraph: job.paragraph } : {}),
@@ -87,8 +100,7 @@ exports.next = wrap(async (req, res) => {
         ...(review?.editorial?.note && job.action !== "IMPROVE" ? { lastReview: review.editorial.note } : {}),
         similarArticles: list(review?.signals?.similar, 5).map((x) => ({ slug: x.slug, title: x.title, sharesText: x.kind === "TEXT" })),
         publicArticles: open.filter((b) => b.slug !== blog.slug).slice(0, 80).map((b) => ({ slug: b.slug, title: b.title })),
-      },
-    });
+    }, { baseHash: hashHtml(live), baseVersion: all[0]?.version ?? 0 });
   }
   res.json({ job: null, message: "No more articles in this run. Call finish." });
 });
@@ -108,6 +120,10 @@ exports.progress = wrap(async (req, res) => {
 });
 
 const MAX_REJECTED = 4;
+// A clean report still says what a machine cannot settle, so it is not "ready" then.
+const statusFor = (ai) => (ai.outcome !== "IMPROVED" ? OUTCOMES[ai.outcome].status
+  : ai.claims?.some((c) => c.status === "HIGH_STAKES") ? "TECHNICAL_REVIEW"
+    : ai.concerns?.length || ai.checks?.some((c) => c.method === "NOT_RUN") ? "AI_IMPROVED" : "READY_FOR_REVIEW");
 exports.result = wrap(async (req, res) => {
   const job = await ownJob(req, res);
   if (!job) return;
@@ -116,6 +132,7 @@ exports.result = wrap(async (req, res) => {
   if (job.state !== "IN_PROGRESS") return res.status(409).json({ error: "job_closed", message: "This article is already closed. Take the next one." });
 
   const b = req.body ?? {};
+  void EditorialRun.findByIdAndUpdate(req.run._id, { $inc: { bytesIn: Number(req.get("content-length")) || 0 } }).exec();
   const rule = OUTCOMES[b.outcome];
   const errors = [];
   const refuse = async (messages) => {
@@ -128,12 +145,26 @@ exports.result = wrap(async (req, res) => {
     await EditorialJob.findByIdAndUpdate(job._id, { $set: { rejected, stage: "Correcting", leaseUntil: queue.later(queue.LEASE) } });
     return res.status(422).json({ error: "rejected", errors: messages, retry: true, message: "Correct these points and send the result again." });
   };
+  const lastTry = job.rejected + 1 >= MAX_REJECTED - 1; // the third and fourth try
+  if (queue.isTopicJob(job)) {
+    const r = await topicWork.accept(job, b, { lastTry });
+    if (r.gone) { await queue.releaseJob({ ...job, attempts: 99 }, "The topic no longer exists."); return res.status(409).json({ error: "job_closed", message: "This topic was removed. Take the next one." }); }
+    if (r.errors) return refuse(r.errors);
+    const done = await queue.finishJob(req.run, job, r);
+    return res.json({ message: r.revision ? "Saved as a private draft." : "Saved.", status: "saved", closed: Boolean(done) });
+  }
   if (!rule) return refuse([`outcome must be one of ${Object.keys(OUTCOMES).join(", ")}.`]);
 
   const blog = await Blog.findById(job.blog).select("slug title category tags content status authorDetails contentOrigin").lean();
   const all = blog ? await shared.loadRevisions(blog._id) : [];
   const live = blog ? unpack(blog.content) : "";
   // A person's newer work always wins over the worker's.
+  const own = all.find((r) => String(r.ai?.job) === String(job._id) && r.version > job.baseVersion);
+  if (own) {
+    // This very job saved its draft already and only its last step was lost.
+    await queue.finishJob(req.run, job, { outcome: own.ai.outcome, revision: own._id, status: statusFor(own.ai), note: own.note, mergeWith: own.ai.mergeWith });
+    return res.json({ message: "Already saved.", status: "saved" });
+  }
   const newer = all.find((r) => r.version > job.baseVersion && r.state !== "SNAPSHOT");
   if (!blog || hashHtml(live) !== job.baseHash || newer) {
     await queue.releaseJob({ ...job, attempts: 99 }, newer ? "Someone saved a newer version while the worker was writing, so its draft was not used." : "The article changed while the worker was writing.");
@@ -150,50 +181,29 @@ exports.result = wrap(async (req, res) => {
   }
 
   let saved = null;
-  const hasText = typeof b.markdown === "string" && b.markdown.trim() ? "markdown" : typeof b.html === "string" && b.html.trim() ? "html" : null;
+  let ai = { outcome: b.outcome };
+  const hasText = [b.markdown, b.html].some((x) => typeof x === "string" && x.trim());
   if (rule.draft === true && !hasText) errors.push("markdown is missing.");
   if (hasText && rule.draft) {
-    const raw = hasText === "markdown" ? await markdownToHtml(b.markdown) : b.html;
-    if (Buffer.byteLength(raw, "utf8") > MAX_HTML_BYTES) return refuse(["The article is larger than 600 KB."]);
-    const { html, removed } = sanitizeArticle(raw);
-    const check = shared.checkDraft(html, { removed, before: analyseArticle({ html: live }) });
-    errors.push(...check.errors, ...checkStyle(html, live, job.action));
-    if (hashHtml(html) === job.baseHash) errors.push("Nothing changed.");
-    const title = text(b.title, 200) || blog.title;
-    const dup = await checkBlogDuplicate(Blog, { title, excludeId: blog._id, original: blog });
-    if (dup) errors.push(dup);
-    const lost = removed.filter((r) => !["html", "head", "body", "meta", "title", "style"].includes(r.tag));
-    if (lost.length) errors.push(`These tags were not escaped or are not allowed: ${lost.map((r) => `<${r.tag}>`).join(", ")}. Put sample markup inside code.`);
-    const open = new Set((await Blog.find({ status: { $in: PUBLIC_STATUSES } }).select("slug").lean()).map((x) => x.slug));
-    const dead = check.links.filter((l) => l !== blog.slug && !open.has(l) && /-/.test(l));
-    if (dead.length) errors.push(`Links to articles that are not public: ${dead.slice(0, 5).join(", ")}. Use only slugs from publicArticles.`);
-    if (list(b.changes, 1).length === 0) errors.push("changes must list what was changed and why.");
+    const d = await readDraft(b, { blog, live, options: job.options, action: job.action, lastTry });
+    errors.push(...d.errors);
+    if (d.hash === job.baseHash) errors.push("Nothing changed.");
+    if (!d.ai?.changes.length) errors.push("changes must list what was changed and why.");
     if (errors.length) return refuse(errors);
 
     const info = queue.presetInfo(await queue.settings(), job.preset);
-    const httpUrl = (u) => { try { const x = new URL(String(u)); return /^https?:$/.test(x.protocol) ? x.href.slice(0, 500) : ""; } catch { return ""; } };
+    ai = {
+      job: job._id, action: job.action, preset: job.preset, aiModel: info.model || PRESETS[job.preset].model, effort: info.effort,
+      wordsBefore: analyseArticle({ html: live }).words, outcome: b.outcome, mergeWith, ...d.ai,
+    };
     saved = await shared.addDraft({
-      blog, all, adminId: String(job.requestedBy ?? "0".repeat(24)), title, category: blog.category, tags: shared.cleanTags(b.tags, blog.tags),
-      html, note, aiAssisted: true, source: "AI_WORKER",
-      ai: {
-        job: job._id, action: job.action, preset: job.preset, aiModel: info.model || PRESETS[job.preset].model, effort: info.effort, reportedModel: text(b.model, 60),
-        wordsBefore: analyseArticle({ html: live }).words, wordsAfter: check.words, outcome: b.outcome,
-        seoTitle: text(b.seoTitle, 120), metaDescription: text(b.metaDescription, 320),
-        internalLinks: list(b.internalLinks, 10).map((x) => text(x, 250)).filter((x) => open.has(x)),
-        changes: list(b.changes, 25).map((c) => ({ what: text(c?.what, 400), why: text(c?.why, 400) })).filter((c) => c.what),
-        checks: list(b.checks, 40).map((c) => ({ what: text(c?.what, 300), result: text(c?.result, 400), method: ["RUN", "DOCS", "NOT_RUN"].includes(c?.method) ? c.method : "NOT_RUN" })).filter((c) => c.what),
-        sources: list(b.sources, 20).map((c) => ({ title: text(c?.title, 200), url: httpUrl(c?.url) })).filter((c) => c.url),
-        quality: list(b.quality, 12).map((c) => ({ aspect: text(c?.aspect, 60), note: text(c?.note, 400) })).filter((c) => c.aspect && c.note),
-        concerns: list(b.concerns, 15).map((c) => text(c, 400)).filter(Boolean),
-        authorQuestions: list(b.authorQuestions, 10).map((c) => text(c, 400)).filter(Boolean),
-        mergeWith, warnings: check.warnings.slice(0, 15),
-      },
+      blog, all, adminId: String(job.requestedBy ?? "0".repeat(24)), title: d.title, category: blog.category, tags: shared.cleanTags(b.tags, blog.tags),
+      html: d.html, note, aiAssisted: true, source: "AI_WORKER", ai,
     });
   }
   if (errors.length) return refuse(errors);
 
-  // A clean report still says what a machine cannot settle, so it is not "ready" then.
-  const status = b.outcome === "IMPROVED" && saved && (list(b.concerns, 1).length || list(b.checks, 40).some((c) => c?.method === "NOT_RUN")) ? "AI_IMPROVED" : rule.status;
+  const status = saved ? statusFor(ai) : rule.status;
   const closed = await queue.finishJob(req.run, job, { outcome: b.outcome, revision: saved?._id, status, note, mergeWith });
   res.json({ message: saved ? "Saved as a private draft." : "Saved.", status: "saved", closed: Boolean(closed) });
 });

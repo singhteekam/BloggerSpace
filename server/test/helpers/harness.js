@@ -69,6 +69,7 @@ function test(value, cond) {
       if (op === "$gte") return any((v) => v != null && v >= arg);
       if (op === "$lt") return any((v) => v != null && v < arg);
       if (op === "$lte") return any((v) => v != null && v <= arg);
+      if (op === "$exists") return (value !== undefined) === arg;
       if (op === "$regex") return any((v) => new RegExp(arg, cond.$options).test(v ?? ""));
       if (op === "$options") return true;
       throw new Error("fake db: unsupported operator " + op);
@@ -127,10 +128,13 @@ const inOrder = (list, order) => [...list].sort((a, b) => {
   for (const [key, dir] of Object.entries(order)) if (a[key] > b[key] || a[key] < b[key]) return (a[key] > b[key] ? 1 : -1) * dir;
   return 0;
 });
-// Partial unique indexes: at most one record with active: true (per article for jobs).
+// Unique indexes. Partial ones: at most one record with active: true (per article for jobs).
+const UNIQUE = { EditorialBatch: ["slotId"], BlogRevision: ["blog", "version"] };
 const UNIQUE_ACTIVE = { EditorialJob: "blog", EditorialRun: "active", PublishingSlot: "blog" };
 function assertUnique(Model, doc) {
   const key = UNIQUE_ACTIVE[Model.modelName];
+  const all = UNIQUE[Model.modelName];
+  if (all && all.every((k) => doc[k] !== undefined) && rows(Model).some((d) => !same(d._id, doc._id) && all.every((k) => same(d[k], doc[k])))) throw Object.assign(new Error("E11000 duplicate key"), { code: 11000 });
   if (key && doc.active === true && rows(Model).some((d) => d !== doc && d.active === true && same(d[key], doc[key]))) throw Object.assign(new Error("E11000 duplicate key"), { code: 11000 });
 }
 
@@ -250,6 +254,8 @@ const models = {
   EditorialRun: load("models/EditorialRun.js"),
   EditorialEvent: load("models/EditorialEvent.js"),
   PublishingSlot: load("models/PublishingSlot.js"),
+  EditorialBatch: load("models/EditorialBatch.js"),
+  TopicIdea: load("models/TopicIdea.js"),
 };
 Object.values(models).forEach(installModel);
 Object.values(models).forEach((M) => {

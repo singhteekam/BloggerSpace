@@ -4,27 +4,34 @@ How to run, check and undo the AI editorial workflow. The design and its rules a
 [ARCHITECTURE.md §4.9.2](../ARCHITECTURE.md). Current progress is not written here: `/admin/ai-editorial` shows it live.
 Never put tokens, task ids or draft text in this file.
 
-## The nine sections (`/admin/ai-editorial?tab=…`)
+## The ten sections (`/admin/ai-editorial?tab=…`)
 
 | Section | `tab` | What it is for |
 |---|---|---|
-| Overview | `overview` | live run, Run now, campaign, what needs the owner |
-| Work Queue | `queue` | waiting, processing, failed and finished jobs; run, order, preset, cancel |
+| Overview | `overview` | live run, next start, run blogs, campaign, what needs the owner |
+| Work Queue | `queue` | batches; waiting, processing, failed and finished jobs; run, order, preset, cancel |
 | Blog Library | `library` | all blogs, search, filters, bulk actions (the old `/admin/content-quality` leads here) |
-| Review Center | `review` | read a draft, compare, approve, send back, next |
+| New Blogs | `topics` | own topic, notes, search for ideas; shortlist, merge, dismiss, private draft |
+| Review Center | `review` | open questions first, filter by subject and gap; read a draft, compare, approve, send back, next |
 | Publishing Planner | `planner` | lock, calendar, plan generator, publish now, undo (the old `/admin/publish` leads here) |
 | Analytics | `analytics` | measured figures only |
 | Activity | `activity` | runs with their log, events |
-| Settings | `settings` | campaign length, hours, order, writing options |
+| Settings | `settings` | campaign length, times, weekdays, daily limit, order, writing options, visuals |
 | Connections | `connections` | cloud tasks, tests, allowed domains |
 
-Everything works on a phone. On a phone the last four and the planner are under **More**.
+Everything works on a phone. On a phone the bar holds Overview, Queue, Blogs and Review; the others are under **More**.
 
-## Run now, automation, campaign: three different things
+## Batches and the campaign: two different things
 
-- **Run now** takes up to ten blogs that already wait. It works while automation is off and never adds a blog.
-- **Automation** starts the next run by itself (`editorialQueueTick`, every 10 minutes) while it is on and work is due.
-- **Campaign** is the clock. It begins only when the owner presses *Start campaign* and confirms.
+- **A batch** is a fixed list of 1 to 50 blogs that the owner confirms once: *Run waiting* (adds none), *Improve next* (untouched archived
+  blogs) or *Run selected*. The dialog shows the exact number, preset, cloud runs and what is left out. It works while the campaign is off.
+- The first group of up to 5 starts at once. `editorialQueueTick` (every 10 minutes) starts each next group. Phone and laptop can be off.
+- One cloud run at a time. Batches confirmed by hand go before the campaign. Pause, Resume, Cancel waiting and Retry are on the batch.
+- **The campaign** is the clock. It begins only with *Start campaign* and a confirmation that shows the whole calendar.
+  15, 30 or any number of days, start times (default 06:00, 10:00, 14:00, 18:00 Indian time), weekdays and a daily limit are settings.
+- Each day's number is what is left divided by the days left, never above the limit: 1,185 in 30 days is 40 for 15 days, then 39.
+  Manual work counts. A missed start time is not made up for on the same day. After the last start time of a day, day 1 is the next day.
+- A failed blog is tried three times with growing pauses. When the plan limit refuses a start, everything waits; the preset never changes by itself.
 
 "Claude was started" is not "a blog is finished". The run card shows separately: started, contact made, blog in work, draft saved.
 
@@ -59,19 +66,39 @@ left, so the studio shows no balance.
 
 ## Pilot, then campaign
 
-1. Run five blogs by hand. Read the drafts. Compare the plan usage on claude.ai before and after.
-2. Overview → **Start campaign…** → check days, blogs per day, preset → confirm. The default is 15 days, target calculated from what is left.
+1. Queue → **Run waiting** → 5. Read the drafts. Compare the plan usage on claude.ai before and after.
+2. Overview → **Start campaign…** → check days, times, limit and the calendar → confirm. It is refused until a run of that preset has really improved a blog.
 3. **Pause** stops new runs. **Stop after this blog** ends the current run too. Finished drafts are kept.
 
 When the plan limit is reached, the start is refused and the queue waits (30 minutes, then longer). It never buys usage.
 
+## New blogs
+
+Every subject is welcome; being nontechnical is never a reason to leave a blog out. Older "off topic" holds are only marked for another look
+(Overview → *Judge the subject again*). Nothing is restored by that.
+
+1. **New Blogs** → *My own topic*, *From my notes* or *Discover ideas* (5 to 10 topics, one cloud run).
+2. An idea shows the pages Claude read with the date, the nearest matches, the open question, what has to be checked and a possible picture.
+   Without a web search it says **Web check pending**; add pages you trust. It is never called unique on the internet.
+3. Shortlist → answer missing personal facts → **Create private draft**. The draft appears in the Review Center. It has no public page.
+
+First-person experience comes only from the owner's notes. New blogs have the same daily limit as the campaign, counted apart.
+
+## Pictures
+
+*Visuals* is Automatic, None, Diagram, Table or Illustration. Claude sends data, not drawings; `server/utils/visuals.js` checks labels, order and
+values against the text and draws a static picture with caption, source and a text version. A wrong optional picture is left out, a wrong
+required one is reported. Routes are always marked as schematic. Photos come only from the owner, with rights confirmed.
+
 ## Review and publish
 
-1. Review Center → open a draft → read → checklist and a note → **Approve and next**. Approval publishes nothing.
+1. Review Center → open a draft → read → checklist and a note → **Approve and next**. Approval publishes nothing. It belongs to that exact
+   text and its pictures: any later change needs a new approval and stops the planned entry.
 2. Several at once: only drafts that were opened and marked as read, from the Blog Library.
 3. Planner → **Generate publishing plan** → adjust → confirm. A plan can be made while the lock is on.
 4. To let it go out: **Unlock…** (type UNLOCK), then switch publishing automation on. Both are off by default.
-   An entry more than 12 hours late is not published any more; move it.
+   One entry per check, never closer than the smallest gap. An entry that is more than 12 hours late, or came due while locked or switched
+   off, is not published on its own any more; move it. Unlocking never releases a pile.
 5. The lock also holds back member blogs, admin blogs and restored blogs. Corrections of public blogs, archiving and undo still work.
 
 ## When something fails
@@ -97,10 +124,11 @@ Removing `EDITORIAL_TOKEN_KEY` from `server/.env` and deploying makes the stored
 - The backend starts the cloud task and returns. No function waits while Claude writes; Claude calls back.
 - One scheduler for queue and publishing. Never one per blog. An idle tick reads one settings document and logs nothing.
 - Minimum instances stay 0 everywhere. No Cloud Tasks, Pub/Sub or extra service.
-- Studio polling: every 30 seconds during a run, every 2 minutes while automation is on, otherwise none; none in a hidden tab.
+- Studio polling: every 30 seconds during a run, every 2 minutes while automation or a batch is on, otherwise none; none in a hidden tab.
 - Lists come in pages without the text of the blogs. A text is loaded only when a blog is opened.
 - Measured in December 2026: the site itself uses about 199,000 vCPU seconds a month, a little over the 180,000 free ones. 1,185
   blogs in a month add roughly 15,000 (worker calls, ticks, dashboard): under 1 USD. There is no per-blog cost and no paid AI service.
+  Analytics shows the measured runs, times, retries and an estimate with its assumptions. What cannot be measured is called unknown.
 
 ## Deploy and roll back
 
@@ -112,8 +140,8 @@ Backend first, then the frontend (push to `main`).
   an older studio works with the newer backend, not the other way round.
 - **Published by mistake:** Planner → History → Undo. It restores the earlier text and status.
 - **Drafts** need no rollback: they are separate versions and change nothing public.
-- **Data:** collections are only added to. `publishingslots` is new, `editorialsettings` got `publishing`. An older backend ignores
-  both, which also means that it does not know the lock.
+- **Data:** collections are only added to: `publishingslots`, `editorialbatches`, `topicideas`. A backend from before 24 December 2026 does not know
+  the lock. One from before batches does not continue them: their jobs stay in the queue as ordinary waiting blogs.
 
 `server/editorial/worker-prompt.md` holds the instructions of all four cloud tasks. After a change, update the tasks too; a deployment does not.
 

@@ -7,8 +7,8 @@
 const PRESETS = {
   ECONOMY: { label: "Economy", model: "Haiku 5.5", modelId: "claude-haiku-5-5", effort: "low", use: "Classification and basic grammar corrections", workload: "Light" },
   BALANCED: { label: "Balanced", model: "Sonnet 5.6", modelId: "claude-sonnet-5-6", effort: "medium", use: "Standard blog improvements", workload: "Medium" },
-  ADVANCED: { label: "Advanced", model: "Sonnet 5.6", modelId: "claude-sonnet-5-6", effort: "high", use: "Technical content and code examples", workload: "High" },
-  PREMIUM: { label: "Premium", model: "Opus 5.6", modelId: "claude-opus-5-6", effort: "high", use: "Complex technical reasoning and editorial reviews", workload: "Very high: uses the plan limit fastest" },
+  ADVANCED: { label: "Advanced", model: "Sonnet 5.6", modelId: "claude-sonnet-5-6", effort: "high", use: "Blogs with code, numbers or many facts to check", workload: "High" },
+  PREMIUM: { label: "Premium", model: "Opus 5.6", modelId: "claude-opus-5-6", effort: "high", use: "Difficult subjects and careful editing", workload: "Very high: uses the plan limit fastest" },
   CUSTOM: { label: "Custom", model: "", modelId: "", effort: "", use: "Your own cloud task with another model and effort", workload: "Depends on the task" },
 };
 // Models that are billed to usage credits instead of the plan.
@@ -20,10 +20,10 @@ const ACTIONS = {
   PARAGRAPH: ["Improve selected paragraph", "Improve only the passage in `paragraph`. Return the whole article with everything else unchanged."],
   INTRO: ["Improve introduction", "Rewrite only the opening so it starts with the reader's concrete problem or a direct answer. Keep the rest unchanged."],
   SIMPLIFY: ["Simplify explanation", "Explain the difficult parts in simpler words without losing accuracy."],
-  EXAMPLES: ["Add examples", "Add practical, realistic examples with verified output where the text is abstract."],
+  EXAMPLES: ["Add examples", "Add practical, realistic examples where the text is abstract. Code examples need their verified output."],
   GRAMMAR: ["Correct grammar", "Correct grammar, spelling and formatting only. Do not change meaning, structure or voice."],
-  CODE: ["Improve code samples", "Run every sample that can run, correct mistakes, update old APIs and show the real output."],
-  ACCURACY: ["Check technical accuracy", "Check each technical claim against official documentation and correct what is wrong. List every claim you could not confirm in `concerns`."],
+  CODE: ["Improve code samples", "For blogs with code. Run every sample that can run, correct mistakes, update old APIs and show the real output."],
+  ACCURACY: ["Check the facts", "Check each factual claim against a primary source, for technology the official documentation, and correct what is wrong. List every claim you could not confirm in `concerns`."],
   STRUCTURE: ["Improve structure", "Reorder and re-section the article so that it reads naturally. Do not add filler."],
   SEO: ["Improve SEO", "Improve title, search title, description, headings, tags and internal links for the real search intent. No keyword stuffing."],
   REPETITION: ["Remove repetition", "Remove repeated points, sections and phrases. A shorter article is fine."],
@@ -31,18 +31,17 @@ const ACTIONS = {
 };
 
 const CHOICES = {
-  style: { NATURAL: "Natural developer-to-developer", BEGINNER: "Beginner friendly", PROFESSIONAL: "Professional", CONVERSATIONAL: "Conversational", INTERVIEW: "Interview focused", ADVANCED: "Advanced technical", TUTORIAL: "Practical tutorial" },
-  language: { ENGLISH: "English", HINDI: "Hindi", HINGLISH: "Hinglish" },
+  style: { NATURAL: "Natural, one person to another", BEGINNER: "Beginner friendly", PROFESSIONAL: "Professional", CONVERSATIONAL: "Conversational", INTERVIEW: "Interview focused", ADVANCED: "For readers who know the subject", TUTORIAL: "Practical, step by step" },
+  language: { ORIGINAL: "The language of the original", ENGLISH: "English", HINDI: "Hindi", HINGLISH: "Hinglish" },
   length: { AUTO: "Automatic", CONCISE: "Concise", STANDARD: "Standard", DETAILED: "Detailed", CUSTOM: "Custom target" },
   audience: { AUTO: "Automatic", BEGINNER: "Beginner", INTERMEDIATE: "Intermediate", ADVANCED: "Advanced", INTERVIEW: "Interview candidate", PROFESSIONAL: "Working professional" },
+  visual: { AUTO: "Automatic: only when it helps", NONE: "None", DIAGRAM: "Diagram", TABLE: "Table", ILLUSTRATION: "Illustration" },
 };
 const FLAGS = {
   keepVoice: ["Preserve original author voice", true],
   examples: ["Include practical examples", true],
-  code: ["Include code", true],
-  output: ["Include expected output", true],
-  tables: ["Include comparison tables", false],
-  diagrams: ["Include diagrams when useful", false],
+  code: ["Include code where the subject needs it", true],
+  output: ["Include expected output of code", true],
   references: ["Include references", true],
   readability: ["Improve readability", true],
   seo: ["Improve SEO", true],
@@ -50,6 +49,16 @@ const FLAGS = {
   duplicates: ["Check for duplication", true],
   facts: ["Fact-check content", true],
 };
+
+// For new blogs and topic searches.
+const BRIEF = {
+  language: { ENGLISH: "English", HINDI: "Hindi", HINGLISH: "Hinglish" },
+  format: { AUTO: "Whatever suits the subject", GUIDE: "How-to guide", EXPLAINER: "Explainer", STORY: "Personal story", ITINERARY: "Travel plan", OPINION: "Essay or opinion", COMPARISON: "Comparison", INTERVIEW: "Interview" },
+  visual: CHOICES.visual,
+  timeRange: { ANY: "Any time", YEAR: "The last 12 months", MONTH: "The last month", WEEK: "The last week" },
+};
+// Subjects a new blog can be filed under. All of them are offered in the site's editor too.
+const OPEN_CATEGORIES = ["Travel", "Food", "Cooking", "Family", "Parenting", "Education", "Work", "Career Development", "Sports", "Cricket", "Culture", "Festivals", "Technology", "Science", "Health", "Personal Finance", "Books", "Music", "Nature", "History", "Photography", "Home and Living", "Local Life", "Relationships", "Personal Development", "Personal Essays"];
 
 function cleanOptions(raw = {}) {
   const out = {};
@@ -78,6 +87,7 @@ const FILLER = [
   /in today['’]s (fast-paced |modern )?(digital )?(world|age|landscape|era)/i, /ever-(evolving|changing) (landscape|world|field)/i,
   /let['’]s (dive|delve)( deep| in|\b)/i, /\bdive deep(er)? into\b/i, /unlock(ing)? the (full )?(power|potential|secrets)/i,
   /whether you(['’]re| are) a (beginner|seasoned|novice|newbie)/i, /\bgame[- ]changer\b/i, /buckle up/i, /embark on (a|this|your) journey/i,
+  /\bnestled (in|between|among|amid)\b/i, /\brich tapestry\b/i, /\bhidden gems?\b/i, /\bfeast for the (senses|eyes)\b/i, /\bmemories (that|to) last a lifetime\b/i, /\ba testament to\b/i,
   /in this (comprehensive|ultimate) (guide|article)/i, /take your .{3,30} to the next level/i, /happy coding/i, /look no further/i,
 ];
 // Claims an AI tool cannot have made truthfully. Allowed only when the original has them.
@@ -85,15 +95,22 @@ const INVENTED = [
   /\b(at|in) my (company|job|workplace|office|team|last job|previous job)\b/i, /\bwhen i (worked|was working)\b/i, /\bin my experience\b/i,
   /\b(we|i) (once )?(had|faced|hit|ran into) (a|an|this) .{0,40}(in production|outage|incident)\b/i, /\bone of (my|our) (clients?|customers?)\b/i,
   /\bin (my|our) (benchmarks?|tests?|measurements?)\b/i,
+  // Experience of any kind, in the three languages of the site.
+  /\b(i|we) (visited|travell?ed|stayed|hiked|trekked|cooked|tasted|ate|drove|flew|bought|interviewed|met|spent|grew up|studied|felt)\b/i,
+  /\b(on|during) (my|our) (last |first |recent )?(trip|visit|journey|holiday|vacation|trek|stay)\b/i, /\bmy (mother|father|grandmother|grandfather|wife|husband|son|daughter|friend|teacher|colleague|boss)\b/i,
+  /\b(maine|hamne|humne) .{0,40}(kiya|dekha|khaya|banaya|liya|bitaya)\b/i, /\b(main|hum) .{0,30}(gaya|gayi|gaye) (tha|thi|the)\b/i,
+  /(मैंने|हमने) .{0,40}(किया|देखा|खाया|बनाया|लिया|बिताया|बिताई)/, /(मैं|हम) .{0,40}(गया|गई|गयी|गए) (था|थी|थे)/,
 ];
+// Nobody can check the whole internet, so a proposal must not say it did.
+const UNIQUENESS = /\b(no ?one|nobody) (else )?(has|have|is|writes?|covers?)\b|\b(only|first) (article|blog|guide|post|one) (on|in|about|that)\b|\bnot (covered|available|written) anywhere\b|\bnever been (written|covered)\b|\b(completely|100%|totally) unique\b/i;
 
 function checkStyle(html, original = "", action = "IMPROVE") {
-  const plain = (s) => s.replace(/<pre[\s\S]*?<\/pre>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+  const plain = (s) => s.replace(/<(pre|blockquote)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
   const text = plain(html);
-  const before = plain(original);
+  const before = original.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   const errors = [];
   for (const re of FILLER) { const m = text.match(re); if (m) errors.push(`Filler phrase: "${m[0]}". Say something concrete or remove it.`); }
-  for (const re of INVENTED) { const m = text.match(re); if (m && !re.test(before)) errors.push(`Personal claim that is not in the original: "${m[0]}".`); }
+  for (const re of INVENTED) { const m = text.match(re); if (m && !re.test(before)) errors.push(`Personal claim that is not in the original or in the owner's notes: "${m[0]}".`); }
   const emoji = (t) => (t.match(/\p{Extended_Pictographic}/gu) ?? []).length;
   // Correcting grammar leaves the author's own emojis alone.
   if (emoji(text) > (action === "GRAMMAR" ? Math.max(3, emoji(before)) : 3)) errors.push("Too many emojis. Use none or very few.");
@@ -118,4 +135,4 @@ const errorForStatus = (status) => ({ 400: "TASK_OFF", 401: "TOKEN", 403: "ACCOU
 // Runs recorded before the codes existed.
 const errorOf = (run) => (run.errorCode && RUN_ERRORS[run.errorCode] ? run.errorCode : /never reported back/i.test(run.error) ? "NO_CONTACT" : /stopped answering/i.test(run.error) ? "LOST_CONTACT" : "");
 
-module.exports = { RUN_ERRORS, errorForStatus, errorOf, PRESETS, BILLED_SEPARATELY, ACTIONS, CHOICES, FLAGS, cleanOptions, OUTCOMES, EDITORIAL_STATUSES, checkStyle };
+module.exports = { BRIEF, OPEN_CATEGORIES, UNIQUENESS, RUN_ERRORS, errorForStatus, errorOf, PRESETS, BILLED_SEPARATELY, ACTIONS, CHOICES, FLAGS, cleanOptions, OUTCOMES, EDITORIAL_STATUSES, checkStyle };

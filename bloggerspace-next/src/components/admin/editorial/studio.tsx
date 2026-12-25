@@ -17,6 +17,7 @@ import { WorkQueue } from "./work-queue";
 const wait = () => <PanelSkeleton />;
 const Library = dynamic(() => import("./library").then((m) => m.Library), { loading: wait });
 const ReviewCenter = dynamic(() => import("./review-center").then((m) => m.ReviewCenter), { loading: wait });
+const Topics = dynamic(() => import("./topics").then((m) => m.Topics), { loading: wait });
 const Planner = dynamic(() => import("./planner").then((m) => m.Planner), { loading: wait });
 const AnalyticsPanel = dynamic(() => import("./analytics").then((m) => m.AnalyticsPanel), { loading: wait });
 const ActivityPanel = dynamic(() => import("./activity").then((m) => m.ActivityPanel), { loading: wait });
@@ -29,7 +30,7 @@ export function PanelSkeleton() {
 
 export type PanelProps = { query: string; live: Live; state: StudioState };
 const PANELS: Record<Tab, React.ComponentType<PanelProps>> = {
-  overview: Overview, queue: WorkQueue, library: Library, review: ReviewCenter, planner: Planner, analytics: AnalyticsPanel, activity: ActivityPanel, settings: StudioSettingsForm, connections: Connections,
+  overview: Overview, queue: WorkQueue, library: Library, review: ReviewCenter, topics: Topics, planner: Planner, analytics: AnalyticsPanel, activity: ActivityPanel, settings: StudioSettingsForm, connections: Connections,
 };
 
 export const Studio = () => <StudioNavProvider><Frame /></StudioNavProvider>;

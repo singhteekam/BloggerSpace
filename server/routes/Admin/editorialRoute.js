@@ -5,6 +5,7 @@ const i = require("../../controllers/Admin/insightsController");
 const p = require("../../controllers/Admin/publishBatchController");
 
 const l = require("../../controllers/Admin/libraryController");
+const t = require("../../controllers/Admin/topicController");
 const plan = require("../../controllers/Admin/planController");
 
 const router = express.Router();
@@ -20,6 +21,22 @@ router.delete("/connection/:preset", e.disconnect);
 router.post("/connection/:preset/check", e.checkConnection);
 router.post("/control/:action", e.control);
 router.post("/run", e.runNow);
+router.post("/campaign/preview", e.previewCampaign); // the calendar, stores nothing
+
+// One tap for up to 50 blogs: preview → confirm the exact number → runs by itself
+router.post("/batches/preview", e.previewBatch);
+router.post("/batches", e.createBatch);
+router.get("/batches", e.batches);
+router.get("/batches/:id", e.batchDetail);
+router.post("/batches/:id/:action", e.batchAction); // pause, resume, cancel, retry
+
+// New blogs: ideas, searches and private first drafts
+router.get("/topics", t.list);
+router.post("/topics", t.create);
+router.post("/topics/search", t.search);
+router.post("/topics/draft", t.draft);
+router.patch("/topics/:id", t.update);
+router.post("/topics/:id/:action", t.act); // shortlist, dismiss, merge
 
 router.get("/jobs", e.jobs);
 router.post("/jobs", e.addJobs);

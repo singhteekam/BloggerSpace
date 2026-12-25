@@ -21,8 +21,6 @@ const KNOWN_TAGS = new Set((
   "textarea tfoot th thead time title tr track tt u ul var video wbr font center"
 ).split(" "));
 
-const OFF_TOPIC = new Set(["Physical Education", "Cricket", "Cards", "SIM", "Personal Development", "Thinking", "Career Development"]);
-
 // Technology facts that changed. `detail` tells the editor what to check.
 const OUTDATED = [
   [/\bcacheTime\b/, "cacheTime was renamed gcTime in TanStack Query v5"],
@@ -67,7 +65,7 @@ function ownSlug(href) {
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
 
-function analyseArticle({ html = "", title = "", category = "", autoPublished = false }) {
+function analyseArticle({ html = "", title = "", autoPublished = false }) {
   const issues = [];
   const add = (code, severity, count, detail) => issues.push({ code, severity, count, detail: String(detail ?? "").slice(0, 220) });
 
@@ -129,12 +127,11 @@ function analyseArticle({ html = "", title = "", category = "", autoPublished = 
   const number = prose.match(NUMBERS);
   if (number) add("UNSOURCED_NUMBER", "medium", 1, number[0]);
 
-  // ── Links and topic ──
+  // ── Links ──
   const hrefs = [...html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']*)["']/gi)].map((m) => decode(m[1]));
   const bad = hrefs.filter((h) => /^https?:\/{3,}|^\s*$|^javascript:/i.test(h));
   if (bad.length) add("BAD_LINK", "medium", bad.length, bad[0] || "Empty link");
   const links = [...new Set(hrefs.map(ownSlug).filter(Boolean))];
-  if (OFF_TOPIC.has(category)) add("OFF_TOPIC", "high", 1, `Category "${category}" is outside software development`);
   if (autoPublished) add("AUTO_PUBLISHED", "medium", 1, "Published by the old automatic job, without a person checking it");
 
   const headings = (html.match(/<h[2-4]\b/gi) ?? []).length;
@@ -236,7 +233,7 @@ function findSimilar(rows, { textAt = 0.45, topicAt = 0.75, keep = 5 } = {}) {
 function suggestClassification({ issues = [], similar = [], words = 0, codeBlocks = 0 }) {
   const find = (c) => issues.find((i) => i.code === c);
   const pick = (classification, reason) => ({ classification, reason });
-  for (const c of ["OFF_TOPIC", "EMPTY"]) if (find(c)) return pick("HOLD", find(c).detail);
+  if (find("EMPTY")) return pick("HOLD", find("EMPTY").detail);
   const twin = similar.find((s) => s.kind === "TEXT");
   if (twin) return pick("MERGE", `Shares about ${Math.round(twin.score * 100)}% of its text with "${twin.title}"`);
   if (find("THIN") && codeBlocks < 2) return pick("HOLD", find("THIN").detail);

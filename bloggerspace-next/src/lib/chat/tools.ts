@@ -94,7 +94,7 @@ const searchBlogs = tool({
   description:
     "Search BloggerSpace's published blogs by free-text query. Use this whenever the user asks to find a blog on a topic, asks 'do you have a blog about X', wants links to articles, or mentions a keyword they want to read about.",
   inputSchema: z.object({
-    query: z.string().min(1).describe("Search query, e.g. 'react hooks', 'system design', 'career advice'"),
+    query: z.string().min(1).describe("Search query, e.g. 'weekend trip', 'job interview', 'react hooks'"),
     limit: z.number().int().min(1).max(8).default(5).describe("How many results to return (1-8)"),
   }),
   execute: async ({ query, limit }) => {

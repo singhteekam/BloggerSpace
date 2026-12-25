@@ -240,8 +240,16 @@
     "label": "Content Management Systems"
   },
   {
+    "value": "Cooking",
+    "label": "Cooking"
+  },
+  {
     "value": "Copywriting",
     "label": "Copywriting"
+  },
+  {
+    "value": "Cricket",
+    "label": "Cricket"
   },
   {
     "value": "Cross-Platform Development",
@@ -254,6 +262,10 @@
   {
     "value": "CSS",
     "label": "CSS"
+  },
+  {
+    "value": "Culture",
+    "label": "Culture"
   },
   {
     "value": "Cybersecurity",
@@ -352,6 +364,10 @@
     "label": "Edge Computing"
   },
   {
+    "value": "Education",
+    "label": "Education"
+  },
+  {
     "value": "Elasticsearch",
     "label": "Elasticsearch"
   },
@@ -388,6 +404,14 @@
     "label": "Express.js"
   },
   {
+    "value": "Family",
+    "label": "Family"
+  },
+  {
+    "value": "Festivals",
+    "label": "Festivals"
+  },
+  {
     "value": "Figma",
     "label": "Figma"
   },
@@ -410,6 +434,10 @@
   {
     "value": "Flutter",
     "label": "Flutter"
+  },
+  {
+    "value": "Food",
+    "label": "Food"
   },
   {
     "value": "Front-end Development",
@@ -464,12 +492,24 @@
     "label": "Hadoop"
   },
   {
+    "value": "Health",
+    "label": "Health"
+  },
+  {
     "value": "Health & Wellness",
     "label": "Health & Wellness"
   },
   {
+    "value": "History",
+    "label": "History"
+  },
+  {
     "value": "Holography",
     "label": "Holography"
+  },
+  {
+    "value": "Home and Living",
+    "label": "Home and Living"
   },
   {
     "value": "HTML",
@@ -576,6 +616,10 @@
     "label": "Linux"
   },
   {
+    "value": "Local Life",
+    "label": "Local Life"
+  },
+  {
     "value": "Low-Code",
     "label": "Low-Code"
   },
@@ -636,6 +680,10 @@
     "label": "Motivational"
   },
   {
+    "value": "Music",
+    "label": "Music"
+  },
+  {
     "value": "Music Production",
     "label": "Music Production"
   },
@@ -652,6 +700,10 @@
     "label": "Natural Language Processing"
   },
   {
+    "value": "Nature",
+    "label": "Nature"
+  },
+  {
     "value": "Networking",
     "label": "Networking"
   },
@@ -666,7 +718,7 @@
   {
     "value": "Next.js",
     "label": "Next.js"
-  }, 
+  },
   {
     "value": "Node.js",
     "label": "Node.js"
@@ -712,6 +764,10 @@
     "label": "Parallel Computing"
   },
   {
+    "value": "Parenting",
+    "label": "Parenting"
+  },
+  {
     "value": "Particle Physics",
     "label": "Particle Physics"
   },
@@ -722,6 +778,14 @@
   {
     "value": "Personal Development",
     "label": "Personal Development"
+  },
+  {
+    "value": "Personal Essays",
+    "label": "Personal Essays"
+  },
+  {
+    "value": "Personal Finance",
+    "label": "Personal Finance"
   },
   {
     "value": "Philosophy",
@@ -840,6 +904,10 @@
     "label": "Relational Databases"
   },
   {
+    "value": "Relationships",
+    "label": "Relationships"
+  },
+  {
     "value": "Religious",
     "label": "Religious"
   },
@@ -928,6 +996,10 @@
     "label": "Solidity"
   },
   {
+    "value": "Sports",
+    "label": "Sports"
+  },
+  {
     "value": "Spring Boot",
     "label": "Spring Boot"
   },
@@ -980,6 +1052,10 @@
     "label": "Tailwind CSS"
   },
   {
+    "value": "Technology",
+    "label": "Technology"
+  },
+  {
     "value": "TensorFlow",
     "label": "TensorFlow"
   },
@@ -994,6 +1070,10 @@
   {
     "value": "Time Complexity",
     "label": "Time Complexity"
+  },
+  {
+    "value": "Travel",
+    "label": "Travel"
   },
   {
     "value": "TypeScript",
@@ -1074,6 +1154,10 @@
   {
     "value": "WordPress",
     "label": "WordPress"
+  },
+  {
+    "value": "Work",
+    "label": "Work"
   },
   {
     "value": "Writing",

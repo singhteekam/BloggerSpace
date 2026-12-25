@@ -16,8 +16,7 @@ const { shared } = require("./contentRevisionController");
 const { wrap, fail } = shared;
 const oid = (v) => new mongoose.Types.ObjectId(v);
 const isId = (v) => typeof v === "string" && /^[0-9a-f]{24}$/i.test(v);
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const { DAY, TIME } = require("../../utils/indianTime");
 const int = (v, low, high) => { const n = Number(v); return Number.isInteger(n) && n >= low && n <= high ? n : null; };
 const save = async (fields) => { await queue.settings(); return EditorialSettings.findOneAndUpdate({ key: "main" }, { $set: Object.fromEntries(Object.entries(fields).map(([k, v]) => [`publishing.${k}`, v])) }, { new: true }).lean(); };
 
@@ -32,13 +31,14 @@ async function approvedBlogs() {
     }).sort((a, b) => new Date(a.approvedAt ?? 0) - new Date(b.approvedAt ?? 0)),
   };
 }
-const slim = (s) => ({ _id: s._id, blog: s.blog, plan: s.plan, at: s.at, state: s.state, title: s.title, slug: s.slug, category: s.category, author: s.author, error: s.error, batch: s.batch ?? null, finishedAt: s.finishedAt ?? null, missed: s.state === "SCHEDULED" && Date.now() - new Date(s.at) > publishing.MISSED });
+const slimFor = (c) => (s) => ({ _id: s._id, blog: s.blog, plan: s.plan, at: s.at, state: s.state, title: s.title, slug: s.slug, category: s.category, author: s.author, error: s.error, batch: s.batch ?? null, finishedAt: s.finishedAt ?? null, missed: s.state === "SCHEDULED" && new Date(s.at) <= Date.now() && new Date(s.at) <= publishing.missedBefore(c) });
 
 exports.view = wrap("planner", async (_req, res) => {
   const [{ rows, list }, open, history, s] = await Promise.all([
     approvedBlogs(), PublishingSlot.find({ active: true }).sort({ at: 1 }).lean(), PublishingSlot.find({ state: { $in: ["PUBLISHED", "FAILED", "CANCELLED"] } }).sort({ finishedAt: -1 }).limit(60).lean(), queue.settings(),
   ]);
   const { reason, changedBy, ...settings } = publishing.config(s);
+  const slim = slimFor(settings);
   res.json({ settings, today: publishing.dayOf(Date.now()), publicBlogs: rows.filter(isPublic).length, slots: open.map(slim), unscheduled: list.filter((x) => !x.scheduledAt), history: history.map(slim) });
 });
 
@@ -116,7 +116,7 @@ exports.confirm = wrap("confirmPlan", async (req, res) => {
     const [blog, rev] = await Promise.all([Blog.findById(x.blog).select("slug title category tags content status authorDetails archive contentOrigin").lean(), BlogRevision.findById(x.revision).lean()]);
     const { errors } = await inspect(blog, rev, { rows, chosenSlugs });
     if (errors.length) problems.push(`${x.title}: ${errors[0]}`);
-    else docs.push({ blog: blog._id, revision: rev._id, plan, at, state: "SCHEDULED", active: true, title: x.title, slug: x.slug, category: x.category, author: x.author, error: "", createdBy: oid(req.query.userId), createdAt: new Date() });
+    else docs.push({ blog: blog._id, revision: rev._id, plan, at, state: "SCHEDULED", active: true, title: x.title, slug: x.slug, category: x.category, author: x.author, redirectTo: blog.archive?.redirectTo ?? "", error: "", createdBy: oid(req.query.userId), createdAt: new Date() });
   }
   if (problems.length) fail(409, "plan_mismatch", `Nothing was planned. ${problems.slice(0, 4).join(" ")}`);
   let n = 0;

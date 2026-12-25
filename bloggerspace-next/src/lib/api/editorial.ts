@@ -12,8 +12,11 @@ export type Options = Record<string, string | number | boolean>;
 /** What the worker reported next to its draft. */
 export type AiReport = {
   action: string; preset: string; aiModel: string; effort: string; reportedModel?: string; wordsBefore?: number; wordsAfter?: number; outcome: string; seoTitle: string; metaDescription: string;
-  internalLinks: string[]; changes: { what: string; why: string }[]; checks: { what: string; result: string; method: "RUN" | "DOCS" | "NOT_RUN" }[];
-  sources: { title: string; url: string }[]; quality: { aspect: string; note: string }[];
+  internalLinks: string[]; changes: { what: string; why: string }[]; checks: { what: string; result: string; method: "RUN" | "DOCS" | "CALCULATED" | "NOT_RUN" }[];
+  /** Missing on drafts from before the separate check existed. */
+  claims?: { claim: string; support: string; status: "SUPPORTED" | "UNCERTAIN" | "CHANGING" | "HIGH_STAKES" }[];
+  visuals?: { id: string; type: string; title: string; shown: boolean; problems: string[]; text: string[] }[]; usedNotes?: boolean;
+  sources: { title: string; url: string; date?: string }[]; quality: { aspect: string; note: string }[];
   concerns: string[]; authorQuestions: string[]; mergeWith: string; warnings: string[];
 };
 
@@ -23,8 +26,8 @@ export type Preset = {
 };
 export type SavedPreset = { id: string; name: string; preset: PresetId; options: Options };
 export type StudioSettings = {
-  state: "PAUSED" | "RUNNING" | "COMPLETED"; stateNote: string; preset: PresetId; options: Options; batchSize: number; autoTarget: boolean; dailyTarget: number;
-  order: "VIEWS" | "NEWEST" | "IMPROVE_FIRST"; timezone: string; hours: { from: number; to: number }; weekends: boolean; campaignDays: number; savedPresets: SavedPreset[]; duplicatesFirst: boolean;
+  state: "PAUSED" | "RUNNING" | "COMPLETED"; stateNote: string; preset: PresetId; options: Options; batchSize: number;
+  order: "VIEWS" | "NEWEST" | "IMPROVE_FIRST"; campaignDays: number; slots: string[]; weekdays: number[]; dailyCap: number; savedPresets: SavedPreset[]; duplicatesFirst: boolean;
 };
 export type PublishingSettings = { locked: boolean; automation: boolean; perDay: number; maxPerDay: number; times: string[]; weekdays: number[]; minGap: number; spreadCategories: boolean; spreadAuthors: boolean; changedAt?: string };
 
@@ -36,10 +39,45 @@ export type Run = {
 };
 export type RunDetail = Run & { jobs: Pick<Job, "_id" | "blog" | "title" | "state" | "outcome" | "error" | "attempts" | "startedAt" | "finishedAt">[] };
 
+/** Blogs confirmed with one tap, or one time slot of the campaign. Runs by itself in groups of up to five. */
+export type Batch = {
+  _id: string; kind: "MANUAL" | "CAMPAIGN" | "TOPICS"; state: "PREPARING" | "ACTIVE" | "PAUSED" | "DONE" | "CANCELLED"; slotId?: string; day?: string; total: number; runs: number; note: string;
+  createdAt: string; startedAt?: string; finishedAt?: string; waiting: number; working: number; done: number; failed: number; cancelled: number; drafts: number;
+};
+export type BatchDetail = Batch & { jobs: Pick<Job, "_id" | "blog" | "title" | "state" | "outcome" | "error" | "attempts" | "startedAt" | "finishedAt">[] };
+export type BatchScope = "SELECTED" | "WAITING" | "BLOGS" | "NEXT";
+export type BatchRequest = { scope: BatchScope; count?: number; ids?: string[]; preset?: PresetId; action?: string; options?: Options; paragraph?: string };
+export type BatchPreview = {
+  count: number; runs: number; presets: { id: PresetId; label: string; model: string; effort: string; available: boolean; count: number }[]; excluded: { why: string; count: number }[];
+  sample: string[]; minutes: number | null; measured: boolean; onlyCompared: number;
+};
+/** When something starts next, and in plain words why not earlier. */
+export type Outlook = { nextCheckAt: string | null; slotAt: string | null; startsAt: string | null; reason: string };
+export type CampaignInput = { campaignDays?: number; slots?: string[]; weekdays?: number[]; dailyCap?: number; startDate?: string; at?: "NOW" | "SLOT"; restart?: boolean };
+export type CampaignPreview = {
+  config: { days: number; slots: string[]; weekdays: number[]; cap: number }; left: number; inBatches: number; planned: number; unplaced: number; first: string; last: string;
+  days: { day: string; count: number; slots: { time: string; count: number }[] }[]; warnings: string[]; minutesPerBlog: number | null;
+};
+
+export type TopicBrief = {
+  subject: string; audience: string; language: string; location: string; format: string; visual: string; timeRange: string; preset: string; notes: string; sources: string[];
+  media: { url: string; alt: string; credit: string; licence: string }[]; mediaApproved: boolean;
+};
+export type Topic = {
+  _id: string; kind: "SEARCH" | "IDEA"; origin: "OWN" | "NOTES" | "DISCOVERED"; state: "SUGGESTED" | "SHORTLISTED" | "DISMISSED" | "MERGED" | "QUEUED" | "WORKING" | "NEEDS_INFO" | "DRAFTED" | "FAILED" | "DONE";
+  title: string; pitch: string; brief: Partial<TopicBrief>; webCheck: "DONE" | "PENDING" | "NONE"; searchedAt?: string; pages: { title: string; url: string }[];
+  nearest: { title: string; where: string; difference: string }[]; overlap: { title: string; where: string; slug: string; score: number }[];
+  question: string; contribution: string; evidence: string[]; illustration: string; ask: string[]; answers: string; note: string; blog?: string; createdAt: string;
+  job: { _id: string; state: Job["state"]; stage: string } | null; blogStatus: string | null;
+};
+export type TopicGroup = "new" | "shortlist" | "working" | "drafted" | "closed";
+export type TopicChoices = Record<"language" | "format" | "visual" | "timeRange", Record<string, string>>;
+export type TopicList = { group: TopicGroup; counts: Record<TopicGroup, number>; ideas: Topic[]; searches: Topic[]; total: number; page: number; pages: number; choices: TopicChoices };
+
 /** The part of the studio that changes from minute to minute. Small, so it can be asked often. */
 export type Live = {
   now: string; state: StudioSettings["state"]; stateNote: string; pauseAfterRun: boolean; status: "WORKING" | "PAUSED" | "COMPLETED" | "WAITING" | "IDLE";
-  waitUntil: string | null; insideHours: boolean; nextStartAt: string | null; campaignStartedAt: string | null; run: Run | null; lastRun: Run | null;
+  waitUntil: string | null; next: Outlook; batches: Batch[]; canResume: boolean; campaignStartedAt: string | null; run: Run | null; lastRun: Run | null;
   current: { _id: string; blog: string; title: string; action: string; stage: string; startedAt: string; attempts: number } | null;
   queue: { queued: number; running: number; failed: number; byPreset: Partial<Record<PresetId, number>> };
   doneToday: number; lastContactAt: string | null; schedulerAt: string | null; publishing: { locked: boolean; automation: boolean };
@@ -49,11 +87,11 @@ export type StudioState = {
   progress: Record<"queued" | "processing" | "pending" | "excluded" | "readyForReview" | "improvedOpen" | "total" | "remaining" | "improved" | "partlyImproved" | "duplicates" | "mergeCandidates" | "needsAuthor" | "technicalReview" | "unsuitable" | "failed" | "approved" | "assessed", number>;
   review: Record<"toRead" | "read" | "approved" | "scheduled" | "published", number>;
   campaign: {
-    startedAt: string | null; endsAt: string | null; day: number; daysLeft: number; dailyTarget: number; remaining: number; doneToday: number; percent: number;
+    startedAt: string | null; endsAt: string | null; day: number; daysLeft: number; dailyTarget: number; remaining: number; doneToday: number; inBatches: number; percent: number;
     ratePerDay: number | null; projectedDays: number | null; estimatedAt: string | null; ceiling: number | null; bottleneck: string;
   };
-  averageMinutes: number | null; lastSuccessAt: string | null; lastGoodRunAt: string | null; eligible: number;
-  choices: Record<"actions" | "style" | "language" | "length" | "audience" | "flags", Record<string, string>>;
+  averageMinutes: number | null; lastSuccessAt: string | null; lastGoodRunAt: string | null; eligible: number; waiting: number; reassess: number;
+  choices: Record<"actions" | "style" | "language" | "length" | "audience" | "visual" | "flags", Record<string, string>> & { brief: TopicChoices };
 };
 export type Job = {
   _id: string; blog: string; slug: string; title: string; action: string; actionLabel: string; preset: PresetId; source: "MANUAL" | "CAMPAIGN"; priority: number;
@@ -100,8 +138,9 @@ export type PublishPreview = { batchId: string | null; items: PublishItem[]; rea
 export type PublishProgress = { total: number; left: number; done: number; failed: { slug: string; error: string }[] };
 
 export type ReviewGroup = "ready" | "partial" | "technical" | "author" | "overlap" | "approved";
-export type ReviewRow = { _id: string; slug: string; title: string; category: string; statusGroup: StatusGroup; editorial: EditorialStatus; note: string; at: string | null; draft: "DRAFT" | "APPROVED" | null; readAt: string | null; scheduledAt: string | null; views: number };
-export type ReviewList = { group: ReviewGroup; counts: Record<ReviewGroup, number>; ids: string[]; total: number; page: number; pages: number; rows: ReviewRow[] };
+export type ReviewRow = { _id: string; slug: string; title: string; category: string; statusGroup: StatusGroup; editorial: EditorialStatus; note: string; at: string | null; draft: "DRAFT" | "APPROVED" | null; readAt: string | null; scheduledAt: string | null; views: number; priority: number; questions: number; evidence: number; highStakes: boolean; sources: number; visuals: number; isNew: boolean };
+export type ReviewNeed = "questions" | "evidence" | "clear" | "priority" | "new";
+export type ReviewList = { group: ReviewGroup; counts: Record<ReviewGroup, number>; needs: Record<ReviewNeed, number>; categories: { name: string; count: number }[]; ids: string[]; total: number; page: number; pages: number; rows: ReviewRow[] };
 export type Decision = "TECHNICAL" | "AUTHOR" | "DUPLICATE" | "MERGE" | "PARTIAL" | "READY" | "UNSUITABLE" | "PENDING";
 
 export type BlogBulkAction = "PRIORITY" | "PRESET" | "EXCLUDE" | "INCLUDE" | "REVIEW" | "APPROVE";
@@ -119,6 +158,7 @@ export type Analytics = {
   days: { day: string; done: number; target: number | null; approved: number; published: number }[]; outcomes: { name: string; count: number }[];
   presets: { preset: PresetId; count: number; minutes: number | null }[]; categories: { name: string; total: number; assessed: number }[];
   runs: { total: number; finished: number; failed: number; drafts: number; minutes: number; reasons: { name: string; count: number }[] };
+  usage: { days: number; runs: number; countedRuns: number; calls: number; bytesOut: number; bytesIn: number; checks: number; retriedBlogs: number; retriedRuns: number; seconds: number; firebaseUsd: number; assumptions: string; unknown: string[] };
 };
 export type Check = { label: string; ok: boolean | null; detail: string };
 
@@ -141,8 +181,21 @@ export const editorialApi = {
   disconnect: (preset: PresetId) => api.delete<Message>(`${ROOT}/connection/${preset}`).then((r) => r.data),
   check: (preset: PresetId) => post<{ checks: Check[] }>(`/connection/${preset}/check`),
   testRun: (preset: PresetId) => post(`/connection/${preset}/check`, { start: true }),
-  control: (action: "start" | "resume" | "pause" | "pauseAfterBatch" | "stopRun" | "endRun" | "recover" | "retryFailed" | "cancelPending", body: { startDate?: string } = {}) => post(`/control/${action}`, body),
+  control: (action: "start" | "resume" | "pause" | "pauseAfterBatch" | "stopRun" | "endRun" | "recover" | "retryFailed" | "cancelPending", body: CampaignInput = {}) => post(`/control/${action}`, body),
   run: (body: { preset?: PresetId; count?: number; ids?: string[] }) => post("/run", body),
+  batchPreview: (body: BatchRequest, signal?: AbortSignal) => api.post<BatchPreview>(`${ROOT}/batches/preview`, body, { ...LONG, signal }).then((r) => r.data),
+  startBatch: (body: BatchRequest & { confirm: number }) => post<Message & { batch: string; total: number }>("/batches", body),
+  batches: (signal?: AbortSignal) => get<{ batches: Batch[] }>("/batches", undefined, signal),
+  batch: (id: string, signal?: AbortSignal) => get<BatchDetail>(`/batches/${id}`, undefined, signal),
+  batchAction: ({ id, action }: { id: string; action: "pause" | "resume" | "cancel" | "retry" }) => post(`/batches/${id}/${action}`),
+  campaignPreview: (body: CampaignInput, signal?: AbortSignal) => api.post<CampaignPreview>(`${ROOT}/campaign/preview`, body, { ...LONG, signal }).then((r) => r.data),
+
+  topics: (params: { group?: string; page?: number }, signal?: AbortSignal) => get<TopicList>("/topics", params, signal),
+  createTopic: (body: { origin: "OWN" | "NOTES"; title: string; brief: Partial<TopicBrief> }) => post<Message & { _id: string; overlap: Topic["overlap"] }>("/topics", body),
+  searchTopics: (brief: Partial<TopicBrief>) => post("/topics/search", { brief }),
+  updateTopic: ({ id, ...body }: { id: string; title?: string; brief?: Partial<TopicBrief>; answers?: string }) => api.patch<Message>(`${ROOT}/topics/${id}`, body).then((r) => r.data),
+  topicAction: ({ id, action, into }: { id: string; action: "shortlist" | "dismiss" | "merge"; into?: string }) => post(`/topics/${id}/${action}`, { into }),
+  draftTopics: (body: { ids: string[]; preset?: PresetId; sameAnyway?: boolean }) => post("/topics/draft", { ...body, confirm: body.ids.length }),
   retryRun: (id: string) => post(`/runs/${id}/retry`),
 
   jobs: (params: { state?: string; blog?: string; page?: number }, signal?: AbortSignal) => get<{ jobs: Job[]; total: number; page: number; pages: number }>("/jobs", params, signal),
@@ -153,7 +206,7 @@ export const editorialApi = {
   runDetail: (id: string) => get<RunDetail>(`/runs/${id}`),
   events: (params: { level?: string; page?: number }, signal?: AbortSignal) => get<{ events: StudioEvent[]; total: number; page: number; pages: number }>("/events", params, signal),
 
-  review: (params: { group?: string; search?: string; page?: number }, signal?: AbortSignal) => get<ReviewList>("/review", params, signal),
+  review: (params: { group?: string; search?: string; page?: number; need?: string; category?: string; sort?: string }, signal?: AbortSignal) => get<ReviewList>("/review", params, signal),
   decide: (id: string, body: { decision: Decision; note?: string; mergeWith?: string }) => post(`/review/${id}/decide`, body),
   markRead: (rid: string, read: boolean) => post(`/revisions/${rid}/read`, { read }),
   bulkPreview: (body: BlogBulk) => post<BlogBulkPreview>("/articles/bulk", body),
@@ -181,12 +234,13 @@ export const editorialApi = {
   publishUndo: (id: string) => api.post<{ left: number; undone: number; failed: { slug: string; error: string }[] }>(`${ROOT}/publish/${id}/undo`, {}, LONG).then((r) => r.data),
 };
 
-// Unlike the rest of the site's dates, everything the queue records is real UTC.
-const stamp = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+// Unlike the rest of the site's dates, everything the queue records is real UTC. The studio
+// always shows Indian time, because the time slots are Indian time.
+const stamp = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 export const formatTime = (iso?: string | null) => (iso ? stamp.format(new Date(iso)) : "Never");
 /** The studio's address for a section, for example studioHref("library", "status=ARCHIVED"). */
 export const studioHref = (tab: string, query = "") => `/admin/ai-editorial?tab=${tab}${query ? `&${query}` : ""}`;
-const dateOnly = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const dateOnly = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 export const formatDay = (iso?: string | null) => (iso ? dateOnly.format(new Date(iso)) : "Not set");
 export function duration(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));

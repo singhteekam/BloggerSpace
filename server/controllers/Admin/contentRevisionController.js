@@ -206,7 +206,7 @@ async function approveRevision({ rev, blog, all, checklist, note: rawNote, admin
   if (missing.length) fail(400, "checklist_incomplete", `Still to confirm: ${missing.map((k) => CHECKLIST[k]).join("; ")}.`);
   const note = text(rawNote, 1000);
   if (note.length < 10) fail(400, "approval_note_required", "Write what you checked (at least 10 characters).");
-  await BlogRevision.findByIdAndUpdate(rev._id, { $set: { state: "APPROVED", approval: { by: oid(adminId), at: istNow(), note, checklist: Object.keys(CHECKLIST) } } });
+  await BlogRevision.findByIdAndUpdate(rev._id, { $set: { state: "APPROVED", approval: { by: oid(adminId), at: istNow(), note, checklist: Object.keys(CHECKLIST), contentHash: hashHtml(unpack(rev.content)), visuals: (rev.ai?.visuals ?? []).filter((v) => v.shown).map((v) => v.id) } } });
   await setEditorial(blog._id, { status: "APPROVED", note, by: oid(adminId) });
 }
 exports.approve = wrap("approve", async (req, res) => {
@@ -236,6 +236,9 @@ exports.publish = wrap("publish", async (req, res) => {
   await assertPublishingOpen();
   const { rev, blog } = await loadRevision(req.params.rid);
   if (rev.state !== "APPROVED") fail(409, "approval_required", "Approve this draft before publishing it.");
+  const { approvalProblem, addressTaken } = require("../../services/publishing"); // here, because that file needs this one
+  if (approvalProblem(rev)) fail(409, "approval_changed", approvalProblem(rev));
+  if (await addressTaken(blog)) fail(409, "address_taken", "Another public blog uses this address.");
   if (rev.baseHash !== hashHtml(unpack(blog.content))) fail(409, "live_article_changed", "The live blog changed after this draft was written. Save the draft again after comparing.");
   if (blog.status === ARCHIVED && req.body?.restore !== true) fail(409, "archived", "This blog is archived. Confirm that it should be restored with the new text.");
   const { updated, at } = await goLive({ blog, rev, adminId: req.query.userId, note: rev.approval.note, restore: true });

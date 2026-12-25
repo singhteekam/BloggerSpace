@@ -134,7 +134,7 @@ and every read/notify path must treat them as optional (§4.3).
 | **Reviewer** | legacy reviewer accounts | migrated into `users` (role `reviewer`); kept for back-compat. |
 | **AdminConfig** | single platform-settings doc | gems caps, blog/reviewer score caps, maintenance mode, **notifications** (`notificationsEnabled`, `notificationFrequencyDays`, `trendingBlogCount` 1–10, `trendingWindowDays`), **`analyticsEnabled`**, `reverificationPeriodDays`, gem-grant reversal window. |
 | **ContentReview** · **BlogRevision** · **ContentBulkAction** | editorial opinion · versions · bulk history | see §4.9.1 |
-| **EditorialSettings** · **EditorialJob** · **EditorialRun** · **EditorialEvent** · **PublishingSlot** | AI queue: settings (one document) · one job per blog · one cloud run · log (90 days) · planned publication | §4.9.2; **true UTC** |
+| **EditorialSettings** · **EditorialBatch** · **EditorialJob** · **EditorialRun** · **EditorialEvent** · **TopicIdea** · **PublishingSlot** | AI queue: settings (one document) · confirmed list of up to 50 or one campaign slot · one job per blog · one cloud run · log (90 days) · idea or search for a new blog · planned publication | §4.9.2; **true UTC** |
 | **GemsTransaction** | the gems **ledger** | `type` (AWARD/DEDUCT/ADMIN_GRANT/ADMIN_GRANT_REVERSE/REDEMPTION/REDEMPTION_REFUND), `role`, `amount`, `blogId`, `awardedBy`. Source of truth for gem history. |
 | **RedemptionRequest** | gems → gift-card payout | `status` (PENDING/FULFILLED/REJECTED), `method`, `valueInPaise`, refund txn link. |
 | **Review** | site testimonials | approved/pending; shown on `/reviews`. |
@@ -308,7 +308,14 @@ dashboard ─▶ API ─▶ EditorialJob (queue) ─▶ start a Claude cloud tas
 - **Run and job are different things.** `EditorialRun` = one start of Claude (started, contact, finished, `errorCode`); `EditorialJob` = one
   blog. A start that succeeded says nothing about a finished blog. A run without contact is closed after 10 minutes (`START_WAIT`), a
   silent one after 45; open jobs go back to the queue. Reasons and next steps: `RUN_ERRORS` in `utils/editorialRules.js`.
-- **Three switches:** *Run now* (only blogs that wait, also with automation off) · automation (`state`) · campaign (`startedAt`, set only by *Start*).
+- **Batches** (`EditorialBatch`, `services/editorialScheduler.js`): a confirmed list of up to 50, worked in groups of up to 5, one run at a time. `tick()` starts the
+  next group, so nothing depends on an open page. `fill()` can be repeated after a crash: an article has one open job at most. Batches by hand go before the campaign.
+- **Campaign:** `campaignStartedAt` is set only by *Start*. `utils/campaignPlan.js` holds the arithmetic (pure functions, shared by preview and scheduler): days,
+  weekdays, slots in Indian time (`utils/indianTime.js`), daily cap. Each slot is one batch with a unique `slotId`, so repeated ticks cannot use it twice.
+- **New blogs** (`TopicIdea`, `services/topicWork.js`, `services/draftIntake.js`): jobs of kind `SEARCH` and `NEW` use the same runs, tickets and rules but are not counted in the campaign.
+  A result becomes an `ADMIN_DRAFT` and a revision to approve. `utils/topicMatch.js` compares with all own blogs. Pages count only if the worker read them.
+- **Pictures** (`utils/visuals.js`): the worker sends structured data; the server validates it against the text and draws the SVG. No markup from the worker is used.
+- **All subjects are welcome.** No rule may lower or refuse a blog because it is nontechnical (`utils/contentAnalysis.js`).
 - **Work is started, never polled.** `services/claudeTask.js` calls the cloud task's own start address. It accepts only a
   `trig_…` id and an `sk-ant-oat…` token: API keys are refused, so nothing can be billed to the Messages API. Models that
   bill to usage credits are blocked in `utils/editorialRules.js` (`BILLED_SEPARATELY`).
@@ -330,7 +337,8 @@ dashboard ─▶ API ─▶ EditorialJob (queue) ─▶ start a Claude cloud tas
   checked in the `Blog` save hook and in every path that writes a status directly. Any new path to a public status must call
   `assertPublishingOpen()`. Corrections of public blogs, archiving and undo stay possible. Only the owner unlocks it, by hand.
 - **Publishing Planner** (`services/publishing.js`, `PublishingSlot`): an entry names one approved version. It goes out only when the lock is off, publishing
-  automation is on, the version is still the approved one and it is at most 12 hours late. `editorialQueueTick` does it, up to 3 per tick.
+  automation is on, text and pictures are still the approved ones (`approvalProblem()`), address and redirect are unchanged, and it came due after the last switch and at most
+  12 hours ago. `editorialQueueTick` does it, one per tick, never closer than `minGap`.
   Publishing by hand: preview, typed count, 5 per request, undo.
 - **Studio frontend** (`components/admin/editorial/`): one page. `context.tsx` changes `?tab=` with `history.pushState`, so a tab change asks the server for
   nothing; visited tabs stay mounted. Never use `router.push` between tabs. Polling: 30 s in a run, 2 min with automation on, else none.

@@ -20,11 +20,11 @@ const SECTIONS = [
     title: "Content quality",
     rules: [
       { ok: true, text: "Original writing — your own ideas and words" },
-      { ok: true, text: "Minimum 400 words of substantive content" },
-      { ok: true, text: "Factual claims backed by evidence or clearly labeled as opinion" },
-      { ok: true, text: "Well-structured: intro, body, conclusion" },
+      { ok: true, text: "As long as the subject needs, and no longer. There is no word count to reach" },
+      { ok: true, text: "Factual claims backed by a source, or clearly labeled as your opinion or experience" },
+      { ok: true, text: "A shape that suits the story: a travel diary, a recipe, and a how-to need not look alike" },
       { ok: false, text: "AI-generated text submitted as your own without disclosure" },
-      { ok: false, text: "Plagiarism in any form" },
+      { ok: false, text: "Plagiarism, or photos and text you have no right to use" },
       { ok: false, text: "Thin, filler, or low-effort content" },
     ],
   },
@@ -44,19 +44,20 @@ const SECTIONS = [
     rules: [
       { ok: true, text: "Use headings (H2, H3) to break up long sections" },
       { ok: true, text: "Short paragraphs — 3–5 sentences max" },
-      { ok: true, text: "Code blocks for any code snippets" },
+      { ok: true, text: "Tables, steps, or code blocks where they make the point clearer" },
       { ok: true, text: "Descriptive alt text on all images" },
       { ok: false, text: "Giant walls of text with no breaks" },
       { ok: false, text: "Excessive bold/italic that loses meaning" },
     ],
   },
   {
-    title: "Topics we love",
+    title: "What you can write about",
     rules: [
-      { ok: true, text: "Technology, programming, and developer tools" },
-      { ok: true, text: "Career growth, productivity, and learning" },
-      { ok: true, text: "Side projects, open source, and maker culture" },
-      { ok: true, text: "Essays on ideas, society, and the future of tech" },
+      { ok: true, text: "Any subject you know well. No article is declined because of its subject alone" },
+      { ok: true, text: "Travel, food, family, education, sports, and culture" },
+      { ok: true, text: "Work, careers, technology, and how you solved a problem" },
+      { ok: true, text: "Personal essays, and stories from your own experience" },
+      { ok: true, text: "Health, money, and legal topics, with sources and without personal advice" },
       { ok: false, text: "Explicit, adult, or NSFW content" },
       { ok: false, text: "Political content designed to inflame, not inform" },
       { ok: false, text: "Crypto promotions, MLM, or financial solicitations" },
@@ -127,8 +128,10 @@ export default function GuidelinesPage() {
             </p>
             <p>
               <strong className="text-foreground">A person approves it.</strong> An AI draft stays
-              unpublished until an admin has read it, recorded what they checked, and approved it.
-              Nothing is published automatically.
+              unpublished until an admin has read it, recorded what they checked, and approved that
+              exact version. The admin can publish it at once or choose a later date, and the site
+              then releases the approved version on that date. If the text or a picture changes after
+              approval, it needs a new approval.
             </p>
             <p>
               <strong className="text-foreground">We tell readers.</strong> When AI use is recorded

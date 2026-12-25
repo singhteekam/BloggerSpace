@@ -13,7 +13,9 @@ import { OUTCOME } from "./work-queue";
 
 const day = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 
-/** Everything here is counted from finished work. Nothing is estimated. */
+const size = (bytes: number) => (bytes < 1e6 ? `${Math.round(bytes / 1000)} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
+
+/** Everything here is counted from finished work. Only the Firebase cost is an estimate, and says so. */
 export function AnalyticsPanel({ state }: PanelProps) {
   const [days, setDays] = useState("30");
   const { data: a, error, refetch, isPlaceholderData } = useQuery({ queryKey: ["editorial", "analytics", Number(days)], queryFn: ({ signal }) => editorialApi.analytics(Number(days), signal), placeholderData: keepPreviousData, staleTime: 120_000 });
@@ -37,6 +39,14 @@ export function AnalyticsPanel({ state }: PanelProps) {
           <Facts items={[["Started", num(a.runs.total)], ["Finished normally", num(a.runs.finished)], ["Failed", num(a.runs.failed)], ["Drafts saved", num(a.runs.drafts)], ["Working time", a.runs.minutes ? duration(a.runs.minutes * 60_000) : "None yet"]]} />
           {a.runs.reasons.length > 0 && <div className="mt-3 border-t border-border pt-3 text-sm"><p className="mb-1.5 font-medium">Why runs failed</p><ul className="space-y-1.5 text-muted-foreground">{a.runs.reasons.map((r) => <li key={r.name} className="flex justify-between gap-3"><span className="min-w-0 break-words">{r.name}</span><span className="tabular-nums">{num(r.count)}</span></li>)}</ul></div>}
           {a.presets.length > 0 && <div className="mt-3 border-t border-border pt-3 text-sm"><p className="mb-1.5 font-medium">Time per blog</p><ul className="space-y-1.5 text-muted-foreground">{a.presets.map((p) => <li key={p.preset} className="flex justify-between gap-3"><span>{state.presets.find((x) => x.id === p.preset)?.label ?? p.preset}, {num(p.count)} {p.count === 1 ? "blog" : "blogs"}</span><span>{p.minutes ? `${Math.round(p.minutes)} min` : "Not measured"}</span></li>)}</ul></div>}
+        </Panel>
+        <Panel title="Usage and cost" aside={`Last ${a.usage.days} days`} className="lg:col-span-2">
+          <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+            <Facts items={[["Calls from Claude", a.usage.countedRuns ? num(a.usage.calls) : "Counted from this version on"], ["Sent to Claude", a.usage.countedRuns ? size(a.usage.bytesOut) : "Not measured yet"], ["Received", a.usage.countedRuns ? size(a.usage.bytesIn) : "Not measured yet"], ["Ten-minute checks", `About ${num(a.usage.checks)}`]]} />
+            <Facts items={[["Runs measured", `${num(a.usage.countedRuns)} of ${num(a.usage.runs)}`], ["Blogs tried again", num(a.usage.retriedBlogs)], ["Runs repeated by you", num(a.usage.retriedRuns)], ["Firebase, estimated", <b key="usd" className="font-medium">{a.usage.firebaseUsd < 0.01 ? "Below $0.01" : `About $${a.usage.firebaseUsd.toFixed(2)}`}</b>]]} />
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">{a.usage.assumptions}</p>
+          <div className="mt-3 border-t border-border pt-3 text-sm"><p className="mb-1 font-medium">Not known to this page</p><ul className="list-disc space-y-1 pl-4 text-muted-foreground">{a.usage.unknown.map((x) => <li key={x}>{x}</li>)}</ul></div>
         </Panel>
         <Panel title="Archived blogs assessed by category" className="lg:col-span-2">
           <ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2">{a.categories.map((c) => <li key={c.name} className="space-y-1.5 text-sm"><p className="flex justify-between gap-3"><span className="min-w-0 break-words">{c.name || "No category"}</span><span className="shrink-0 tabular-nums text-muted-foreground">{num(c.assessed)} of {num(c.total)}</span></p><Meter value={c.assessed} max={c.total} label={c.name || "No category"} /></li>)}</ul>

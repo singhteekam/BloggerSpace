@@ -11,6 +11,7 @@ const { loadRows, loadLightRows, isPublic } = require("../../utils/contentRows")
 const { unpack } = require("../../utils/contentHtml");
 const { PUBLIC_STATUSES } = require("../../utils/publicBlog");
 const queue = require("../../services/editorialQueue");
+const { isWork } = require("../../services/editorialScheduler");
 
 const wrap = (name, fn) => async (req, res) => {
   try { await fn(req, res); } catch (error) {
@@ -33,8 +34,8 @@ exports.overview = wrap("overview", async (_req, res) => {
     EditorialEvent.find({}).sort({ at: -1 }).limit(12).lean(), BlogRevision.countDocuments({ state: "APPROVED" }),
   ]);
   const live = rows.filter(isPublic);
-  const days = Array.from({ length: 14 }, (_, i) => queue.localTime(s.timezone, new Date(Date.now() - (13 - i) * 86400000)).day);
-  const done = await EditorialJob.find({ state: "DONE", day: { $in: days } }).select("day").lean();
+  const days = Array.from({ length: 14 }, (_, i) => queue.localTime(Date.now() - (13 - i) * 86400000).day);
+  const done = await EditorialJob.find({ ...isWork, state: "DONE", day: { $in: days } }).select("day").lean();
   const at = (list, key) => sum(list, (r) => likes.get(r._id)?.[key] ?? 0);
   res.json({
     articles: { total: rows.length, public: live.length, archived: rows.filter((r) => r.statusGroup === "ARCHIVED").length },
@@ -52,15 +53,35 @@ exports.overview = wrap("overview", async (_req, res) => {
   });
 });
 
+// What the studio itself adds to the Google Cloud bill. Calls and sizes are counted; the
+// time per call is an assumption, so the result is an estimate and is shown as one.
+const PRICE = { cpu: 0.000024, memory: 0.0000025, requests: 0.4 / 1e6, egress: 0.12 }; // USD per vCPU-s, GiB-s, request, GB
+const SECONDS = { call: 1, check: 2 };
+function usageOf(runs, jobs, days) {
+  const counted = runs.filter((r) => r.calls > 0); // counting began with this release
+  const calls = sum(counted, (r) => r.calls);
+  const out = sum(counted, (r) => r.bytesOut ?? 0);
+  const checks = days * 144;
+  const seconds = calls * SECONDS.call + checks * SECONDS.check;
+  const usd = seconds * PRICE.cpu + (calls * SECONDS.call * 0.5 + checks * SECONDS.check * 0.25) * PRICE.memory + (calls + checks) * PRICE.requests + (out / 1e9) * PRICE.egress;
+  return {
+    days, runs: runs.length, countedRuns: counted.length, calls, bytesOut: out, bytesIn: sum(counted, (r) => r.bytesIn ?? 0), checks,
+    retriedBlogs: jobs.filter((j) => j.attempts > 1).length, retriedRuns: runs.filter((r) => r.retryOf).length,
+    seconds, firebaseUsd: Math.round(usd * 100) / 100,
+    assumptions: `Each worker call is taken as ${SECONDS.call} second and each ten-minute check as ${SECONDS.check} seconds of one processor, at the public Google Cloud price and before any free allowance. Pages you open here are not included.`,
+    unknown: ["How much of your Claude plan was used. Claude does not report it.", "The cost of the MongoDB database. It is billed by MongoDB, not by Firebase."],
+  };
+}
+
 // ── Editorial analytics ──────────────────────────────────────────────────────
 exports.analytics = wrap("analytics", async (req, res) => {
   const span = [7, 14, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 14;
   const s = await queue.settings();
-  const days = Array.from({ length: span }, (_, i) => queue.localTime(s.timezone, new Date(Date.now() - (span - 1 - i) * 86400000)).day);
+  const days = Array.from({ length: span }, (_, i) => queue.localTime(Date.now() - (span - 1 - i) * 86400000).day);
   const since = new Date(Date.now() - (span + 1) * 86400000);
   const [jobs, runs, versions, rows] = await Promise.all([
-    EditorialJob.find({ state: "DONE", day: { $in: days } }).select("day outcome preset startedAt finishedAt").lean(),
-    EditorialRun.find({ startedAt: { $gte: since }, trigger: { $in: ["MANUAL", "SCHEDULE"] } }).select("startedAt finishedAt state done drafts errorCode").lean(),
+    EditorialJob.find({ ...isWork, state: "DONE", day: { $in: days } }).select("day outcome preset startedAt finishedAt attempts").lean(),
+    EditorialRun.find({ startedAt: { $gte: since }, trigger: { $in: ["MANUAL", "SCHEDULE"] } }).select("startedAt firstContactAt finishedAt state done drafts errorCode calls bytesOut bytesIn retryOf").lean(),
     BlogRevision.find({ $or: [{ "approval.at": { $gte: since } }, { publishedAt: { $gte: since } }] }).select("approval publishedAt").lean(),
     loadLightRows(),
   ]);
@@ -75,6 +96,7 @@ exports.analytics = wrap("analytics", async (req, res) => {
     outcomes: tally(jobs, (j) => j.outcome ?? "OTHER"),
     presets: [...new Set(jobs.map((j) => j.preset))].map((preset) => { const l = jobs.filter((j) => j.preset === preset); return { preset, count: l.length, minutes: minutes(l) }; }),
     runs: { total: runs.length, finished: runs.filter((r) => r.state === "FINISHED").length, failed: runs.filter((r) => r.state === "FAILED").length, drafts: sum(runs, (r) => r.drafts ?? 0), minutes: sum(runs.filter((r) => r.finishedAt && r.firstContactAt), (r) => (new Date(r.finishedAt) - new Date(r.firstContactAt)) / 60000), reasons: tally(runs.filter((r) => r.errorCode), (r) => r.errorCode) },
+    usage: usageOf(runs, jobs, span),
     categories,
   });
 });

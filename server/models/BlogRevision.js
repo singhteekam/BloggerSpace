@@ -23,7 +23,9 @@ const blogRevisionSchema = new mongoose.Schema({
   createdBy: mongoose.Schema.Types.ObjectId,
   createdAt: Date,
   approval: {
-    type: new mongoose.Schema({ by: mongoose.Schema.Types.ObjectId, at: Date, note: String, checklist: [String] }, { _id: false }),
+    type: new mongoose.Schema({ by: mongoose.Schema.Types.ObjectId, at: Date, note: String, checklist: [String],
+      contentHash: String, visuals: [String], // the exact text and pictures that were approved
+    }, { _id: false }),
     default: undefined,
   },
   publishedAt: Date,
@@ -42,10 +44,15 @@ const blogRevisionSchema = new mongoose.Schema({
       internalLinks: [String],
       changes: [new mongoose.Schema({ what: String, why: String }, { _id: false })],
       checks: [new mongoose.Schema({ what: String, result: String, method: String }, { _id: false })],
-      sources: [new mongoose.Schema({ title: String, url: String }, { _id: false })],
+      // Every material statement and what supports it.
+      claims: [new mongoose.Schema({ claim: String, support: String, status: String }, { _id: false })],
+      sources: [new mongoose.Schema({ title: String, url: String, date: String }, { _id: false })],
+      // Pictures drawn from data. `shown` is false when the data did not match the text.
+      visuals: [new mongoose.Schema({ id: String, type: { type: String }, title: String, shown: Boolean, problems: [String], text: [String] }, { _id: false })],
       quality: [new mongoose.Schema({ aspect: String, note: String }, { _id: false })],
       concerns: [String],
       authorQuestions: [String],
+      usedNotes: Boolean, // built on the owner's own notes or answers
       mergeWith: String,
       warnings: [String],
     }, { _id: false }),

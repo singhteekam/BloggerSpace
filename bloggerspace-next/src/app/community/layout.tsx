@@ -7,9 +7,9 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 export const metadata: Metadata = pageMetadata({
   title: "Community",
   description:
-    "Join the BloggerSpace community by Teekam Singh — discussions, questions, and ideas shared by writers and readers on technology, careers, and more.",
+    "Join the BloggerSpace community by Teekam Singh — discussions, questions, and ideas shared by writers and readers on any subject.",
   path: "/community",
-  keywords: ["blogging community", "writers community", "tech community", "community discussions", "ask questions"],
+  keywords: ["blogging community", "writers community", "community discussions", "ask questions"],
 });
 
 export default function CommunityLayout({ children }: { children: React.ReactNode }) {

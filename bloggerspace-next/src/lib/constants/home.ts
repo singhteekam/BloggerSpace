@@ -23,13 +23,13 @@ export const HERO_PILLS: { icon: IconType; iconClassName: string; label: string 
 export const HERO_FEATURE_CARDS: { icon: IconType; title: string; body: string }[] = [
   {
     icon: Pencil,
-    title: "Write anything",
-    body: "Tech, careers, life, ideas — any topic is welcome. A well-written post is the only requirement.",
+    title: "Write what you know",
+    body: "A journey, a recipe, a lesson from work, a bug you fixed. Every subject is welcome if the post is honest and useful.",
   },
   {
     icon: ShieldCheck,
     title: "Reviewed before publishing",
-    body: "Community submissions are read by a reviewer or the admin, who can ask for changes first.",
+    body: "A reviewer or the admin reads your post and can ask for changes. An admin approves it first.",
   },
   {
     icon: BookOpen,
@@ -55,7 +55,7 @@ export const HOW_IT_WORKS_STEPS: { number: string; icon: IconType; title: string
     number: "01",
     icon: Pencil,
     title: "Write",
-    body: "Craft your post in our clean, distraction-free TipTap editor. Markdown, rich text, and code blocks all supported.",
+    body: "Share what you've learned, where you've been, or how you solved a problem. The editor handles photos, tables, lists, and code.",
   },
   {
     number: "02",
@@ -67,7 +67,7 @@ export const HOW_IT_WORKS_STEPS: { number: string; icon: IconType; title: string
     number: "03",
     icon: BookOpen,
     title: "Get read",
-    body: "Your post goes live with full SEO metadata, structured data, and a reading experience tuned for long-form content.",
+    body: "The approved version goes live, right away or on a date the admin picks, and readers can find it by topic, tag, or search.",
   },
 ];
 
@@ -76,7 +76,7 @@ export const ACTION_CARDS: { icon: IconType; title: string; body: string; href: 
   {
     icon: Pencil,
     title: "Write blogs",
-    body: "Anyone can sign up and start writing. Pick a topic, write your draft, and submit for review — the editorial process handles the rest.",
+    body: "Anyone can sign up and start writing. Pick any subject you know well, write your draft, and submit it for review.",
     href: "/bloggerspace/newblog",
     cta: "Start writing",
     authRequired: true,

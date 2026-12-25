@@ -20,7 +20,7 @@ export function Overview({ live, state }: PanelProps) {
     ["Pending", p.pending, "NOT_STARTED"], ["Queued", p.queued, "QUEUED"], ["Processing", p.processing, "IN_PROGRESS"], ["Improved, with open points", p.improvedOpen, "AI_IMPROVED"], ["Ready for review", p.readyForReview, "READY_FOR_REVIEW"], ["Partially improved", p.partlyImproved, "NEEDS_ATTENTION"],
     ["Needs technical review", p.technicalReview, "TECHNICAL_REVIEW"], ["Needs author confirmation", p.needsAuthor, "AUTHOR_APPROVAL_REQUIRED"], ["Approved", p.approved, "APPROVED"], ["Merge candidates", p.mergeCandidates, "MERGE_SUGGESTED"], ["Duplicates", p.duplicates, "DUPLICATE"], ["Not suitable", p.unsuitable, "KEEP_ARCHIVED"], ["Failed", p.failed, "FAILED"],
   ] as [string, number, EditorialStatus][]).map(([label, n, s]) => ({ label, n, query: archived(s) })).concat({ label: "Left out by you", n: p.excluded, query: "flag=excluded" });
-  const todo = ([["Drafts to read", r.toRead, "review", ""], ["Drafts read, not decided", r.read, "review", ""], ["Approved, without a date", r.approved, "planner", "view=approved"], ["Planned", r.scheduled, "planner", ""], ["Failed jobs", live.queue.failed, "queue", "state=FAILED"]] as [string, number, Tab, string][]).filter(([, n]) => n > 0);
+  const todo = ([["Drafts to read", r.toRead, "review", ""], ["Drafts read, not decided", r.read, "review", ""], ["Approved, without a date", r.approved, "planner", "view=approved"], ["Planned", r.scheduled, "planner", ""], ["Failed jobs", live.queue.failed, "queue", "state=FAILED"], ["Judge the subject again", state.reassess, "library", "flag=reassess"]] as [string, number, Tab, string][]).filter(([, n]) => n > 0);
   const none = states.filter((s) => !s.n);
   const decided = r.approved + r.scheduled + r.published;
   const trend = useQuery({ queryKey: ["editorial", "analytics", 14], queryFn: ({ signal }) => editorialApi.analytics(14, signal), staleTime: 120_000 });
@@ -52,8 +52,9 @@ export function Overview({ live, state }: PanelProps) {
         <Panel title="Campaign" aside={<TabLink to="settings" className="font-medium text-primary hover:underline">Change</TabLink>}>
           <Facts items={[
             ["Day", c.startedAt ? (c.day ? `${c.day} of ${state.settings.campaignDays}` : `Begins ${formatDay(c.startedAt)}`) : "Not started"], ["Started", c.startedAt ? formatDay(c.startedAt) : "Only when you start it"], ["Target date", c.endsAt ? formatDay(c.endsAt) : `${state.settings.campaignDays} days after the start`],
-            ["Today", `${num(live.doneToday)} of ${num(c.dailyTarget)}`], ["Measured speed", c.ratePerDay ? `${Math.round(c.ratePerDay)} a day` : "No full day yet"],
-            ["Expected end", c.estimatedAt ? formatDay(c.estimatedAt) : "After the first full day"], ["Fits into working hours", c.ceiling ? `Up to ${num(c.ceiling)} a day` : "Not measured yet"],
+            ["Today's target", c.startedAt ? `${num(c.doneToday)} of ${num(c.dailyTarget)} done` : `About ${num(c.dailyTarget)} if it started now`], ["Next time", live.next.slotAt ? formatTime(live.next.slotAt) : "None"],
+            ["Start times", state.settings.slots.join(", ")], ["Left", `${num(c.remaining)} ${c.remaining === 1 ? "blog" : "blogs"}`], ["Measured speed", c.ratePerDay ? `${Math.round(c.ratePerDay)} a day` : "No full day yet"],
+            ["Expected end", c.estimatedAt ? formatDay(c.estimatedAt) : "After the first full day"], ["Possible without a plan limit", c.ceiling ? `Up to ${num(c.ceiling)} a day` : "Not measured yet"],
           ]} />
           <p className="mt-3 text-xs text-muted-foreground"><b className="font-medium text-foreground">Limited by:</b> {c.bottleneck}</p>
         </Panel>
@@ -95,7 +96,7 @@ function Health({ live, state }: Pick<PanelProps, "live" | "state">) {
   const rows: [string, boolean | null, string][] = [
     ["Scheduler", minutes === null ? null : minutes < 25, minutes === null ? "Has not run yet" : `Checked ${timeAgo(live.schedulerAt)}`],
     ["Connection", !preset.connected ? false : preset.lastContactAt ? true : null, !preset.connected ? `${preset.label} is not connected` : preset.lastContactAt ? `Claude last reached the site ${timeAgo(preset.lastContactAt)}` : "Key saved, contact not proven yet"],
-    ["Automation", live.state === "RUNNING" ? true : null, live.state === "RUNNING" ? (live.nextStartAt ? `On, next start from ${formatTime(live.nextStartAt)}` : "On") : "Off"],
+    ["Automation", live.state === "RUNNING" ? true : null, live.state === "RUNNING" ? (live.next.startsAt ? `On, next start about ${formatTime(live.next.startsAt)}` : "On") : "Off"],
   ];
   return (
     <Panel title="System" aside={<TabLink to="connections" className="font-medium text-primary hover:underline">Check</TabLink>}>

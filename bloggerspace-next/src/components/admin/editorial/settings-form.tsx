@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import { Loader2, Save, Trash2 } from "lucide-react";
-import { num, Panel } from "@/components/admin/kit";
+import { Panel } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { editorialApi, type StudioSettings } from "@/lib/api/editorial";
+import { Skeleton } from "@/components/ui/skeleton";
+import { apiMessage } from "@/lib/api/content";
+import { Calendar, ScheduleFields, scheduleOf, useCampaignPreview } from "./campaign";
 import { TabLink, useAction, useUnsaved } from "./context";
 import { Check, Choice, OptionFields, PresetPicker } from "./options";
 import type { PanelProps } from "./studio";
-
-const ZONES = ["Asia/Kolkata", "UTC", "Europe/London", "America/New_York", "Asia/Dubai", "Asia/Singapore"];
-const hour = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 export function StudioSettingsForm({ state: data }: PanelProps) {
   // Only what was changed here is sent, so a refresh in the background never overwrites typing.
@@ -24,30 +24,22 @@ export function StudioSettingsForm({ state: data }: PanelProps) {
   const remove = useAction(editorialApi.deletePreset);
   const dirty = Object.keys(edits).length > 0;
   useUnsaved(dirty);
-  const number = (label: string, key: "batchSize" | "dailyTarget" | "campaignDays", min: number, max: number) => (
-    <label className="block space-y-1.5 text-sm font-medium">{label}<Input type="number" inputMode="numeric" required min={min} max={max} value={s[key]} onChange={(e) => set({ [key]: Number(e.target.value) })} className="h-11 rounded-lg" /></label>
-  );
-  const perDay = s.autoTarget ? Math.ceil(data.campaign.remaining / Math.max(1, data.campaign.startedAt && s.campaignDays === data.settings.campaignDays ? data.campaign.daysLeft : s.campaignDays)) : s.dailyTarget;
+  const preview = useCampaignPreview(scheduleOf(s));
 
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined); }}>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Panel title="Campaign and schedule" className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            {number("Campaign days", "campaignDays", 1, 365)}
-            {number("Blogs per run", "batchSize", 1, 10)}
-            <Choice label="Work from" value={String(s.hours.from)} onChange={(v) => set({ hours: { ...s.hours, from: Number(v) } })} options={Array.from({ length: 24 }, (_, h) => [String(h), hour(h)])} />
-            <Choice label="Work until" value={String(s.hours.to)} onChange={(v) => set({ hours: { ...s.hours, to: Number(v) } })} options={Array.from({ length: 25 }, (_, h) => [String(h), hour(h)])} />
-            <div className="col-span-2 sm:col-span-1"><Choice label="Order" value={s.order} onChange={(v) => set({ order: v as StudioSettings["order"] })} options={[["VIEWS", "Most viewed first"], ["NEWEST", "Newest first"], ["IMPROVE_FIRST", "Marked Improve, then most viewed"]]} /></div>
-            <div className="col-span-2 sm:col-span-1"><Choice label="Time zone" value={s.timezone} onChange={(timezone) => set({ timezone })} options={[...new Set([...ZONES, s.timezone])].map((z) => [z, z])} /></div>
+          <p className="text-sm text-muted-foreground">{data.campaign.startedAt ? "The campaign runs with these values. Changes count from the next start time." : <>Nothing starts by saving. The campaign begins only with Start on the <TabLink to="overview" className="font-medium text-primary underline underline-offset-2">Overview</TabLink>.</>}</p>
+          <ScheduleFields value={scheduleOf(s)} onChange={set} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Choice label="Blogs per cloud run" value={String(s.batchSize)} onChange={(v) => set({ batchSize: Number(v) })} options={[1, 2, 3, 4, 5].map((n) => [String(n), n === 5 ? "Up to 5 (usual)" : `Up to ${n}`])} />
+            <div><Choice label="Order" value={s.order} onChange={(v) => set({ order: v as StudioSettings["order"] })} options={[["VIEWS", "Most viewed first"], ["NEWEST", "Newest first"], ["IMPROVE_FIRST", "Marked Improve, then most viewed"]]} /></div>
           </div>
           <div>
             <Check label="Look at likely duplicates first, so no usage goes into blogs that should be merged" checked={s.duplicatesFirst} onChange={(duplicatesFirst) => set({ duplicatesFirst })} />
-            <Check label="Work on weekends" checked={s.weekends} onChange={(weekends) => set({ weekends })} />
-            <Check label="Calculate the daily target from what is left" checked={s.autoTarget} onChange={(autoTarget) => set({ autoTarget })} />
           </div>
-          {!s.autoTarget && number("Blogs a day", "dailyTarget", 1, 300)}
-          <p className="rounded-lg bg-muted px-3 py-2.5 text-sm">{num(data.campaign.remaining)} blogs are left. That needs about {num(perDay)} a day{data.campaign.ceiling ? `, and up to ${num(data.campaign.ceiling)} a day fit into your working hours at the measured speed` : ""}. {!data.campaign.startedAt && <>The campaign starts only when you press Start on the <TabLink to="overview" className="font-medium text-primary underline underline-offset-2">Overview</TabLink>.</>}</p>
+          <div className="border-t border-border pt-4"><h3 className="mb-2 text-sm font-medium">{data.campaign.startedAt ? "What is still to come" : "How it would run if it started now"}</h3>{preview.error ? <p role="alert" className="text-sm text-destructive">{apiMessage(preview.error)}</p> : !preview.data ? <Skeleton className="h-40 w-full" /> : <Calendar preview={preview.data} />}</div>
         </Panel>
         <Panel title="How Claude writes" className="space-y-5">
           {data.settings.savedPresets.length > 0 && (

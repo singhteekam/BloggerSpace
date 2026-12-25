@@ -11,6 +11,7 @@ const publishingSlotSchema = new mongoose.Schema({
   state: { type: String, enum: ["SCHEDULED", "PUBLISHING", "PUBLISHED", "FAILED", "CANCELLED"], default: "SCHEDULED" },
   active: { type: Boolean }, // present while SCHEDULED or PUBLISHING: one open entry per blog
   title: String, slug: String, category: String, author: String,
+  redirectTo: String, // where the address led when it was planned
   error: { type: String, default: "" },
   batch: mongoose.Schema.Types.ObjectId, // ContentBulkAction that can undo it
   createdBy: mongoose.Schema.Types.ObjectId,

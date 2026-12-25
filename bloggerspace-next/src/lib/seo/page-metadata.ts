@@ -48,16 +48,16 @@ export const BASE_KEYWORDS = [
   "read articles online",
 
   // ── Topic verticals people search ──
-  "technology blog",
-  "tech blog",
-  "programming blog",
-  "coding blog",
-  "software development blog",
-  "web development blog",
-  "developer articles",
+  "travel blog",
+  "food blog",
+  "family blog",
+  "education blog",
   "career blog",
-  "career advice",
-  "tutorials and guides",
+  "sports blog",
+  "culture blog",
+  "technology blog",
+  "personal essays",
+  "how-to guides",
 ];
 
 /**

@@ -13,7 +13,7 @@ const { ARCHIVED, applyApprovedContent, archiveBlog, isPublicStatus, istNow, sen
 const { checkBlogDuplicate } = require("../../utils/checkBlogDuplicate");
 const { PUBLIC_STATUSES } = require("../../utils/publicBlog");
 const { assertPublishingOpen } = require("../../utils/publishingLock");
-const { publishOne, refresh } = require("../../services/publishing");
+const { publishOne, refresh, approvalProblem } = require("../../services/publishing");
 const { shared } = require("./contentRevisionController");
 
 const MAX_BATCH = 50; // articles in one confirmation
@@ -53,6 +53,7 @@ async function inspect(blog, revision, { rows, chosenSlugs }) {
   const live = unpack(blog.content);
   const html = unpack(revision.content);
   if (!revision.approval?.by || !revision.approval?.at) errors.push("It has no recorded approval by a person.");
+  else if (approvalProblem(revision)) errors.push(approvalProblem(revision));
   if (revision.baseHash !== hashHtml(live)) errors.push("The stored blog changed after this draft was written.");
   if (rows.some((r) => r.slug === blog.slug && r._id !== String(blog._id) && isPublic(r))) errors.push("Another public blog already uses this address.");
   const dup = await checkBlogDuplicate(Blog, { title: revision.title, excludeId: blog._id, original: blog });
