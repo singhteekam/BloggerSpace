@@ -14,9 +14,13 @@ const PRESETS = {
 // Models that are billed to usage credits instead of the plan.
 const BILLED_SEPARATELY = /fable/i;
 
+// Part of the task of every whole-article job. It is sent from here, not kept in the cloud
+// tasks, so a change to it needs only a deployment.
+const WORTH = "Before you write, ask what your version would give a reader that the official documentation or the first good search result does not: a worked case, a comparison they can test, a mistake explained, an example with its real output, an answer in fewer words. If you can name nothing, cleaner wording of the same general text is no improvement: hand in `UNSUITABLE`. If the text would only become worth reading with something a person lived through, such as a place seen, a job done or an interview taken, do not write a neutral version of it: hand in `AUTHOR_CONFIRMATION` without a draft, and put up to six short questions in `authorQuestions` that would give you what is missing. Add two fields to the result: `leftOut`, a list of important information of the original that you removed and why, and `humanNeeded`, what only a person could add to make the article better, or an empty text.";
+
 const ACTIONS = {
-  IMPROVE: ["Improve blog", "Improve the whole article: find what the reader needs, correct and update it, and write the best honest version."],
-  REGENERATE: ["Regenerate draft", "An earlier draft was not good enough. Write a new improved version from the original text, with a different structure."],
+  IMPROVE: ["Improve blog", `Improve the whole article: find what the reader needs, correct and update it, and write the best honest version. ${WORTH}`],
+  REGENERATE: ["Regenerate draft", `An earlier draft was not good enough. Write a new improved version from the original text, with a different structure. ${WORTH}`],
   PARAGRAPH: ["Improve selected paragraph", "Improve only the passage in `paragraph`. Return the whole article with everything else unchanged."],
   INTRO: ["Improve introduction", "Rewrite only the opening so it starts with the reader's concrete problem or a direct answer. Keep the rest unchanged."],
   SIMPLIFY: ["Simplify explanation", "Explain the difficult parts in simpler words without losing accuracy."],

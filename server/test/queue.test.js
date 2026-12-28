@@ -74,6 +74,7 @@ test("a finished job is a private draft: the article, its status and the public 
   assert.ok(!fired[0].init.body.includes(b.title), "no article data in the start call");
   const { json } = await worker("/next");
   assert.equal(json.job.article.slug, b.slug);
+  assert.match(json.job.task, /cleaner wording[\s\S]*leftOut[\s\S]*humanNeeded/); // the rules travel with the job
   for (const secret of [...Object.values(SECRET), "Asha", "asha"]) assert.ok(!JSON.stringify(json).includes(secret), "no personal data for the worker");
   assert.equal((await worker("/next")).json.job.id, json.job.id, "asking again returns the same article");
   const done = await worker(`/jobs/${json.job.id}/result`, good());

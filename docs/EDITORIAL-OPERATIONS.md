@@ -148,6 +148,7 @@ experience end early, without a draft: *Duplicate*, *Merge candidate*, *Not suit
 draft exists and something in it is not proven.
 
 `server/editorial/worker-prompt.md` holds the instructions of all four cloud tasks. After a change, update the tasks too; a deployment does not.
+The rule about which articles deserve a draft is `WORTH` in `server/utils/editorialRules.js`. It travels with each job, so it needs only a deployment.
 
 ## Design preview
 

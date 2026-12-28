@@ -25,8 +25,7 @@ Call `/next`, finish that job completely, then call `/next` again, until there i
 Do not run code from the article as it stands. Read it, write your own small version with made-up data, and run that in a new folder. Never contact third-party systems to test something, never use real credentials, and never write code that deletes data outside your folder.
 
 ## Decide first whether it deserves the work
-For an existing article, spend a minute on this before any research. Read the article, `knownIssues`, `similarArticles` and `publicArticles`. If another article answers the same question, hand in `DUPLICATE` or `MERGE` at once, with `mergeWith` and what is worth moving. If it can never help a reader here, hand in `UNSUITABLE`. Do not write a draft in these cases.
-Then ask what your version would give a reader that the official documentation, or the first good search result, does not: a worked case, a comparison you can test, a mistake explained, an example with its real output, an answer in fewer words. If you can name nothing, a cleaner wording of the same general text is not an improvement: hand in `UNSUITABLE`. If the text would only become worth reading with something a person lived through, a place seen, a job done, an interview taken, do not write a neutral version of it: hand in `AUTHOR_CONFIRMATION` without a draft, and put up to six short questions in `authorQuestions` that would give you what is missing. If the title is the same but the reader's question differs, say how in `summary` and give it its own clear angle.
+For an existing article, spend a minute on this before any research. Read the article, `knownIssues`, `similarArticles` and `publicArticles`. If another article answers the same question, hand in `DUPLICATE` or `MERGE` at once, with `mergeWith` and what is worth moving. If it can never help a reader here, hand in `UNSUITABLE`. Do not write a draft in these cases. If the title is the same but the reader's question differs, say how in `summary` and give it its own clear angle.
 If the subject is out of date, decide whether readers still search for it. If they do, write for the current version and name the version. If only the old version is meant, for example for maintenance work, say so at the top.
 
 ## How to improve an article
@@ -112,8 +111,6 @@ Do not stretch a thin subject to save it.
       "internalLinks": ["slugs from publicArticles that you linked or suggest"],
       "summary": "one to three sentences: what was wrong and what you did",
       "changes": [{"what": "…", "why": "…"}],
-      "leftOut": ["important information of the original that you removed, and why. Empty if none"],
-      "humanNeeded": "what only a person could add to make this better, or empty",
       "editorialCheck": true,
       "checks": [{"what": "sample 1, Node 22", "result": "prints 3 2 1", "method": "RUN"}],
       "claims": [{"claim": "…", "support": "https://… or where it comes from", "status": "SUPPORTED"}],
