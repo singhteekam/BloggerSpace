@@ -1,18 +1,21 @@
-// db/db.js
-
 const mongoose = require("mongoose");
 
-const connectDB = async () => {
-  try {
-    await mongoose.connect(process.env.MONGODB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
-    console.log("Connected to MongoDB");
-  } catch (error) {
-    console.error("MongoDB connection error:", error);
-    process.exit(1); // Exit the application if there is an error
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A new connection is now and then dropped by the cluster. Ending the process for that turned
+// every waiting request into a 503, so it tries again first. Queries wait until it is connected.
+async function connectDB({ tries = 3, pause = 500 } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await mongoose.connect(process.env.MONGODB_URI);
+      console.log("Connected to MongoDB");
+      return;
+    } catch (error) {
+      console.error(`MongoDB connection error (try ${attempt} of ${tries}):`, error);
+      if (attempt >= tries) return process.exit(1);
+      await wait(pause * attempt);
+    }
   }
-};
+}
 
 module.exports = connectDB;
