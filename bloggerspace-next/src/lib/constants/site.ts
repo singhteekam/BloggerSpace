@@ -12,16 +12,6 @@ export const siteConfig = {
     url: process.env.NEXT_PUBLIC_PORTFOLIO_URL ?? "https://portfolio.singhteekam.in",
     email: "singhteekam.in@gmail.com",
   },
-  keywords: [
-    "Teekam Singh",
-    "singhteekam",
-    "blog",
-    "blogging platform",
-    "writers",
-    "community blog",
-    "reviewed posts",
-    "BloggerSpace",
-  ],
   locale: "en_IN",
 } as const;
 

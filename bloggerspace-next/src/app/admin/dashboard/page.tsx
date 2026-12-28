@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowRight, Bot, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { analyticsApi } from "@/lib/api/analytics";
 import { api } from "@/lib/api/client";
 import { apiMessage } from "@/lib/api/content";
 import { editorialApi, studioHref } from "@/lib/api/editorial";
+import { moderationApi } from "@/lib/api/moderation";
 
 export default function AdminDashboardPage() {
   return <AdminOnly><Overview /></AdminOnly>;
@@ -26,6 +27,7 @@ function Overview() {
   const o = useQuery({ queryKey: ["editorial", "overview"], queryFn: editorialApi.overview });
   const studio = useQuery({ queryKey: ["editorial", "state"], queryFn: ({ signal }) => editorialApi.state(signal), staleTime: 60_000 });
   const live = useQuery({ queryKey: ["editorial", "live"], queryFn: ({ signal }) => editorialApi.live(signal), staleTime: 30_000 }).data;
+  const review = useQuery({ queryKey: ["moderation", "counts"], queryFn: moderationApi.counts, staleTime: 30_000 }).data;
   const visits = useQuery({ queryKey: ["admin", "visits"], queryFn: () => analyticsApi.getStats(adminId).then((r) => r.data), staleTime: 300_000 });
   const count = (key: string, fn: () => Promise<{ data: unknown[] }>) => ({ queryKey: [key, adminId], queryFn: () => fn().then((r) => r.data as never[]), staleTime: 60_000 });
   const pending = useQuery(count("admin-pending", () => adminApi.getPendingBlogs(adminId)));
@@ -36,7 +38,12 @@ function Overview() {
   const d = o.data;
   const s = studio.data;
   const v = visits.data?.summary;
+  const memberBlogs = pending.data && inReview.data && pending.data.length + inReview.data.length;
   const todo: [number, string, string][] = [
+    [review?.reported ?? 0, "Reported texts", "/admin/moderation/reported"],
+    [review?.waiting ?? 0, "Discussions, comments and reviews to read", "/admin/moderation"],
+    [review?.links ?? 0, "Waiting texts with suspicious links", "/admin/moderation/links"],
+    [review?.failedMail ?? 0, "Emails that could not be sent", "/admin/email-activity"],
     [d?.editorial.pendingReview ?? 0, "Improved drafts to read", studioHref("review")],
     [d?.editorial.approved ?? 0, "Approved drafts not public yet", studioHref("planner")],
     [pending.data?.length ?? 0, "Member blogs waiting for a reviewer", "/admin/manage/blogs"],
@@ -51,14 +58,14 @@ function Overview() {
     <Page title="Overview">
       {o.error && <ErrorBox message={apiMessage(o.error)} retry={() => o.refetch()} />}
       <Stats items={[
-        { label: "Public blogs", value: d && num(d.articles.public), href: studioHref("library", "status=PUBLISHED") },
-        { label: "Archived", value: d && num(d.articles.archived), href: studioHref("library", "status=ARCHIVED") },
-        { label: "Improved by Claude", value: s && num(s.progress.improved + s.progress.partlyImproved), href: "/admin/ai-editorial" },
-        { label: "Drafts to read", value: d && num(d.editorial.pendingReview), href: studioHref("review") },
-        { label: "Duplicates", value: d && num(d.editorial.duplicates), href: studioHref("library", "flag=duplicate&status=ARCHIVED") },
-        { label: "Could be merged", value: d && num(d.editorial.mergeOpportunities), href: studioHref("library", "classification=MERGE") },
-        { label: "Authors", value: d && num(d.people.authors), href: "/admin/authors" },
-        { label: "Members", value: d && num(d.people.members), href: "/admin/manage/team" },
+        { label: "Published blogs", value: d && num(d.articles.public), hint: d && `${num(d.articles.archived)} archived`, href: studioHref("library", "status=PUBLISHED") },
+        { label: "Member blogs to decide", value: memberBlogs === undefined ? undefined : num(memberBlogs), href: "/admin/manage/blogs" },
+        { label: "Comments to read", value: review && num(review.comments), href: "/admin/moderation/comments" },
+        { label: "Community and reviews", value: review && num(review.waiting - review.comments), href: "/admin/moderation" },
+        { label: "Improved drafts to read", value: d && num(d.editorial.pendingReview), href: studioHref("review") },
+        { label: "Failed emails", value: review && num(review.failedMail), hint: review && !review.mailConfigured ? "Mail is not set up" : undefined, href: "/admin/email-activity" },
+        { label: "Publishing", value: live && (live.publishing.locked ? "Locked" : "Open"), href: studioHref("planner") },
+        { label: "Public blogs with an issue", value: d && num(d.articles.publicWithIssues ?? 0), href: "/admin/site-health" },
       ]} />
 
       <div className="grid items-start gap-4 lg:grid-cols-3">

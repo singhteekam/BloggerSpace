@@ -345,6 +345,22 @@ dashboard ─▶ API ─▶ EditorialJob (queue) ─▶ start a Claude cloud tas
   Shown figures are measured or absent, never invented.
 - **Running it** (connect, pilot, failures, rollback): `docs/EDITORIAL-OPERATIONS.md`.
 
+### 4.9.3 Review of everything members write (`services/moderation.js`)
+Discussions, replies, comments, replies to comments and site reviews wait for an admin, also after every change.
+
+- **The waiting text lives only in `Submission`.** The approved copy stays where it always was (`Blog.comments`, `communities`, `reviews`), so a page cannot show an
+  unapproved text by forgetting a filter. An edit waits next to the approved copy, which stays public.
+- **A decision names a revision.** `decide()` refuses an old one (409), an inactive author, a parent that is not public, and everything while publishing is locked (423).
+  It claims the record first and publishes second: a failure in between leaves the text private.
+- **Hide keeps the text.** Hiding a comment takes its replies out of view too. Nothing is deleted.
+- `ModerationEvent` is the history. `utils/submissionText.js` cleans the text, puts `rel="ugc nofollow noopener noreferrer"` on links and flags suspicious ones. The inbox shows
+  addresses as plain text and never opens them.
+- **Older content** gets its record on first use (`adopt()`), without a message to anyone.
+- **Emails** (`services/moderationMail.js`): written to `Submission.outbox` in the same update as the change, sent by the existing `editorialQueueTick`, unique per event and
+  recipient, up to 5 tries, visible under `/admin/email-activity`. They hold no submitted text and only links to our own pages. Admin alert: `AdminConfig.moderationAlerts`, at most
+  one an hour (reports at once). Members switch off activity emails in Settings (`discussionEmails`).
+- **Blogs** ask the author for their own contribution, AI use, checks and sources when they are sent for review (`utils/submissionNotes.js`). Only reviewers and admins see the answers.
+
 ### 4.10 HTTP statuses, ads and SEO rules
 - **Missing means 404, broken means 5xx.** `src/lib/api/public-fetch.ts` returns `null` only for a
   backend 404 and throws otherwise. Do not catch that error and call `notFound()`: it would cache a

@@ -53,6 +53,11 @@ const adminConfigSchema = new mongoose.Schema({
   // Timestamp of the last digest actually sent — drives the frequency gate.
   lastNotificationSentAt: { type: Date, default: null },
 
+  // ── Review of member content ───────────────────────────────────
+  // Emails to the admin inbox about new submissions and reports (at most one an hour).
+  moderationAlerts: { type: Boolean, default: true },
+  lastModerationAlertAt: { type: Date, default: null },
+
   // ── Audit ───────────────────────────────────────────────────
   updatedAt: {
     type: Date,

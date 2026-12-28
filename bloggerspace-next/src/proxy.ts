@@ -12,13 +12,12 @@ function isMaintenanceMode(): boolean {
 // + reviewer panels, the logged-in user dashboard, token-gated/transient auth
 // flow pages, and the maintenance screen. We emit an X-Robots-Tag header for
 // these (works for every route, incl. client pages that can't export `robots`).
-//
-// Note: /login and /signup are INTENTIONALLY left out — they answer brand
-// "login"/"sign up" searches. They carry no ads and are not in the sitemap.
 const NOINDEX_PREFIXES = [
   "/admin",
   "/reviewer",
   "/bloggerspace",
+  "/login", // forms only, nothing to read
+  "/signup",
   "/forgotpassword", // account utility screen, no content
   "/resetpassword", // needs a reset token in the URL
   "/verify-otp", // transient verification step
@@ -27,14 +26,7 @@ const NOINDEX_PREFIXES = [
   "/maintenance",
 ];
 
-// Indexable exceptions that live UNDER a noindexed prefix (public content pages
-// inside the otherwise-private /bloggerspace space).
-const INDEX_EXCEPTIONS = ["/bloggerspace/apply-reviewer"];
-
 function shouldNoindex(pathname: string): boolean {
-  if (INDEX_EXCEPTIONS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-    return false;
-  }
   return NOINDEX_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 

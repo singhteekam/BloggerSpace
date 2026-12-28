@@ -8,7 +8,7 @@ import {
   ArrowLeft, Loader2, Save, Globe, Cloud, CloudOff,
   Sparkles, Eye, HardDrive, AlertTriangle,
 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { useAutoSave } from "@/hooks/use-autosave";

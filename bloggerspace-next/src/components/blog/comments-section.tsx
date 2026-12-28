@@ -1,14 +1,17 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import Link from "next/link";
-import { MessageSquare, Send, CornerDownRight, Loader2, Heart, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import Link from "@/components/ui/link";
+import { MessageSquare, Send, CornerDownRight, Loader2, Heart, ChevronDown, ChevronUp, EyeOff, Flag, Pencil, Trash2 } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils/html";
 import { useAuth } from "@/contexts/auth-context";
 import { interactionsApi, type CommentItem, type CommentReply } from "@/lib/api/interactions";
 import { adminApi } from "@/lib/api/admin";
+import { moderationApi, submissionsApi, type Receipt, type Target } from "@/lib/api/moderation";
+import { ReasonDialog, type ReasonRequest } from "@/components/ui/reason-dialog";
+import { useEditOwn } from "@/hooks/use-own-text";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
@@ -16,9 +19,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/user/user-avatar";
 import { cn } from "@/lib/utils/cn";
 
-type Props = { slug: string; initialCount: number };
+type Props = { slug: string; blogId: string; initialCount: number };
+/** What the reader may do with a comment or reply of somebody else, of their own, or as an admin. */
+type Act = (what: "report" | "hide" | "edit", target: Omit<Target, "container">) => void;
 
-export function CommentsSection({ slug, initialCount }: Props) {
+export function CommentsSection({ slug, blogId, initialCount }: Props) {
   const { user } = useAuth();
   const isAdmin = user?.role === "Admin";
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -29,6 +34,23 @@ export function CommentsSection({ slug, initialCount }: Props) {
   const [replyText, setReplyText] = useState("");
   const [replySubmitting, setReplySubmitting] = useState(false);
   const replyRef = useRef<HTMLTextAreaElement | null>(null);
+  const [ask, setAsk] = useState<ReasonRequest | null>(null);
+  const editOwn = useEditOwn();
+
+  const act: Act = (what, t) => {
+    const target = { ...t, container: blogId };
+    if (what === "edit") return void editOwn(target);
+    if (!user) { toast.error("Sign in to report something."); return; }
+    setAsk(what === "report"
+      ? { title: "Report this comment", hint: "An admin will look at it. The author does not see who reported it.", action: "Report", done: "Thank you. An admin will look at it.", run: (reason) => submissionsApi.report(target, reason) }
+      : { title: "Hide this comment", hint: "Readers no longer see it. The author gets your reason by email.", action: "Hide", danger: true, done: "Hidden.", run: async (reason) => { await moderationApi.hide(target, reason); loadComments(); } });
+  };
+
+  // An admin's own text is public at once. Everything else waits, so there is nothing new to load.
+  const afterSending = (r: Receipt) => {
+    if (r.published) loadComments();
+    else toast.success("Received. An admin reads it before others can see it.", { action: { label: "My submissions", onClick: () => { window.location.href = "/bloggerspace/submissions"; } } });
+  };
 
   const loadComments = useCallback(() => {
     setLoading(true);
@@ -54,11 +76,9 @@ export function CommentsSection({ slug, initialCount }: Props) {
     if (!text) return;
     setSubmitting(true);
     try {
-      await interactionsApi.postComment(slug, user._id, text);
+      const { data } = await interactionsApi.postComment(slug, user._id, text);
       setNewComment("");
-      // Re-fetch from the canonical endpoint so the list is always correct (handles
-      // admin authorship + keeps existing replies intact).
-      loadComments();
+      afterSending(data);
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Failed to post comment.") : "Error.");
     } finally {
@@ -115,10 +135,9 @@ export function CommentsSection({ slug, initialCount }: Props) {
     if (!text) return;
     setReplySubmitting(true);
     try {
-      await interactionsApi.postReply(slug, user._id, replyingTo.commentId, text);
+      const { data } = await interactionsApi.postReply(slug, user._id, replyingTo.commentId, text);
       closeReply();
-      // Re-fetch so admin replies (and any author) render correctly + immediately.
-      loadComments();
+      afterSending(data);
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Failed to post reply.") : "Error.");
     } finally {
@@ -155,10 +174,11 @@ export function CommentsSection({ slug, initialCount }: Props) {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submitComment();
           }}
         />
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">An admin reads comments before they appear.</p>
           <Button size="sm" onClick={submitComment} disabled={!user || submitting || !newComment.trim()}>
             {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
-            Post comment
+            Send comment
           </Button>
         </div>
       </div>
@@ -184,6 +204,8 @@ export function CommentsSection({ slug, initialCount }: Props) {
               comment={comment}
               slug={slug}
               userId={user?._id}
+              userName={user?.userName}
+              act={act}
               isAdmin={isAdmin}
               replyingTo={replyingTo}
               replyText={replyText}
@@ -199,13 +221,24 @@ export function CommentsSection({ slug, initialCount }: Props) {
           ))}
         </div>
       )}
+      <ReasonDialog request={ask} onClose={() => setAsk(null)} />
     </section>
   );
 }
 
+/** Report for readers, edit for the author, hide for admins. */
+function Actions({ target, own, isAdmin, fromSite, act, onDelete }: { target: Omit<Target, "container">; own: boolean; isAdmin?: boolean; fromSite?: boolean; act: Act; onDelete: () => void }) {
+  const cls = "inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground";
+  if (isAdmin) return fromSite
+    ? <button type="button" onClick={onDelete} className={cls}><Trash2 className="size-3" />Delete</button>
+    : <button type="button" onClick={() => act("hide", target)} className={cls}><EyeOff className="size-3" />Hide</button>;
+  if (own) return <button type="button" onClick={() => act("edit", target)} className={cls}><Pencil className="size-3" />Edit</button>;
+  return fromSite ? null : <button type="button" onClick={() => act("report", target)} className={cls}><Flag className="size-3" />Report</button>;
+}
+
 /* ─── CommentCard ──────────────────────────────────────────────────── */
 function CommentCard({
-  comment, slug, userId, isAdmin,
+  comment, slug, userId, userName, act, isAdmin,
   replyingTo, replyText, replyRef, replySubmitting,
   onOpenReply, onCloseReply, onReplyChange, onReplySubmit,
   onDeleteComment, onDeleteReply,
@@ -213,6 +246,8 @@ function CommentCard({
   comment: CommentItem;
   slug: string;
   userId?: string;
+  userName?: string;
+  act: Act;
   isAdmin?: boolean;
   replyingTo: { commentId: string; displayName: string } | null;
   replyText: string;
@@ -277,7 +312,7 @@ function CommentCard({
           )}
         </div>
 
-        <p className="mt-1 text-sm leading-relaxed text-foreground/90">{comment.content}</p>
+        <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed text-foreground/90">{comment.content}</p>
 
         {/* Actions row */}
         <div className="mt-2 flex items-center gap-3">
@@ -312,17 +347,7 @@ function CommentCard({
             </button>
           )}
 
-          {isAdmin && (
-            <button
-              onClick={() => onDeleteComment(comment._id)}
-              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive transition-colors"
-              aria-label="Delete comment (admin)"
-              title="Delete comment"
-            >
-              <Trash2 className="size-3" />
-              Delete
-            </button>
-          )}
+          <Actions target={{ kind: "comment", itemId: comment._id }} own={!!userName && comment.userName === userName} isAdmin={isAdmin} fromSite={comment.isAdmin} act={act} onDelete={() => onDeleteComment(comment._id)} />
         </div>
 
         {/* Reply input */}
@@ -363,6 +388,8 @@ function CommentCard({
                 slug={slug}
                 commentId={comment._id}
                 userId={userId}
+                userName={userName}
+                act={act}
                 isAdmin={isAdmin}
                 onDelete={onDeleteReply}
               />
@@ -376,12 +403,14 @@ function CommentCard({
 
 /* ─── ReplyCard ────────────────────────────────────────────────────── */
 function ReplyCard({
-  reply, slug, commentId, userId, isAdmin, onDelete,
+  reply, slug, commentId, userId, userName, act, isAdmin, onDelete,
 }: {
   reply: CommentReply;
   slug: string;
   commentId: string;
   userId?: string;
+  userName?: string;
+  act: Act;
   isAdmin?: boolean;
   onDelete: (commentId: string, replyId: string) => void;
 }) {
@@ -430,12 +459,13 @@ function ReplyCard({
             <span className="text-[10px] text-muted-foreground">{formatDate(reply.createdAt)}</span>
           )}
         </div>
-        <p className="mt-0.5 text-xs leading-relaxed text-foreground/90">{reply.replyCommentContent}</p>
+        <p className="mt-0.5 whitespace-pre-line break-words text-xs leading-relaxed text-foreground/90">{reply.replyCommentContent}</p>
+        <div className="mt-1 flex items-center gap-3">
         <button
           onClick={handleLike}
           disabled={liking}
           className={cn(
-            "mt-1 flex items-center gap-1 text-[11px] transition-colors",
+            "flex items-center gap-1 text-[11px] transition-colors",
             liked ? "text-rose-500" : "text-muted-foreground hover:text-rose-400",
           )}
           aria-label={liked ? "Unlike" : "Like"}
@@ -443,17 +473,8 @@ function ReplyCard({
           <Heart className={cn("size-3", liked && "fill-rose-500")} />
           {likeCount > 0 && <span>{likeCount}</span>}
         </button>
-        {isAdmin && (
-          <button
-            onClick={() => onDelete(commentId, reply._id)}
-            className="ml-3 mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-destructive transition-colors"
-            aria-label="Delete reply (admin)"
-            title="Delete reply"
-          >
-            <Trash2 className="size-3" />
-            Delete
-          </button>
-        )}
+        <Actions target={{ kind: "commentReply", itemId: reply._id, parentItem: commentId }} own={!!userName && reply.replyCommentUser?.userName === userName} isAdmin={isAdmin} fromSite={reply.isAdmin} act={act} onDelete={() => onDelete(commentId, reply._id)} />
+        </div>
       </div>
     </div>
   );

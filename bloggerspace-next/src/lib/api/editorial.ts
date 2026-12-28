@@ -17,6 +17,8 @@ export type AiReport = {
   claims?: { claim: string; support: string; status: "SUPPORTED" | "UNCERTAIN" | "CHANGING" | "HIGH_STAKES" }[];
   visuals?: { id: string; type: string; title: string; shown: boolean; problems: string[]; text: string[] }[]; usedNotes?: boolean;
   sources: { title: string; url: string; date?: string }[]; quality: { aspect: string; note: string }[];
+  /** Missing on drafts from before 29 Dec 2026. */
+  leftOut?: string[]; humanNeeded?: string;
   concerns: string[]; authorQuestions: string[]; mergeWith: string; warnings: string[];
 };
 
@@ -105,7 +107,7 @@ export type AddJobs = {
 };
 
 export type Overview = {
-  articles: { total: number; public: number; archived: number };
+  articles: { total: number; public: number; publicWithIssues?: number; archived: number };
   editorial: { drafts: number; approved: number; pendingReview: number; duplicates: number; mergeOpportunities: number };
   people: { authors: number; members: number };
   engagement: { views: number; likes: number; comments: number; allViews: number };

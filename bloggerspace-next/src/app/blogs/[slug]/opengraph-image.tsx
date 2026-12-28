@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { fetchBlogBySlug } from "@/lib/api/blogs";
+import { lookupBlog } from "@/lib/api/blogs";
 import { siteConfig } from "@/lib/constants/site";
 import { articleAuthorName } from "@/lib/utils/json-ld";
 
@@ -16,10 +16,10 @@ export const contentType = "image/png";
 
 export default async function OgImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const data = await fetchBlogBySlug(slug);
-  const title = data?.blog.title ?? siteConfig.name;
-  const author = data ? articleAuthorName(data.blog) : siteConfig.name;
-  const category = data?.blog.category ?? "";
+  const { blog } = await lookupBlog(slug);
+  const title = blog?.title ?? siteConfig.name;
+  const author = blog ? articleAuthorName(blog) : siteConfig.name;
+  const category = blog?.category ?? "";
 
   return new ImageResponse(
     (

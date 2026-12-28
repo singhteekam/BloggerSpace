@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Sparkles } from "lucide-react";
 import type { ContentOrigin } from "@/types/blog";
 

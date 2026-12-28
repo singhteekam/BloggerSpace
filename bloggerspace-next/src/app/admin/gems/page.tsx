@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useQuery } from "@tanstack/react-query";
 import { Gem, TrendingUp, TrendingDown, ChevronLeft, ChevronRight, ArrowLeft } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";

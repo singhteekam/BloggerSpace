@@ -8,17 +8,16 @@ export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
   description: `How ${siteConfig.name} by Teekam Singh collects and uses your data: accounts, visits, advertising cookies, third-party services, and your choices.`,
   path: "/privacypolicy",
-  keywords: ["privacy policy", "cookies", "advertising cookies", "data protection"],
 });
 
-const LAST_UPDATED = "22 December 2026";
+const LAST_UPDATED = "29 December 2026";
 
 // Every statement here describes what the code and hosting actually do. When a
 // provider, cookie or stored field changes, change this text in the same commit.
 const SECTIONS = [
   {
     title: "1. Information you give us",
-    body: `Account: your name, username, email address, and password (stored as a salted hash, never as plain text). If you sign in with Google or GitHub, we receive your name, email address, and profile picture from them instead of a password.\n\nProfile: anything you choose to add, such as a bio, a picture, and links to LinkedIn, GitHub, or your website. Your name, username, picture, bio, and links are shown on your public profile.\n\nContent: articles, comments, replies, community posts, and site reviews, with their dates. Published articles, comments, and community posts are public. Drafts and reviewer feedback are visible to you, the reviewers, and the admin.\n\nMessages: if you use the contact form or email us, we receive your email address and your message. If you redeem gems for a gift card, we use your account email address to deliver it. We do not collect bank or card details.`,
+    body: `Account: your name, username, email address, and password (stored as a salted hash, never as plain text). If you sign in with Google or GitHub, we receive your name, email address, and profile picture from them instead of a password.\n\nProfile: anything you choose to add, such as a bio, a picture, and links to LinkedIn, GitHub, or your website. Your name, username, picture, bio, and links are shown on your public profile.\n\nContent: articles, comments, replies, community posts, and site reviews, with their dates. Published articles and approved comments, community posts, and site reviews are public. Drafts, reviewer feedback, your answers about how you wrote an article, and texts that wait for approval or were declined are visible to you, the reviewers who work on them, and the admin. We keep earlier versions and decisions so that we can handle reports.\n\nMessages: if you use the contact form or email us, we receive your email address and your message. If you redeem gems for a gift card, we use your account email address to deliver it. We do not collect bank or card details.`,
   },
   {
     title: "2. Information collected automatically",
@@ -34,11 +33,11 @@ const SECTIONS = [
   },
   {
     title: "5. How we use information",
-    body: `We use it to run your account, publish and review articles, show comments, recommend articles, count visits, prevent abuse, and answer your messages.\n\nWe email you about your account and your articles, for example when a review is finished. The newsletter is off unless you turn it on under Settings → Notifications, and you can turn it off there at any time.\n\nWe do not sell your personal information.`,
+    body: `We use it to run your account, publish and review articles, show comments, recommend articles, count visits, prevent abuse, and answer your messages.\n\nWe email you about your account and about what you send in, for example when a review is finished or a comment is approved. Emails about new replies can be turned off in your settings. The newsletter is off unless you turn it on under Settings → Notifications, and you can turn it off there at any time.\n\nWe do not sell your personal information.`,
   },
   {
     title: "6. Services that process data for us",
-    body: `Google Firebase and Google Cloud host the website and its server, and deliver push notifications. MongoDB stores the database. Gmail sends our emails. Cloudinary and GitHub store uploaded images. Google AdSense serves ads. Google and GitHub provide optional sign-in.\n\nThe chat assistant sends the messages you type to Google Gemini to produce an answer. Please don't type personal or confidential information into it. Drafting tools for articles also send the article title to Google Gemini.\n\nEach service handles data under its own privacy policy, and may process it outside your country.`,
+    body: `Google Firebase and Google Cloud host the website and its server, and deliver push notifications. MongoDB stores the database. Gmail sends our emails. Cloudinary and GitHub store uploaded images. Google AdSense serves ads. Google and GitHub provide optional sign-in.\n\nThe chat assistant sends the messages you type to Google Gemini to produce an answer. Please don't type personal or confidential information into it. The admin's drafting tool sends an article title to Google Gemini, and the admin's editing tool sends articles of the site to Claude by Anthropic. Neither receives your account details.\n\nEach service handles data under its own privacy policy, and may process it outside your country.`,
   },
   {
     title: "7. How long we keep it",

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Calculator, CircleAlert, FlaskConical, BookOpenCheck, CircleDashed } from "lucide-react";
 import { EditorialBadge, Panel } from "@/components/admin/kit";
 import { studioHref } from "@/lib/api/editorial";
@@ -44,6 +44,8 @@ export function AiPanel({ data }: { data: ArticleDetail }) {
             {[...ai.concerns, ...ai.warnings, ...ai.authorQuestions].length > 0 && (
               <div className="space-y-3 rounded-lg bg-warning/10 p-3"><p className="flex items-center gap-2 text-sm font-medium"><CircleAlert aria-hidden="true" className="size-4 text-warning" /> Look at this before you approve</p>{list("Still uncertain", ai.concerns)}{list("Automatic checks", ai.warnings)}{list("Questions for the author", ai.authorQuestions)}</div>
             )}
+            {ai.humanNeeded && <div><h3 className="text-sm font-medium">What only a person can add</h3><p className="mt-1.5 max-w-3xl break-words text-sm">{ai.humanNeeded}</p></div>}
+            {list("Left out from the original", ai.leftOut)}
             {ai.usedNotes && <p className="rounded-lg bg-muted px-3 py-2.5 text-sm">Personal parts of this text come from your notes or answers. Check that they still say what you meant.</p>}
             {(ai.visuals ?? []).length > 0 && <div><h3 className="text-sm font-medium">Pictures drawn from data</h3><ul className="mt-1.5 space-y-1.5 text-sm">{ai.visuals!.map((v) => <li key={v.id} className="break-words">{v.title || v.id}<span className="block text-muted-foreground">{v.shown ? `In the draft. Compare it with the text.${v.problems.length ? ` ${v.problems.join(" ")}` : ""}` : `Left out: ${v.problems.join(" ")}`}</span></li>)}</ul></div>}
             <details className="group" open={wide}><summary className="cursor-pointer text-sm font-medium text-primary">{[[ai.changes.length, "change"], [ai.checks.length, "check"], [ai.claims?.length ?? 0, "claim"], [ai.sources.length, "reference"]].map(([n, w]) => `${n} ${w}${n === 1 ? "" : "s"}`).join(", ")}</summary>

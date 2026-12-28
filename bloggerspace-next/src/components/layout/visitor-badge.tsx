@@ -8,15 +8,13 @@ export function VisitorBadge() {
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => {
-    const key = "bs_visitor_counted";
-    if (!sessionStorage.getItem(key)) {
-      sessionStorage.setItem(key, "1");
-      api.post("/api/users/addvisitor").catch(() => {});
-    }
-
+    // One request per session: counting the visit also returns the total.
+    const key = "bs_visitor_total";
+    const known = Number(sessionStorage.getItem(key));
+    if (known) { queueMicrotask(() => setCount(known)); return; }
     api
-      .get<{ count: number }>("/api/users/visitors")
-      .then((res) => setCount(res.data.count))
+      .post<{ count: number }>("/api/users/addvisitor")
+      .then((res) => { sessionStorage.setItem(key, String(res.data.count)); setCount(res.data.count); })
       .catch(() => {});
   }, []);
 

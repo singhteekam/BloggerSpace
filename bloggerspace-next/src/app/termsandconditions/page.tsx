@@ -8,10 +8,9 @@ export const metadata: Metadata = pageMetadata({
   title: "Terms & Conditions",
   description: `The terms of service that govern your use of ${siteConfig.name} by Teekam Singh — accounts, content ownership, conduct, and more.`,
   path: "/termsandconditions",
-  keywords: ["terms and conditions", "terms of service", "user agreement"],
 });
 
-const LAST_UPDATED = "22 December 2026";
+const LAST_UPDATED = "29 December 2026";
 
 const SECTIONS = [
   {
@@ -36,7 +35,7 @@ const SECTIONS = [
   },
   {
     title: "6. Review, moderation, and AI tools",
-    body: `Articles submitted by users are reviewed before publication. We may approve, ask for changes to, or decline any article, and you may submit an improved version. We may later withdraw a published article from public view if it no longer meets our guidelines. Comments and community posts appear without prior review, and we may remove them. If you used AI tools to write an article, you must say so when you submit it. Our Editorial Guidelines, which include our AI policy, are part of these terms.`,
+    body: `Articles submitted by users are reviewed before publication. We may approve, ask for changes to, or decline any article, and you may submit an improved version. We may later withdraw a published article from public view if it no longer meets our guidelines. Community posts, comments, replies, and website reviews, and any later change to them, are also read by an admin before other readers can see them, and we may hide or remove them later. If you used AI tools for an article, you must say how when you submit it. Our Editorial Guidelines, which include our AI policy, are part of these terms.`,
   },
   {
     title: "7. Intellectual property",

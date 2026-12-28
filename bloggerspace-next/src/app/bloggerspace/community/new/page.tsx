@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -8,7 +9,6 @@ import { Eye, Pencil, Clock, HardDrive, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { communityApi } from "@/lib/api/community";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
-import { TagsInput } from "@/components/blog/tags-input";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,22 +16,12 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 
-function slugify(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+$/, "");
-}
-
 export default function NewCommunityPostPage() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
   const [topic, setTopic] = useState("");
-  const [slug, setSlug] = useState("");
   const [category, setCategory] = useState("");
   const [content, setContent] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [otherCategory, setOtherCategory] = useState("");
@@ -52,13 +42,12 @@ export default function NewCommunityPostPage() {
     setSubmitting(true);
     try {
       await communityApi.createPost(user._id, {
-        communityPostSlug: slug || slugify(topic.trim()),
         communityPostTopic: topic.trim(),
         communityPostCategory: effectiveCategory,
         communityPostContent: content.trim(),
       });
-      toast.success("Discussion posted!");
-      router.push("/community");
+      toast.success("Received. An admin reads it before others can see it.");
+      router.push("/bloggerspace/submissions");
     } catch (err) {
       toast.error(
         isAxiosError(err)
@@ -124,6 +113,8 @@ export default function NewCommunityPostPage() {
         </div>
       </div>
 
+      <p className="mb-6 text-sm text-muted-foreground">An admin reads every discussion before others can see it. You find the decision under <Link href="/bloggerspace/submissions" className="text-primary underline underline-offset-4">My submissions</Link>.</p>
+
       {/* ── Preview mode ─────────────────────────────────────── */}
       {mode === "preview" && (
         <div className="space-y-6 rounded-xl border border-border bg-card p-6">
@@ -145,19 +136,7 @@ export default function NewCommunityPostPage() {
                 <Clock className="size-3.5" />
                 Just now
               </span>
-              {slug && (
-                <span className="text-xs font-mono opacity-60">/{slug}</span>
-              )}
             </div>
-            {tags.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {tags.map((t) => (
-                  <Badge key={t} variant="secondary" className="text-xs">
-                    {t}
-                  </Badge>
-                ))}
-              </div>
-            )}
           </div>
 
           <Separator />
@@ -171,7 +150,7 @@ export default function NewCommunityPostPage() {
 
           <div className="flex gap-3 pt-1">
             <Button onClick={submitPost} disabled={submitting}>
-              {submitting ? "Posting…" : "Post discussion"}
+              {submitting ? "Sending…" : "Send for review"}
             </Button>
             <Button
               type="button"
@@ -197,49 +176,12 @@ export default function NewCommunityPostPage() {
               value={topic}
               onChange={(e) => {
                 setTopic(e.target.value);
-                setSlug(slugify(e.target.value.trim()));
               }}
               required
               autoFocus
             />
           </div>
 
-          {/* Slug (non-editable) */}
-          <div className="space-y-1.5">
-            <Label htmlFor="slug" className="flex items-center gap-1.5">
-              Slug
-              <span className="text-xs font-normal text-muted-foreground">
-                (auto-generated)
-              </span>
-            </Label>
-            <div className="flex items-center gap-2 rounded-md border border-input bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-              <span className="select-none opacity-50">/community/</span>
-              <span className="font-mono">
-                {slug || (
-                  <span className="italic opacity-50">
-                    generated from title…
-                  </span>
-                )}
-              </span>
-            </div>
-          </div>
-
-          {/* Author (non-editable) */}
-          <div className="space-y-1.5">
-            <Label>Author</Label>
-            <div className="flex items-center gap-2 rounded-md border border-input bg-muted/50 px-3 py-2 text-sm">
-              <span className="font-medium text-foreground">{authorName}</span>
-              {user.userName && user.userName !== authorName && (
-                <span className="text-muted-foreground">
-                  @{user.userName}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Category + Tags row */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {/* Category combobox */}
             <div className="space-y-1.5">
               <Label>Category *</Label>
               <CategoryCombobox value={category} onChange={setCategory} />
@@ -254,18 +196,6 @@ export default function NewCommunityPostPage() {
                 </div>
               )}
             </div>
-
-            {/* Tags */}
-            <div className="space-y-1.5">
-              <Label htmlFor="communityTagInput">
-                Tags{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  (optional)
-                </span>
-              </Label>
-              <TagsInput tags={tags} setTags={setTags} id="communityTagInput" />
-            </div>
-          </div>
 
           {/* Rich content editor */}
           <div className="space-y-1.5">
@@ -287,7 +217,7 @@ export default function NewCommunityPostPage() {
 
           <div className="flex gap-3">
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Posting…" : "Post discussion"}
+              {submitting ? "Sending…" : "Send for review"}
             </Button>
             <Button
               type="button"

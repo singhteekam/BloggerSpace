@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useQuery } from "@tanstack/react-query";
 import { AdminOnly, Empty, ErrorBox, num, Page } from "@/components/admin/kit";
 import { Badge } from "@/components/ui/badge";

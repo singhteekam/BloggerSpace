@@ -34,6 +34,11 @@ type FetchOptions = { revalidate?: number; tags?: string[]; noStore?: boolean };
  * and cache it for the whole ISR window.
  */
 export async function getOrNull<T>(path: string, opts: FetchOptions = {}): Promise<T | null> {
+  return (await getWithMissing<T, unknown>(path, opts)).data;
+}
+
+/** The same, and what the backend says about a missing resource (its 404 body). */
+export async function getWithMissing<T, M>(path: string, opts: FetchOptions = {}): Promise<{ data: T | null; missing?: M | null }> {
   let res: Response;
   try {
     res = await fetch(
@@ -43,9 +48,9 @@ export async function getOrNull<T>(path: string, opts: FetchOptions = {}): Promi
   } catch (error) {
     throw new BackendUnavailableError(path, error instanceof Error ? error.message : "network");
   }
-  if (res.status === 404) return null;
+  if (res.status === 404) return { data: null, missing: (await res.json().catch(() => null)) as M | null };
   if (!res.ok) throw new BackendUnavailableError(path, `HTTP ${res.status}`);
-  return (await res.json()) as T;
+  return { data: (await res.json()) as T };
 }
 
 /** Same, for endpoints that always exist: a 404 here is a fault too. */

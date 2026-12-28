@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { MessageSquare, Clock, ArrowRight, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";

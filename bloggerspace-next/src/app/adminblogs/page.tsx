@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
 import { Shield } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { InfiniteBlogGrid, adminPublishedUrl } from "@/components/blog/infinite-blog-grid";
-import { AdSenseScript } from "@/components/ads/adsense-script";
 import { fetchAdminPublishedBlogs } from "@/lib/api/blogs";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
@@ -13,7 +12,6 @@ export const metadata: Metadata = pageMetadata({
   description:
     "Articles on technology, careers, and ideas published directly by the BloggerSpace admin.",
   path: "/adminblogs",
-  keywords: ["bloggerspace articles", "technology articles", "career articles"],
 });
 
 // Rendered per request: the article data itself is cached for 24h and expired on
@@ -48,7 +46,6 @@ export default async function AdminBlogsPage() {
         </p>
       </div>
 
-      <AdSenseScript />
       <InfiniteBlogGrid
         initialBlogs={blogs}
         initialHasMore={totalPages > 1}

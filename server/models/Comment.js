@@ -21,6 +21,7 @@ const replyCommentSchema= new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    hidden: Boolean, // hidden by an admin, see services/moderation.js
     commentLikes: {
       type: Array,
       default: [],
@@ -47,6 +48,7 @@ const commentSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    hidden: Boolean, // hidden by an admin: its replies are hidden with it
     commentLikes: {
       type: Array,
       default: [],

@@ -186,6 +186,28 @@ test("the schedule starts nothing while paused or after the daily limit, and com
   assert.deepEqual([st.progress.total, st.progress.remaining, st.progress.unsuitable], [3, 0, 3]);
 });
 
+test("an article that needs the author's own experience stops early with questions and no draft", async () => {
+  const b = await startOne();
+  const job = (await worker("/next")).json.job;
+  const early = { outcome: "AUTHOR_CONFIRMATION", summary: "Only a general description. It needs what the author saw and did." };
+  const refused = await worker(`/jobs/${job.id}/result`, early);
+  assert.equal(refused.status, 422);
+  assert.match(refused.json.errors.join(" "), /authorQuestions/);
+  assert.equal((await worker(`/jobs/${job.id}/result`, { ...early, authorQuestions: ["Which part did you build yourself?"] })).status, 200);
+  assert.equal(editorial(b), "AUTHOR_APPROVAL_REQUIRED");
+  assert.equal(rows(models.BlogRevision).filter((r) => r.state === "DRAFT").length, 0);
+  assert.match(rows(models.ContentReview).find((r) => String(r.blog) === String(b._id)).editorial.note, /Which part did you build yourself/);
+  await worker("/finish");
+});
+
+test("a draft keeps what was left out and what only a person can add", async () => {
+  await startOne();
+  await worker(`/jobs/${(await worker("/next")).json.job.id}/result`, good({ leftOut: ["An old version table, because it no longer applies."], humanNeeded: "A real case from the author's own project." }));
+  const { ai } = rows(models.BlogRevision).find((r) => r.state === "DRAFT");
+  assert.deepEqual([ai.leftOut.length, ai.humanNeeded], [1, "A real case from the author's own project."]);
+  await worker("/finish");
+});
+
 test("bulk publishing takes only approved drafts, needs the exact number, and can be undone", async () => {
   s.blog({ slug: "other-article" });
   const b = await startOne({ archive: { archivedFrom: "PUBLISHED", archivedAt: new Date(), reason: "r", redirectTo: "other-article" } });
@@ -224,7 +246,7 @@ test("dashboards count real records and show no private account data", async () 
     for (const v of Object.values(SECRET)) assert.ok(!r.text.includes(v), path);
   }
   const o = (await admin("GET", "/overview")).json;
-  assert.deepEqual(o.articles, { total: 2, public: 1, archived: 1 });
+  assert.deepEqual(o.articles, { total: 2, public: 1, archived: 1, publicWithIssues: 0 });
   assert.deepEqual([o.engagement.views, o.engagement.likes, o.engagement.comments, o.people.members], [7, 1, 1, 3]);
   assert.ok(b);
 });

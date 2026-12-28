@@ -52,6 +52,8 @@ const blogRevisionSchema = new mongoose.Schema({
       quality: [new mongoose.Schema({ aspect: String, note: String }, { _id: false })],
       concerns: [String],
       authorQuestions: [String],
+      leftOut: [String], // what the original had and the draft does not, with the reason
+      humanNeeded: String, // what only a person can add to make it worth reading
       usedNotes: Boolean, // built on the owner's own notes or answers
       mergeWith: String,
       warnings: [String],

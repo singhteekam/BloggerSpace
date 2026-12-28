@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import {
   ShieldCheck, Pencil, MessageSquare,
   CheckCircle2, Gem, TrendingUp, Gift,

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { analyticsApi } from "@/lib/api/analytics";
 
 const VISITOR_KEY = "bs.vid";
+let off = false;
 
 function getOrCreateVisitorId(): string {
   try {
@@ -22,9 +23,6 @@ function getOrCreateVisitorId(): string {
 export function TrackPageView() {
   const pathname = usePathname();
   const lastTracked = useRef("");
-  // null = not yet resolved; cached for the session after the first check.
-  const enabledRef = useRef<boolean | null>(null);
-
   useEffect(() => {
     if (!pathname) return;
     if (pathname.startsWith("/admin") || pathname.startsWith("/api")) return;
@@ -34,21 +32,9 @@ export function TrackPageView() {
     const visitorId = getOrCreateVisitorId();
     const referrer = typeof document !== "undefined" ? document.referrer : "";
 
-    (async () => {
-      // Resolve the admin master switch once per session, then cache it. When
-      // analytics is off we skip the request entirely. (The backend also guards,
-      // so even cached sessions stop being recorded within ~30s of a toggle.)
-      if (enabledRef.current === null) {
-        try {
-          const res = await analyticsApi.getConfig();
-          enabledRef.current = res.data.enabled;
-        } catch {
-          enabledRef.current = true; // default to tracking if the check fails
-        }
-      }
-      if (!enabledRef.current) return;
-      analyticsApi.track(pathname, referrer, visitorId).catch(() => {});
-    })();
+    // The server decides whether visits are recorded. Once it says no, this session stops asking.
+    if (off) return;
+    analyticsApi.track(pathname, referrer, visitorId).then((r) => { if (r.data?.disabled) off = true; }).catch(() => {});
   }, [pathname]);
 
   return null;

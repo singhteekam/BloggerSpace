@@ -68,7 +68,7 @@ function toPublicComment(comment) {
     user: toPublicAuthor(comment.user),
     isAdminComment: comment.isAdminComment || false,
     commentLikes: comment.commentLikes ?? [],
-    commentReplies: (comment.commentReplies ?? []).map(toPublicReply),
+    commentReplies: (comment.commentReplies ?? []).filter((r) => !r.hidden).map(toPublicReply),
     createdAt: comment.createdAt,
   };
 }
@@ -92,7 +92,7 @@ function toPublicBlog(blog) {
       .filter((l) => l && l.userId)
       .map((l) => ({ userId: l.userId, likedTime: l.likedTime }));
   }
-  if (Array.isArray(b.comments)) out.comments = b.comments.map(toPublicComment);
+  if (Array.isArray(b.comments)) out.comments = b.comments.filter((c) => !c.hidden).map(toPublicComment);
   return out;
 }
 

@@ -12,7 +12,6 @@ import { TrackPageView } from "@/components/analytics/track-pageview";
 import { PushListener } from "@/components/notifications/push-listener";
 import { siteConfig } from "@/lib/constants/site";
 import { websiteJsonLd, organizationJsonLd, personJsonLd } from "@/lib/utils/json-ld";
-import { BASE_KEYWORDS } from "@/lib/seo/page-metadata";
 import { ADSENSE_CLIENT_ID } from "@/lib/constants/adsense";
 import "./globals.css";
 
@@ -48,7 +47,6 @@ export const metadata: Metadata = {
     // by <AdSenseScript />, never from this layout.
     "google-adsense-account": ADSENSE_CLIENT_ID,
   },
-  keywords: [...siteConfig.keywords, ...BASE_KEYWORDS],
   authors: [{ name: siteConfig.author.name, url: siteConfig.author.url }],
   creator: siteConfig.author.name,
   applicationName: siteConfig.name,

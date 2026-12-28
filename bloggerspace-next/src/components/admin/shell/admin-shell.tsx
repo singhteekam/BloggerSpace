@@ -1,9 +1,9 @@
 "use client";
 
-import { Fragment, useState } from "react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { ChevronRight, ExternalLink, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Fragment, Suspense, useState } from "react";
+import Link from "@/components/ui/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ChevronDown, ChevronRight, ExternalLink, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { useAuth } from "@/contexts/auth-context";
 import { useStored } from "@/hooks/use-stored";
 import { cn } from "@/lib/utils/cn";
-import { accountNav, adminNav, breadcrumb, isActive } from "./nav";
+import { accountNav, adminNav, activeItem, breadcrumb } from "./nav";
 
 /** Sidebar, top bar and breadcrumb of every admin page. `data-admin` also switches the colours, see globals.css. */
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -33,7 +33,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {!collapsed && <Link href="/admin/dashboard" aria-label="Admin overview"><Logo size={28} /></Link>}
           <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
         </div>
-        <Menus pathname={pathname} collapsed={collapsed} />
+        <Suspense><Menus pathname={pathname} collapsed={collapsed} /></Suspense>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -42,7 +42,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <SheetTrigger asChild><Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu"><Menu className="size-5" /></Button></SheetTrigger>
             <SheetContent side="left" className="flex w-72 max-w-[85vw] flex-col p-0" aria-describedby={undefined}>
               <SheetTitle className="flex h-14 shrink-0 items-center border-b border-border px-4"><Logo size={28} /><span className="sr-only">Admin menu</span></SheetTitle>
-              <Menus pathname={pathname} onNavigate={() => setOpen(false)} />
+              <Suspense><Menus pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>
             </SheetContent>
           </Sheet>
           <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
@@ -81,30 +81,40 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+const NONE: string[] = [];
 function Menus({ pathname, collapsed = false, onNavigate }: { pathname: string; collapsed?: boolean; onNavigate?: () => void }) {
+  const active = activeItem(pathname, useSearchParams());
+  // Closed groups are remembered. The group of the open page is always shown.
+  const [closed, setClosed] = useStored("bs-admin-closed", NONE);
   return (
-    <nav aria-label="Admin" className="flex-1 space-y-5 overflow-y-auto px-2 py-4">
-      {adminNav.map((g) => (
-        <div key={g.label || "top"}>
-          {g.label && (collapsed ? <hr className="mx-3 mb-2 border-border" /> : <p className="mb-1 px-3 text-xs font-medium text-muted-foreground">{g.label}</p>)}
-          <ul className="space-y-0.5">
-            {g.items.map((i) => {
-              const active = isActive(pathname, i.href);
-              return (
-                <li key={i.href}>
-                  <Link
-                    href={i.href} onClick={onNavigate} aria-current={active ? "page" : undefined} title={collapsed ? i.label : undefined} prefetch={false}
-                    className={cn("flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors lg:min-h-9", collapsed && "justify-center px-0", active ? "bg-primary/12 font-medium text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
-                  >
-                    <i.icon className="size-4 shrink-0" aria-hidden="true" />
-                    <span className={collapsed ? "sr-only" : undefined}>{i.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+    <nav aria-label="Admin" className="flex-1 space-y-3 overflow-y-auto px-2 py-4">
+      {adminNav.map((g) => {
+        const shown = collapsed || !closed.includes(g.label) || g.items.includes(active!);
+        return (
+          <div key={g.label}>
+            {collapsed ? <hr className="mx-3 mb-2 border-border" /> : (
+              <button type="button" aria-expanded={shown} onClick={() => setClosed(closed.includes(g.label) ? closed.filter((x) => x !== g.label) : [...closed, g.label])} className="mb-0.5 flex min-h-9 w-full items-center justify-between rounded-lg px-3 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {g.label}<ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform", !shown && "-rotate-90")} />
+              </button>
+            )}
+            {shown && (
+              <ul className="space-y-0.5">
+                {g.items.map((i) => (
+                  <li key={i.href}>
+                    <Link
+                      href={i.href} onClick={onNavigate} aria-current={i === active ? "page" : undefined} title={collapsed ? i.label : undefined} prefetch={false}
+                      className={cn("flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9", collapsed && "justify-center px-0", i === active ? "bg-primary/12 font-medium text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
+                    >
+                      <i.icon className="size-4 shrink-0" aria-hidden="true" />
+                      <span className={collapsed ? "sr-only" : undefined}>{i.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </nav>
   );
 }

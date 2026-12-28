@@ -173,7 +173,7 @@ exports.result = wrap(async (req, res) => {
     return res.status(409).json({ error: "article_changed", retry: false, message: "The article was edited by a person meanwhile. Take the next article." });
   }
 
-  const note = text(b.summary, 1000);
+  let note = text(b.summary, 1000);
   if (note.length < 20) errors.push("summary must say in one to three sentences what was done and why.");
   const mergeWith = text(b.mergeWith, 250);
   if (["MERGE", "DUPLICATE"].includes(b.outcome)) {
@@ -200,6 +200,12 @@ exports.result = wrap(async (req, res) => {
       blog, all, adminId: String(job.requestedBy ?? "0".repeat(24)), title: d.title, category: blog.category, tags: shared.cleanTags(b.tags, blog.tags),
       html: d.html, note, aiAssisted: true, source: "AI_WORKER", ai,
     });
+  }
+  if (!saved && b.outcome === "AUTHOR_CONFIRMATION") {
+    // No draft was written, because it would have stayed generic. The questions are the result.
+    const ask = list(b.authorQuestions, 10).map((q) => text(q, 300)).filter(Boolean);
+    if (!ask.length) errors.push("authorQuestions must list what only the author can give.");
+    note = `${note} Questions for the author: ${ask.join(" ")}`.slice(0, 2000);
   }
   if (errors.length) return refuse(errors);
 

@@ -9,7 +9,6 @@ export const metadata: Metadata = pageMetadata({
   description:
     "Join the BloggerSpace community by Teekam Singh — discussions, questions, and ideas shared by writers and readers on any subject.",
   path: "/community",
-  keywords: ["blogging community", "writers community", "community discussions", "ask questions"],
 });
 
 export default function CommunityLayout({ children }: { children: React.ReactNode }) {

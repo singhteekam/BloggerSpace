@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowRight, PenLine, UserCheck, BookMarked, Sparkles, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,7 +14,6 @@ export const metadata: Metadata = pageMetadata({
   description:
     "What BloggerSpace is, who runs it, how articles are reviewed before they are published, how AI tools are used, and how the site pays its costs.",
   path: "/about",
-  keywords: ["about bloggerspace", "about teekam singh", "what is bloggerspace", "how bloggerspace works"],
 });
 
 const STEPS = [

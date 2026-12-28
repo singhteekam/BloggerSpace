@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Eye, Heart, TrendingUp, Layers } from "lucide-react";
 import type { Blog } from "@/types/blog";
 

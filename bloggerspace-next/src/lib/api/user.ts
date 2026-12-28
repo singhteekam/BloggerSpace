@@ -125,6 +125,9 @@ export const userApi = {
       { optIn },
     ),
 
+  setDiscussionEmails: (on: boolean) =>
+    api.patch<{ message: string; discussionEmails: boolean }>("/api/users/discussion-emails", { on }),
+
   // Reviewer asks an admin to revoke their reviewer access (emails the admin).
   requestReviewerRevoke: () =>
     api.post<{ message: string }>("/api/users/reviewer/revoke-request"),

@@ -236,6 +236,9 @@ app.use("/api/editorial-worker", require("./routes/editorialWorker"));
 // Community
 app.use("/api/community", communityRoutes);
 
+// A member's own discussions, replies, comments and reviews, and reports
+app.use("/api/submissions", require("./routes/submissions"));
+
 // Reviews (public + user-submitted + admin moderation)
 app.use("/api/reviews", reviewsRoutes);
 
@@ -360,6 +363,13 @@ exports.editorialQueueTick = onSchedule(
       if (r.due) console.log("publishDue:", JSON.stringify(r));
     } catch (err) {
       console.error("publishDue failed:", err);
+    }
+    // Emails about member submissions wait here instead of holding up a request.
+    try {
+      const r = await require("./services/moderationMail").deliverDue();
+      if (r.sent) console.log("moderation emails:", r.sent);
+    } catch (err) {
+      console.error("moderation emails failed:", err.message);
     }
   },
 );

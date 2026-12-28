@@ -1,7 +1,8 @@
+import { cache } from "react";
 import type { Blog, BlogListResponse } from "@/types/blog";
 import { api } from "./client";
 import { CACHE_TAGS, REVALIDATE } from "@/lib/constants/revalidate";
-import { getOrNull, getOrThrow, pathParam } from "./public-fetch";
+import { getOrNull, getWithMissing, getOrThrow, pathParam } from "./public-fetch";
 
 export type RecommendedResponse = { personalized: boolean; blogs: Blog[] };
 
@@ -64,35 +65,16 @@ export async function fetchFilteredBlogs({
   };
 }
 
-/** null = the article does not exist or is not public (drafts, archived). */
-export function fetchBlogBySlug(
-  slug: string,
-): Promise<{ blog: Blog; alreadyLiked: boolean } | null> {
-  const key = pathParam(slug);
-  return getOrNull(`/api/blogs/${key}`, {
-    revalidate: REVALIDATE.CONTENT,
-    tags: [CACHE_TAGS.blog(key)],
-  });
-}
-
 /**
- * For a slug that fetchBlogBySlug() could not find: the article it was merged
- * into, or null. The backend names it in the body of its 404.
+ * An article, or the article it was merged into, or neither. The title, the page and the
+ * redirect of one visit share a single request.
  */
-export async function fetchMergedInto(slug: string): Promise<string | null> {
-  try {
-    const key = pathParam(slug);
-    // Not "no-store": that would turn the statically cached article page dynamic.
-    const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/blogs/${key}`, {
-      next: { revalidate: 60, tags: [CACHE_TAGS.blog(key)] },
-    });
-    if (res.status !== 404) return null;
-    const body = (await res.json()) as { redirectTo?: unknown };
-    return typeof body.redirectTo === "string" ? body.redirectTo : null;
-  } catch {
-    return null;
-  }
-}
+export const lookupBlog = cache(async (slug: string): Promise<{ blog?: Blog; redirectTo?: string }> => {
+  const key = pathParam(slug);
+  const { data, missing } = await getWithMissing<{ blog: Blog }, { redirectTo?: unknown }>(`/api/blogs/${key}`, { revalidate: REVALIDATE.CONTENT, tags: [CACHE_TAGS.blog(key)] });
+  if (data) return { blog: data.blog };
+  return typeof missing?.redirectTo === "string" ? { redirectTo: missing.redirectTo } : {};
+});
 
 export function fetchAdminPublishedBlogs(page = 1): Promise<BlogListResponse> {
   return getOrThrow<BlogListResponse>(

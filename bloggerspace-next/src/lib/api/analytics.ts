@@ -122,10 +122,7 @@ export const DELETE_RETENTION_OPTIONS = [7, 15, 30, 60, 90] as const;
 
 export const analyticsApi = {
   track: (page: string, referrer = "", visitorId = "") =>
-    api.post("/api/analytics/track", { page, referrer, visitorId }),
-
-  // Public — whether visitor tracking is currently enabled (admin master switch).
-  getConfig: () => api.get<{ enabled: boolean }>("/api/analytics/config"),
+    api.post<{ ok: boolean; disabled?: boolean }>("/api/analytics/track", { page, referrer, visitorId }),
 
   getStats: (userId: string) =>
     api.get<AnalyticsData>("/api/analytics/stats", {

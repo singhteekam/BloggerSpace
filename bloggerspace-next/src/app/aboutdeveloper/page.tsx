@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ProtectedImage } from "@/components/ui/protected-image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Mail, ExternalLink } from "lucide-react";
 import { GitHubIcon, LinkedInIcon, XIcon } from "@/components/icons/brand-icons";
 import { Button } from "@/components/ui/button";
@@ -15,14 +15,6 @@ export const metadata: Metadata = pageMetadata({
   title: "About the Developer — Teekam Singh",
   description: `Meet ${siteConfig.author.name}, the full-stack developer behind BloggerSpace. Background, skills, projects, and how to get in touch.`,
   path: "/aboutdeveloper",
-  keywords: [
-    "Teekam Singh developer",
-    "Teekam Singh full stack developer",
-    "Teekam Singh software engineer",
-    "Teekam Singh projects",
-    "Teekam Singh contact",
-    "about the developer",
-  ],
 });
 
 const TECH_STACK = [

@@ -85,6 +85,7 @@ async function readDraft(b, { blog = null, live = "", original = live, images = 
       checks: e.checks, claims: e.claims, sources: e.sources, visuals: placed.report,
       quality: list(b.quality, 12).map((c) => ({ aspect: text(c?.aspect, 60), note: text(c?.note, 400) })).filter((c) => c.aspect && c.note),
       concerns: concerns.slice(0, 25), authorQuestions: list(b.authorQuestions, 10).map((c) => text(c, 400)).filter(Boolean),
+      leftOut: list(b.leftOut, 15).map((c) => text(c, 400)).filter(Boolean), humanNeeded: text(b.humanNeeded, 600),
       warnings: check.warnings.slice(0, 15),
     },
   };

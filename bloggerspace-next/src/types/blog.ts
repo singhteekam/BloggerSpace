@@ -44,6 +44,10 @@ export type ReviewRecord = {
 
 export type ContentOrigin = "AI_GENERATED" | "AI_ASSISTED";
 
+export type AiUse = "" | "NONE" | "LANGUAGE" | "RESEARCH" | "DRAFTING";
+/** What an author tells the reviewers. Never public. */
+export type SubmissionNotes = { contribution: string; notes: string; experience: string; sources: string; verified: string; aiUse: AiUse };
+
 export type Blog = {
   _id: string;
   blogId: number;

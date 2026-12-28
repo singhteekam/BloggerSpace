@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ContactSection } from "@/app/_sections/contact-section";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
@@ -8,7 +8,6 @@ export const metadata: Metadata = pageMetadata({
   description:
     "Contact BloggerSpace: report an error in an article, ask for content to be removed, request your data, or send feedback to Teekam Singh.",
   path: "/contact",
-  keywords: ["contact bloggerspace", "report an error", "bloggerspace support"],
 });
 
 const REASONS = [

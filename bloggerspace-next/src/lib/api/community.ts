@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { Receipt } from "./moderation";
 
 export type CommunityAuthor = {
   _id: string;
@@ -47,13 +48,12 @@ export const communityApi = {
   createPost: (
     userId: string,
     data: {
-      communityPostSlug: string;
       communityPostTopic: string;
       communityPostCategory: string;
       communityPostContent: string;
     },
   ) =>
-    api.post<CommunityPost>("/api/community/newpost", data, { params: { userId } }),
+    api.post<Receipt>("/api/community/newpost", data, { params: { userId } }),
 
   // Backend route: POST /api/community/:communityPostId/addreply
   addReply: (
@@ -61,7 +61,7 @@ export const communityApi = {
     userId: string,
     data: { communityPostContent: string },
   ) =>
-    api.post<CommunityReply>(
+    api.post<Receipt>(
       `/api/community/${communityPostId}/addreply`,
       data,
       { params: { userId } },

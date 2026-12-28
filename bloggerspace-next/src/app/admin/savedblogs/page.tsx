@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Trash2, Loader2, ArrowRight } from "lucide-react";
 import { isAxiosError } from "axios";

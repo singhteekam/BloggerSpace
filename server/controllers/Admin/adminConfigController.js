@@ -24,12 +24,14 @@ const EDITABLE_FIELDS = [
   "reverificationPeriodDays",
   // Analytics
   "analyticsEnabled",
+  // Emails about member submissions
+  "moderationAlerts",
 ];
 
 const VALID_REDEMPTION_METHODS = ["AMAZON_GIFT_CARD", "FLIPKART_GIFT_CARD"];
 
 // Editable fields that are booleans (skipped by the numeric coercion below).
-const booleanFields = ["analyticsEnabled"];
+const booleanFields = ["analyticsEnabled", "moderationAlerts"];
 
 /**
  * GET /api/admin/config

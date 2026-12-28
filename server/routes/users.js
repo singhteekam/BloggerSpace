@@ -21,6 +21,7 @@ const {
   getUserProfileBlogs,
   updateUserPersonalDetails,
   setNewsletterOptIn,
+  setDiscussionEmails,
   newsletterUnsubscribe,
   newsletterResubscribe,
   requestReviewerRevoke,
@@ -223,6 +224,7 @@ router.patch("/updateusername", authenticate, updateUserPersonalDetails);
 
 // Newsletter opt-in toggle
 router.patch("/newsletter-optin", authenticate, setNewsletterOptIn);
+router.patch("/discussion-emails", authenticate, setDiscussionEmails);
 
 // A reviewer requests the admin to revoke their reviewer access (emails the admin).
 router.post("/reviewer/revoke-request", authenticate, requestReviewerRevoke);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Archive, ArrowDown, ArrowUp, Download, FileUp, Loader2, MoreHorizontal, RotateCcw, ScanSearch, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";

@@ -8,7 +8,6 @@ export const metadata: Metadata = pageMetadata({
   description:
     "Reset your BloggerSpace account password. Enter your email to receive a verification code and set a new password.",
   path: "/forgotpassword",
-  keywords: ["bloggerspace forgot password", "reset password", "account recovery", "password reset"],
 });
 
 export default function ForgotPasswordLayout({ children }: { children: React.ReactNode }) {

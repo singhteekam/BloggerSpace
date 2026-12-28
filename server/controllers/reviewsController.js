@@ -1,5 +1,8 @@
 const Review = require("../models/Review");
 const User   = require("../models/User");
+const Submission = require("../models/Submission");
+const moderation = require("../services/moderation");
+const { moderated } = require("../utils/moderated");
 const { revalidate } = require("../utils/revalidate");
 const { pictureUrl } = require("../utils/publicBlog");
 
@@ -45,76 +48,34 @@ const getApprovedReviews = async (req, res) => {
 
 /**
  * GET /api/reviews/me
- * Returns the current user's review record (status + content) or null.
+ * The member's own review: what waits for a decision, or what was decided.
  */
-const getMyReview = async (req, res) => {
-  try {
-    const userId = req.query.userId;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
-
-    const review = await Review.findOne({ userId })
-      .select("status rating body rejectionReason createdAt")
-      .lean();
-    res.json({ review: review ?? null });
-  } catch (err) {
-    console.error("getMyReview:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
+const getMyReview = moderated(async (req, res) => {
+  const userId = req.query.userId;
+  const s = await Submission.findOne({ author: userId, kind: "review", status: { $ne: "WITHDRAWN" } }).sort({ updatedAt: -1 }).lean();
+  const live = await Review.findOne({ userId }).sort({ createdAt: -1 }).select("status rating body rejectionReason createdAt").lean();
+  if (!s) return res.json({ review: live ?? null });
+  const text = s.pending ?? { rating: live?.rating, content: live?.body };
+  const status = { PENDING_REVIEW: "pending", APPROVED: "approved" }[s.status] ?? "rejected";
+  res.json({ review: { status, rating: text.rating, body: text.content, rejectionReason: s.note, createdAt: s.createdAt } });
+});
 
 /**
  * POST /api/reviews
- * Submit a new review. Requires verified account, one per user.
+ * One review per member. A second one replaces the first after an admin has read it.
  */
-const createReview = async (req, res) => {
-  try {
-    const userId = req.query.userId;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
-
-    const { rating, body } = req.body;
-
-    // Validate inputs
-    const num = Number(rating);
-    if (!num || num < 1 || num > 5) {
-      return res.status(400).json({ message: "Rating must be between 1 and 5." });
-    }
-    if (!body || String(body).trim().length < 10) {
-      return res.status(400).json({ message: "Review must be at least 10 characters." });
-    }
-    if (String(body).trim().length > 1000) {
-      return res.status(400).json({ message: "Review must be at most 1000 characters." });
-    }
-
-    // Fetch user — check active + verified
-    const user = await User.findById(userId)
-      .select("isVerified status fullName userName")
-      .lean();
-    if (!user) return res.status(404).json({ message: "User not found." });
-    if (user.status !== "ACTIVE") {
-      return res.status(403).json({ message: "Your account is not active." });
-    }
-    if (!user.isVerified) {
-      return res.status(403).json({ message: "Only verified users can submit a review." });
-    }
-
-    const review = await Review.create({
-      userId,
-      fullName: user.fullName,
-      userName: user.userName ?? "",
-      rating: num,
-      body: String(body).trim(),
-      status: "pending",
-    });
-
-    res.status(201).json({
-      message: "Review submitted! It will appear on the site once approved by our team.",
-      review,
-    });
-  } catch (err) {
-    console.error("createReview:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
+const createReview = moderated(async (req, res) => {
+  const userId = req.query.userId;
+  const user = await User.findById(userId).select("isVerified").lean();
+  if (!user?.isVerified) return res.status(403).json({ message: "Only verified members can submit a review." });
+  const input = { content: req.body.body, rating: req.body.rating };
+  const old = await Review.findOne({ userId }).select("_id").lean();
+  const s = old
+    ? await moderation.adopt({ kind: "review", itemId: old._id })
+    : await Submission.findOne({ author: userId, kind: "review", status: { $ne: "WITHDRAWN" } }).lean();
+  const out = s ? await moderation.propose(userId, s._id, s.revision, input) : await moderation.submit("review", userId, input);
+  res.status(201).json({ ...out, message: "Review received. It appears on the site after an admin has read it." });
+});
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
 
@@ -157,46 +118,16 @@ const listAdminReviews = async (req, res) => {
 };
 
 /**
- * PATCH /api/admin/reviews/:id/approve
+ * PATCH /api/admin/reviews/:id/approve and /reject
+ * The older addresses. They take the same path as the review inbox, lock included.
  */
-const approveReview = async (req, res) => {
-  try {
-    const review = await Review.findByIdAndUpdate(
-      req.params.id,
-      { status: "approved", approvedAt: new Date(), rejectionReason: "" },
-      { new: true }
-    );
-    if (!review) return res.status(404).json({ message: "Review not found." });
-    // Home shows reviews via a client-side fetch + its own ISR timer, so only
-    // purge /reviews here (avoids regenerating the homepage on every review action).
-    revalidate({ paths: ["/", "/reviews", "/sitemap.xml"] });
-    res.json({ message: "Review approved.", review });
-  } catch (err) {
-    console.error("approveReview:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-/**
- * PATCH /api/admin/reviews/:id/reject
- */
-const rejectReview = async (req, res) => {
-  try {
-    const { reason = "" } = req.body;
-    const review = await Review.findByIdAndUpdate(
-      req.params.id,
-      { status: "rejected", rejectionReason: String(reason).trim(), approvedAt: null },
-      { new: true }
-    );
-    if (!review) return res.status(404).json({ message: "Review not found." });
-    // Only purge /reviews — home is on its own ISR timer (no per-action churn).
-    revalidate({ paths: ["/", "/reviews", "/sitemap.xml"] });
-    res.json({ message: "Review rejected.", review });
-  } catch (err) {
-    console.error("rejectReview:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
+const decideReview = (action) => moderated(async (req, res) => {
+  const s = await moderation.adopt({ kind: "review", itemId: req.params.id });
+  await moderation.decide(req.query.userId, s._id, { action: action === "reject" && s.status !== "PENDING_REVIEW" ? "hide" : action, revision: s.revision, note: req.body?.reason });
+  res.json({ message: action === "approve" ? "Review approved." : "Review rejected.", review: await Review.findById(req.params.id).lean() });
+});
+const approveReview = decideReview("approve");
+const rejectReview = decideReview("reject");
 
 /**
  * DELETE /api/admin/reviews/:id
@@ -205,6 +136,7 @@ const deleteReview = async (req, res) => {
   try {
     const review = await Review.findByIdAndDelete(req.params.id);
     if (!review) return res.status(404).json({ message: "Review not found." });
+    revalidate({ paths: ["/", "/reviews", "/sitemap.xml"] });
     res.json({ message: "Review deleted." });
   } catch (err) {
     console.error("deleteReview:", err);

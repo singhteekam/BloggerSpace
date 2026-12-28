@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { ContentOrigin } from "@/types/blog";
+import type { ContentOrigin, SubmissionNotes } from "@/types/blog";
 
 export type BlogForEdit = {
   _id: string;
@@ -10,6 +10,7 @@ export type BlogForEdit = {
   content: string;
   status: string;
   contentOrigin?: ContentOrigin;
+  submissionNotes?: Partial<SubmissionNotes>;
   authorDetails?: {
     fullName?: string;
     userName?: string;
@@ -26,7 +27,7 @@ export type BlogWritePayload = {
   tags: string[];
   userId: string;
   authorEmail: string;
-  aiAssisted?: boolean;
+  submissionNotes?: SubmissionNotes;
 };
 
 export type BlogEditPayload = {
@@ -35,7 +36,7 @@ export type BlogEditPayload = {
   content: string;
   category: string;
   tags: string[];
-  aiAssisted?: boolean;
+  submissionNotes?: SubmissionNotes;
 };
 
 export const blogWriteApi = {
@@ -46,6 +47,7 @@ export const blogWriteApi = {
   checkSlug: (slug: string, excludeId?: string) =>
     api.post<{ message: string }>("/api/blogs/isuniqueslug", { slug, excludeId }),
 
+  /** Admins only. */
   generateAI: (title: string) =>
     api.post<{ html: string }>("/api/blogs/generateblog", { title }),
 

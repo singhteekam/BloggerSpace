@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -93,7 +93,7 @@ export function Bars({ data, unit, empty }: { data: { label: string; value: numb
 }
 
 const EDITORIAL: Record<EditorialStatus, [label: string, variant: NonNullable<BadgeProps["variant"]>]> = {
-  NOT_STARTED: ["Pending", "outline"], QUEUED: ["Queued", "secondary"], IN_PROGRESS: ["Processing", "default"], AI_IMPROVED: ["Improved", "default"],
+  NOT_STARTED: ["Pending", "outline"], QUEUED: ["Queued", "secondary"], IN_PROGRESS: ["Processing", "default"], AI_IMPROVED: ["Needs a fact check", "warning"],
   READY_FOR_REVIEW: ["Ready for review", "default"], NEEDS_ATTENTION: ["Partially improved", "warning"], TECHNICAL_REVIEW: ["Needs technical review", "warning"],
   AUTHOR_APPROVAL_REQUIRED: ["Needs author confirmation", "warning"], MERGE_SUGGESTED: ["Merge candidate", "secondary"], DUPLICATE: ["Duplicate", "secondary"],
   KEEP_ARCHIVED: ["Not suitable", "outline"], FAILED: ["Failed", "destructive"], APPROVED: ["Approved", "success"],

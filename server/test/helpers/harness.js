@@ -37,7 +37,7 @@ function stubModule(relative, exports) {
   const file = require.resolve(path.join(ROOT, relative));
   require.cache[file] = { id: file, filename: file, loaded: true, exports };
 }
-stubModule("services/mailer.js", async (to, subject) => { sideEffects.emails.push({ to, subject }); });
+stubModule("services/mailer.js", async (to, subject, html) => { if (sideEffects.mailDown) throw Object.assign(new Error("mock outage for " + to), { code: "ETIMEDOUT" }); sideEffects.emails.push({ to, subject, html }); });
 stubModule("services/passportAuth.js", { authenticate: () => (_req, _res, next) => next() });
 stubModule("utils/revalidate.js", { revalidate: (p) => { sideEffects.revalidations.push(p); } });
 const quiet = () => {};
@@ -98,7 +98,7 @@ function project(doc, select) {
   const out = { _id: doc._id };
   for (const k of keys) {
     const [head, ...rest] = k.split(".");
-    if (!rest.length) { if (doc[k] !== undefined) out[k] = doc[k]; } else if (doc[head] != null) (out[head] ??= {})[rest.join(".")] = valueAt(doc[head], rest.join("."));
+    if (!rest.length) { if (doc[k] !== undefined) out[k] = doc[k]; } else if (Array.isArray(doc[head]) && typeof doc[head][0] === "object") doc[head].forEach((d, i) => { ((out[head] ??= [])[i] ??= {})[rest.join(".")] = valueAt(d, rest.join(".")); }); else if (Array.isArray(doc[head])) out[head] = []; else if (doc[head] != null) (out[head] ??= {})[rest.join(".")] = valueAt(doc[head], rest.join("."));
   }
   return out;
 }
@@ -129,7 +129,7 @@ const inOrder = (list, order) => [...list].sort((a, b) => {
   return 0;
 });
 // Unique indexes. Partial ones: at most one record with active: true (per article for jobs).
-const UNIQUE = { EditorialBatch: ["slotId"], BlogRevision: ["blog", "version"] };
+const UNIQUE = { EditorialBatch: ["slotId"], BlogRevision: ["blog", "version"], ModerationMail: ["key"], Submission: ["itemId"] };
 const UNIQUE_ACTIVE = { EditorialJob: "blog", EditorialRun: "active", PublishingSlot: "blog" };
 function assertUnique(Model, doc) {
   const key = UNIQUE_ACTIVE[Model.modelName];
@@ -154,7 +154,9 @@ class FakeQuery {
     list = list.slice(this.k, this.k + this.n);
     if (this.one) list = list.slice(0, 1);
     const out = list.map((raw) => {
-      const doc = project(structuredCloneSafe(raw), this.sel);
+      // A real document saves only what changed. This one is stored whole, so it is loaded whole.
+      const whole = !this.isLean && this.Model.modelName === "Blog";
+      const doc = whole ? structuredCloneSafe(raw) : project(structuredCloneSafe(raw), this.sel);
       if (this.isLean) { this.pops.forEach(([p, s]) => applyPopulate(doc, p, s)); return doc; }
       const hydrated = this.Model.hydrate(doc);
       // Populated paths on hydrated documents, restricted to the selected fields.
@@ -184,7 +186,8 @@ function applyUpdate(doc, update) {
       if (k.includes("$[]")) { continue; }
       if (op === "$set") set(doc, k, v);
       else if (op === "$unset") delete doc[k];
-      else if (op === "$push") (doc[k] ??= []).push(v);
+      else if (op === "$push") (doc[k] ??= []).push(...(v?.$each ?? [v]));
+      else if (op === "$pull") doc[k] = (doc[k] ?? []).filter((x) => !matches(x, v));
       else if (op === "$inc") doc[k] = (doc[k] ?? 0) + v;
       else throw new Error("fake db: unsupported update " + op);
     }
@@ -212,6 +215,7 @@ function installModel(Model) {
     return q;
   };
   Model.findByIdAndUpdate = (id, update, opts) => Model.findOneAndUpdate({ _id: id?._id ?? id }, update, opts);
+  Model.updateOne = async (f, update) => { await Model.findOneAndUpdate(f, update); };
   Model.updateMany = async (f, update) => rows(Model).filter((d) => matches(d, f)).forEach((d) => applyUpdate(d, update));
   Model.findByIdAndDelete = Model.findByIdAndRemove = async (id) => {
     const list = rows(Model); const i = list.findIndex((d) => same(d._id, id?._id ?? id));
@@ -256,6 +260,10 @@ const models = {
   PublishingSlot: load("models/PublishingSlot.js"),
   EditorialBatch: load("models/EditorialBatch.js"),
   TopicIdea: load("models/TopicIdea.js"),
+  Review: load("models/Review.js"),
+  Submission: load("models/Submission.js"),
+  ModerationEvent: load("models/ModerationEvent.js"),
+  ModerationMail: load("models/ModerationMail.js"),
 };
 Object.values(models).forEach(installModel);
 Object.values(models).forEach((M) => {
@@ -283,6 +291,7 @@ const person = (over) => ({
 function seed() {
   db.clear();
   sideEffects.emails.length = 0;
+  sideEffects.mailDown = false;
   sideEffects.revalidations.length = 0;
   const author = person({ fullName: "Asha Author", userName: "asha", email: SECRET.email });
   const other = person({ fullName: "Omar Other", userName: "omar", email: SECRET.commenter });
@@ -328,6 +337,8 @@ function buildApp() {
   app.use("/api/admin", load("routes/Admin/adminRoute.js"));
   app.use("/api/reviewer", load("routes/Reviewer/reviewerRoute.js"));
   app.use("/api/community", load("routes/community.js"));
+  app.use("/api/reviews", load("routes/reviewsRoute.js"));
+  app.use("/api/submissions", load("routes/submissions.js"));
   app.use("/api/editorial-worker", load("routes/editorialWorker.js"));
   app.use("/api/autowrite", load("middlewares/adminMiddleware.js"), load("routes/autoWriteBlogs.js"));
   return app;

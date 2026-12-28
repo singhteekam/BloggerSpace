@@ -38,7 +38,7 @@ exports.overview = wrap("overview", async (_req, res) => {
   const done = await EditorialJob.find({ ...isWork, state: "DONE", day: { $in: days } }).select("day").lean();
   const at = (list, key) => sum(list, (r) => likes.get(r._id)?.[key] ?? 0);
   res.json({
-    articles: { total: rows.length, public: live.length, archived: rows.filter((r) => r.statusGroup === "ARCHIVED").length },
+    articles: { total: rows.length, public: live.length, publicWithIssues: live.filter((r) => r.issues?.length).length, archived: rows.filter((r) => r.statusGroup === "ARCHIVED").length },
     editorial: {
       drafts: rows.filter((r) => r.draft === "DRAFT").length, approved,
       pendingReview: rows.filter((r) => r.draft === "DRAFT" && !r.readAt).length, // the same figure as in the studio

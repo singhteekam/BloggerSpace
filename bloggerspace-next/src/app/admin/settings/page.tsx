@@ -74,6 +74,15 @@ function SettingsForm({ adminId }: { adminId: string }) {
     onError: () => toast.error("Couldn't update analytics setting."),
   });
 
+  const alertsMutation = useMutation({
+    mutationFn: (on: boolean) => adminConfigApi.update(adminId, { moderationAlerts: on }).then((r) => r.data),
+    onSuccess: (next) => {
+      qc.setQueryData(["admin-config", adminId], next);
+      toast.success(next.moderationAlerts === false ? "Review emails are off." : "Review emails are on.");
+    },
+    onError: () => toast.error("Couldn't update this setting."),
+  });
+
   if (isLoading || !config) return <PageSkeleton />;
 
   const dirty = JSON.stringify(toForm(config)) !== JSON.stringify(form);
@@ -226,7 +235,16 @@ function SettingsForm({ adminId }: { adminId: string }) {
         </TabsContent>
 
         {/* ── Notifications (self-contained, own save) ── */}
-        <TabsContent value="notifications">
+        <TabsContent value="notifications" className="space-y-4">
+          <div className="flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-5">
+            <div>
+              <p id="moderation-alerts" className="text-sm font-medium text-foreground">Emails about the review inbox</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">At most one email an hour while something waits for your decision. Reports arrive sooner.</p>
+            </div>
+            <button type="button" role="switch" aria-labelledby="moderation-alerts" aria-checked={config.moderationAlerts !== false} disabled={alertsMutation.isPending} onClick={() => alertsMutation.mutate(config.moderationAlerts === false)} className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${config.moderationAlerts !== false ? "bg-primary" : "bg-muted-foreground/30"}`}>
+              <span className={`inline-block size-4 transform rounded-full bg-white transition-transform ${config.moderationAlerts !== false ? "translate-x-6" : "translate-x-1"}`} />
+            </button>
+          </div>
           <NotificationSettings adminId={adminId} />
         </TabsContent>
 

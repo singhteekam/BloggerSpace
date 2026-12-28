@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles, TrendingUp, ArrowRight } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";

@@ -48,6 +48,9 @@ reviewSchema.index({ userId: 1 });
 reviewSchema.index({ status: 1, approvedAt: -1 });
 
 const Review = mongoose.model("Review", reviewSchema);
-Review.syncIndexes();
+// Only with an open connection, never while a deployment reads the code (see models/Blog.js).
+const syncReviewIndexes = () => Review.syncIndexes().catch((err) => console.error("Review.syncIndexes failed:", err.message));
+if (mongoose.connection.readyState === 1) syncReviewIndexes();
+else mongoose.connection.once("connected", syncReviewIndexes);
 
 module.exports = Review;

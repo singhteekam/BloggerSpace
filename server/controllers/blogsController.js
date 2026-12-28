@@ -20,6 +20,10 @@ const { stripCodeFence, markAiAssisted } = require("../utils/aiContent");
 const sendEmail = require("../services/mailer");
 const { checkBlogDuplicate } = require("../utils/checkBlogDuplicate");
 const { notifyEmail } = require("../utils/notify");
+const { revalidate } = require("../utils/revalidate");
+const { moderated } = require("../utils/moderated");
+const { applyNotes } = require("../utils/submissionNotes");
+const moderation = require("../services/moderation");
 const { GoogleGenAI } = require("@google/genai");
 const logger = require("./../utils/Logging/logs.js");
 
@@ -670,6 +674,7 @@ exports.saveAsDraftBlog = async (req, res) => {
       blog.category = category;
       blog.lastUpdatedAt = new Date(new Date().getTime() + 330 * 60000);
       blog.tags = tags;
+      applyNotes(blog, req.body, { draft: true });
       await blog.save();
 
       logger.debug("Blog saved as draft. Title: " + title);
@@ -687,6 +692,7 @@ exports.saveAsDraftBlog = async (req, res) => {
       tags,
     });
     markAiAssisted(newPost, req.body.aiAssisted);
+    applyNotes(newPost, req.body, { draft: true });
     const savedBlog = await newPost.save();
 
     logger.debug("New Blog saved as draft. Title: " + title);
@@ -776,6 +782,8 @@ exports.createNewBlog = async (req, res) => {
       tags,
     });
     markAiAssisted(newPost, req.body.aiAssisted);
+    const refused = applyNotes(newPost, req.body);
+    if (refused) return res.status(400).json({ error: "notes_required", message: refused });
     const savedBlog = await newPost.save();
     logger.debug("New blog created in Pending status. Title: " + title);
 
@@ -841,7 +849,9 @@ exports.createNewBlog = async (req, res) => {
   }
 };
 
+// Drafts a whole article, so it is for admins only: members bring their own material, see /guidelines.
 exports.createNewAIBlog = async (req, res) => {
+  if (req.userRole !== "Admin") return res.status(403).json({ error: "admin_only", message: "Whole articles can no longer be generated here. Please write in your own words." });
   try {
     const { title } = req.body;
     if (!title?.trim()) return res.status(400).json({ error: "Title is required" });
@@ -930,6 +940,8 @@ exports.saveEditedBlog = async (req, res) => {
     // Once a blog is under review, live or archived, its author can no longer change it.
     if (!AUTHOR_EDITABLE_STATUSES.includes(blog.status)) return res.status(409).json(NOT_EDITABLE);
     markAiAssisted(blog, req.body.aiAssisted);
+    const refused = applyNotes(blog, req.body, { draft: isDraft });
+    if (refused) return res.status(400).json({ error: "notes_required", message: refused });
 
     // Reject duplicate title/slug — but only validate a field if it CHANGED from
     // the original (editing content with an unchanged title must not be blocked).
@@ -1028,139 +1040,33 @@ exports.saveEditedBlog = async (req, res) => {
   }
 };
 
-exports.postNewBlogComment = async (req, res) => {
-  try {
-    const { blogSlug } = req.params;
-    const { content } = req.body;
-    const isAdmin = req.userRole === "Admin";
+// A member's comment waits for an admin (services/moderation.js). Only the site's own answers,
+// written with an admin session, appear at once.
+exports.postNewBlogComment = moderated(async (req, res) => {
+  const blog = await Blog.findOne({ slug: req.params.blogSlug, ...publicFilter() });
+  if (!blog) return res.status(404).json({ message: "blog not found" });
+  const { content } = req.body;
+  if (req.userRole !== "Admin") return res.status(202).json(await moderation.submit("comment", req.query.userId, { content }, { container: blog._id }));
+  if (!String(content ?? "").trim()) return res.status(400).json({ message: "Write something first." });
+  blog.comments.push({ content: String(content).trim().slice(0, 4000), user: req.query.userId, isAdminComment: true });
+  await blog.save();
+  revalidate({ slug: blog.slug });
+  res.json({ published: true });
+});
 
-    const blog = await Blog.findOne({ slug: blogSlug, ...publicFilter() });
-
-    if (!blog) {
-      logger.error("Blog not found  with blog: " + blogSlug);
-      return res.status(404).json({ message: "blog not found" });
-    }
-
-    const newComment = {
-      content,
-      user: req.query.userId, // the verified token, not the request body
-      isAdminComment: isAdmin,
-    };
-
-    blog.comments.push(newComment);
-    await blog.save();
-
-    await blog.populate("comments.user", "email userName profilePicture");
-
-    const comments = blog.comments
-      .filter((comment) => comment.isAdminComment || comment.user != null)
-      .map((comment) => ({
-        _id: comment._id,
-        content: comment.content,
-        userName: comment.isAdminComment ? null : comment.user.userName,
-        profilePicture: comment.isAdminComment ? undefined : comment.user.profilePicture,
-        isAdmin: comment.isAdminComment || false,
-        commentLikes: comment.commentLikes,
-        createdAt: comment.createdAt,
-        commentReplies: [],
-      }));
-    res.json(comments);
-
-    // Notify admin of the new comment (non-blocking — never delays the response).
-    const newC = blog.comments[blog.comments.length - 1];
-    const commenter = isAdmin
-      ? "Admin"
-      : (newC?.user?.userName || newC?.user?.email || "A user");
-    const adminCommentHtml = `
-      <div class="content">
-        <h2>New comment on a blog</h2>
-        <p><strong>${commenter}</strong> commented on <span class="teal-green">${blog.title}</span>.</p>
-        <div class="info-box">${content}</div>
-        <p><a class="btn" href="${process.env.FRONTEND_URL}/blogs/${blog.slug}">View blog</a></p>
-      </div>`;
-    sendEmail(process.env.EMAIL, "New comment on a blog — BloggerSpace", adminCommentHtml)
-      .catch((e) => logger.error("Admin comment email failed: " + e));
-  } catch (error) {
-    console.error("Error adding comment:", error);
-    logger.error("Error adding comment: " + error);
-    res.status(500).json({ message: "Internal server error" });
-  }
-};
-
-exports.postNewBlogReplyComment = async (req, res) => {
-  try {
-    const { blogSlug } = req.params;
-    const { repliedToCommentId, replyCommentContent } = req.body;
-
-    const blog = await Blog.findOne({ slug: blogSlug, ...publicFilter() });
-
-    if (!blog) {
-      logger.error("Blog not found  with blog: " + blogSlug);
-      return res.status(404).json({ message: "blog not found" });
-    }
-
-    const commentIdx = blog.comments.findIndex((c) => c._id.toString() === repliedToCommentId);
-    if (commentIdx === -1) return res.status(404).json({ message: "Comment not found" });
-
-    blog.comments[commentIdx].commentReplies.push({
-      replyCommentContent,
-      replyCommentUser: req.query.userId,
-      isAdminReply: req.userRole === "Admin",
-    });
-
-    await blog.save();
-    await blog.populate("comments.user", "email userName profilePicture");
-    await blog.populate("comments.commentReplies.replyCommentUser", "email userName profilePicture");
-
-    const comments = blog.comments
-      .filter((comment) => comment.isAdminComment || comment.user != null)
-      .map((comment) => ({
-        _id: comment._id,
-        content: comment.content,
-        userName: comment.isAdminComment ? null : comment.user.userName,
-        profilePicture: comment.isAdminComment ? undefined : comment.user.profilePicture,
-        isAdmin: comment.isAdminComment || false,
-        commentLikes: comment.commentLikes,
-        createdAt: comment.createdAt,
-        commentReplies: (comment.commentReplies || [])
-          // Keep admin replies even though their author can't be populated from User.
-          .filter((r) => r.isAdminReply || r.replyCommentUser != null)
-          .map((r) => ({
-            _id: r._id,
-            replyCommentContent: r.replyCommentContent,
-            isAdmin: r.isAdminReply || false,
-            replyCommentUser: r.isAdminReply
-              ? { userName: null, profilePicture: undefined }
-              : {
-                  userName: r.replyCommentUser.userName,
-                  profilePicture: r.replyCommentUser.profilePicture,
-                },
-            commentLikes: r.commentLikes,
-            createdAt: r.createdAt,
-          })),
-      }));
-    res.json(comments);
-
-    // Notify admin of the new reply (non-blocking).
-    const parent = blog.comments[commentIdx];
-    const newReply = parent.commentReplies[parent.commentReplies.length - 1];
-    const replier =
-      newReply?.replyCommentUser?.userName || newReply?.replyCommentUser?.email || "A user";
-    const adminReplyHtml = `
-      <div class="content">
-        <h2>New reply on a blog comment</h2>
-        <p><strong>${replier}</strong> replied on a comment on <span class="teal-green">${blog.title}</span>.</p>
-        <div class="info-box">${replyCommentContent}</div>
-        <p><a class="btn" href="${process.env.FRONTEND_URL}/blogs/${blog.slug}">View blog</a></p>
-      </div>`;
-    sendEmail(process.env.EMAIL, "New reply on a blog comment — BloggerSpace", adminReplyHtml)
-      .catch((e) => logger.error("Admin reply email failed: " + e));
-  } catch (error) {
-    console.error("Error adding reply:", error);
-    logger.error("Error adding reply: " + error);
-    res.status(500).json({ message: "Internal server error" });
-  }
-};
+exports.postNewBlogReplyComment = moderated(async (req, res) => {
+  const { repliedToCommentId, replyCommentContent } = req.body;
+  const blog = await Blog.findOne({ slug: req.params.blogSlug, ...publicFilter() });
+  if (!blog) return res.status(404).json({ message: "blog not found" });
+  const comment = blog.comments.find((c) => String(c._id) === String(repliedToCommentId) && !c.hidden);
+  if (!comment) return res.status(404).json({ message: "Comment not found" });
+  if (req.userRole !== "Admin") return res.status(202).json(await moderation.submit("commentReply", req.query.userId, { content: replyCommentContent }, { container: blog._id, parentItem: comment._id }));
+  if (!String(replyCommentContent ?? "").trim()) return res.status(400).json({ message: "Write something first." });
+  comment.commentReplies.push({ replyCommentContent: String(replyCommentContent).trim().slice(0, 4000), replyCommentUser: req.query.userId, isAdminReply: true });
+  await blog.save();
+  revalidate({ slug: blog.slug });
+  res.json({ published: true });
+});
 
 exports.toggleCommentLike = async (req, res) => {
   const { blogSlug, commentId } = req.params;
@@ -1172,7 +1078,7 @@ exports.toggleCommentLike = async (req, res) => {
     if (!blog) return res.status(404).json({ error: "Blog not found" });
 
     const comment = blog.comments.id(commentId);
-    if (!comment) return res.status(404).json({ error: "Comment not found" });
+    if (!comment || comment.hidden) return res.status(404).json({ error: "Comment not found" });
 
     const idx = comment.commentLikes.indexOf(userId);
     let liked;
@@ -1202,10 +1108,10 @@ exports.toggleReplyLike = async (req, res) => {
     if (!blog) return res.status(404).json({ error: "Blog not found" });
 
     const comment = blog.comments.id(commentId);
-    if (!comment) return res.status(404).json({ error: "Comment not found" });
+    if (!comment || comment.hidden) return res.status(404).json({ error: "Comment not found" });
 
     const reply = comment.commentReplies.id(replyId);
-    if (!reply) return res.status(404).json({ error: "Reply not found" });
+    if (!reply || reply.hidden) return res.status(404).json({ error: "Reply not found" });
 
     const idx = reply.commentLikes.indexOf(userId);
     let liked;
@@ -1238,7 +1144,9 @@ exports.viewBlogComments = async (req, res) => {
       return res.status(404).json({ message: "blog not found" });
     }
 
-    const rawComments = blog.comments || [];
+    const rawComments = (blog.comments || [])
+      .filter((c) => !c.hidden)
+      .map((c) => ({ ...c, commentReplies: (c.commentReplies || []).filter((r) => !r.hidden) }));
 
     // Resolve comment & reply authors in one pass. Admins are NOT in the User
     // collection, so their ids never populate — we look the leftover ids up in the

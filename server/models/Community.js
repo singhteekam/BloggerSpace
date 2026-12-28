@@ -41,6 +41,7 @@ const replyCommunityPostSchema=new mongoose.Schema({
       default: [],
     },
     replyCommunityPostComments: [nestedReplyCommunityPostSchema],
+    hidden: Boolean, // hidden by an admin, see services/moderation.js
     createdAt: {
       type: Date,
       default: () => new Date(new Date().getTime() + IST_OFFSET * 60000),
@@ -77,7 +78,7 @@ const communitySchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: User,
   },
-  communityPostStatus: {
+  communityPostStatus: { // PUBLISHED or HIDDEN. A post that waits for review is only in `submissions`.
     type: String,
     required: true,
   },

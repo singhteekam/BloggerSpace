@@ -1,65 +1,6 @@
 import type { Metadata } from "next";
 import { siteConfig } from "@/lib/constants/site";
 
-// Brand + owner identity keywords carried on every page so the site ranks for
-// the owner's name and all brand spellings people might search.
-export const BASE_KEYWORDS = [
-  // ── Owner / brand identity ──
-  "Teekam Singh",
-  "teekam singh",
-  "singhteekam",
-  "Teekam Singh blog",
-  "Teekam Singh blogs",
-  "Teekam Singh developer",
-  "Teekam Singh full stack developer",
-  "Teekam Singh portfolio",
-  "BloggerSpace",
-  "Blogger Space",
-  "blogger space",
-  "BloggerSpace by Teekam Singh",
-  "bloggerspace blog",
-
-  // ── Blogging platform / product category ──
-  "blogging platform",
-  "blogging website",
-  "best blogging platform",
-  "free blogging platform",
-  "blogging site",
-  "online blogging platform",
-  "create a blog",
-  "start a blog",
-  "start blogging",
-  "write a blog",
-  "write blog online",
-  "publish blog online",
-  "publish articles online",
-  "free blog publishing",
-  "blog hosting",
-  "personal blog",
-  "blog community",
-  "writing community",
-  "blog for writers",
-  "platform for writers",
-  "content writing platform",
-  "article publishing platform",
-  "reviewed blogs",
-  "quality blogs",
-  "read blogs",
-  "read articles online",
-
-  // ── Topic verticals people search ──
-  "travel blog",
-  "food blog",
-  "family blog",
-  "education blog",
-  "career blog",
-  "sports blog",
-  "culture blog",
-  "technology blog",
-  "personal essays",
-  "how-to guides",
-];
-
 /**
  * Per-page metadata builder. Produces a self-contained, correct set of SEO +
  * social tags for one route — crucially its OWN canonical + og:url + og:title,
@@ -73,20 +14,17 @@ export function pageMetadata({
   title,
   description,
   path,
-  keywords = [],
   type = "website",
 }: {
   title: string;
   description: string;
   path: string;
-  keywords?: string[];
   type?: "website" | "article" | "profile";
 }): Metadata {
   const ogTitle = `${title} · ${siteConfig.name}`;
   return {
     title,
     description,
-    keywords: [...keywords, ...BASE_KEYWORDS],
     alternates: { canonical: path },
     openGraph: {
       title: ogTitle,

@@ -102,6 +102,15 @@ const blogSchema = new mongoose.Schema({
   // "Generate with AI"). Unset means "not recorded" — it does NOT mean human-written.
   contentOrigin: { type: String, enum: ["AI_GENERATED", "AI_ASSISTED"] },
 
+  // The author's answers for the reviewers (utils/submissionNotes.js). Never public.
+  submissionNotes: {
+    type: new mongoose.Schema(
+      { contribution: String, notes: String, experience: String, sources: String, verified: String, aiUse: String },
+      { _id: false },
+    ),
+    default: undefined,
+  },
+
   // The admin decision that made this blog public. See utils/blogLifecycle.js.
   editorialApproval: {
     type: new mongoose.Schema(

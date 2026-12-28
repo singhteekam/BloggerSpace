@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Eye, Calendar, BadgeCheck, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -17,7 +17,7 @@ import { AdSenseScript } from "@/components/ads/adsense-script";
 import { FollowButton } from "@/components/user/follow-button";
 import { LiveFollowerCount } from "@/components/user/live-follower-count";
 import { UserAvatar } from "@/components/user/user-avatar";
-import { fetchBlogBySlug, fetchMergedInto, fetchRelatedBlogs, fetchTopBlogs, fetchBlogs } from "@/lib/api/blogs";
+import { lookupBlog, fetchRelatedBlogs, fetchTopBlogs, fetchBlogs } from "@/lib/api/blogs";
 import { fetchPublicProfile } from "@/lib/api/user";
 import { formatDate, htmlToText, readingTime, wrapTables } from "@/lib/utils/html";
 import { articleAuthorName, articleJsonLd, breadcrumbJsonLd } from "@/lib/utils/json-ld";
@@ -41,10 +41,9 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const data = await fetchBlogBySlug(slug);
+  const { blog } = await lookupBlog(slug);
   // No robots/canonical here: the page component answers with a real 404.
-  if (!data) return { title: "Article not found" };
-  const { blog } = data;
+  if (!blog) return { title: "Article not found" };
   const description = htmlToText(blog.content, 160);
   const authorName = articleAuthorName(blog);
   const canonicalUrl = `${siteConfig.url}/blogs/${blog.slug}`;
@@ -76,14 +75,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function BlogDetailPage({ params }: Props) {
   const { slug } = await params;
-  const data = await fetchBlogBySlug(slug);
-  if (!data) {
-    const target = await fetchMergedInto(slug);
-    if (target) permanentRedirect(`/blogs/${encodeURIComponent(target)}`);
+  const { blog, redirectTo } = await lookupBlog(slug);
+  if (!blog) {
+    if (redirectTo) permanentRedirect(`/blogs/${encodeURIComponent(redirectTo)}`);
     notFound();
   }
 
-  const { blog } = data;
   const isAdminBlog = blog.status === "ADMIN_PUBLISHED";
   const authorName = articleAuthorName(blog);
   const date = formatDate(blog.createdAt || blog.lastUpdatedAt);
@@ -297,6 +294,7 @@ export default async function BlogDetailPage({ params }: Props) {
             {/* Comments */}
             <CommentsSection
               slug={blog.slug}
+              blogId={blog._id}
               initialCount={(blog.comments ?? []).reduce(
                 (n, c) => n + 1 + (c.commentReplies?.length ?? 0),
                 0,

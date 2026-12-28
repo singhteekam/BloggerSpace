@@ -506,6 +506,8 @@ exports.deleteAccount = async (req, res) => {
     user.status = "DELETED";
     user.deletedAt = new Date();
     await user.save();
+    // Texts that still wait for an admin are not published any more, and their text is not kept.
+    await require("../services/moderation").withdrawAll(user._id);
 
     // Profile is now gone (404) AND this author's published posts must show as
     // "Anonymous" immediately — purge the profile + every one of their live blog
@@ -888,6 +890,7 @@ exports.loggedInUserInfo = async (req, res) => {
         website:  user.socialLinks?.website ?? "",
       },
       newsletterOptIn: user.newsletterOptIn ?? false,
+      discussionEmails: user.discussionEmails !== false,
       readingHistoryEnabled: user.readingHistoryEnabled !== false,
       // Social counts so the logged-in user sees them on their own profile.
       followersCount: user.followers?.length ?? 0,
@@ -1216,6 +1219,18 @@ exports.setReadingHistoryEnabled = async (req, res) => {
   } catch (error) {
     logger.error("Error updating reading history setting: " + error);
     res.status(500).json({ error: "Failed to update reading history setting" });
+  }
+};
+
+// Emails about new answers in own discussions and on own articles. On unless turned off.
+exports.setDiscussionEmails = async (req, res) => {
+  try {
+    const on = req.body?.on === true;
+    await User.updateOne({ _id: req.query.userId }, { $set: { discussionEmails: on } });
+    res.json({ message: on ? "Discussion emails are on." : "Discussion emails are off.", discussionEmails: on });
+  } catch (error) {
+    logger.error("Error updating discussion emails: " + error);
+    res.status(500).json({ message: "Couldn't update preference. Try again." });
   }
 };
 

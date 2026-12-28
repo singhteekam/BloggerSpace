@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Logo } from "@/components/brand/logo";
 import { Separator } from "@/components/ui/separator";
 import { footerNav } from "@/lib/constants/nav";

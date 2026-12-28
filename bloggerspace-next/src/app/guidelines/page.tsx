@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowRight, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -12,7 +12,6 @@ export const metadata: Metadata = pageMetadata({
   description:
     "How articles are reviewed on BloggerSpace, what we accept, how AI tools may be used, how we correct mistakes, and how comments are moderated.",
   path: "/guidelines",
-  keywords: ["editorial guidelines", "ai content policy", "writing guidelines", "blog writing tips", "how to write a blog", "content rules", "submission guidelines"],
 });
 
 const SECTIONS = [
@@ -25,7 +24,7 @@ const SECTIONS = [
       { ok: true, text: "A shape that suits the story: a travel diary, a recipe, and a how-to need not look alike" },
       { ok: false, text: "AI-generated text submitted as your own without disclosure" },
       { ok: false, text: "Plagiarism, or photos and text you have no right to use" },
-      { ok: false, text: "Thin, filler, or low-effort content" },
+      { ok: false, text: "Thin, filler, or low-effort content, including generic text made in bulk with AI" },
     ],
   },
   {
@@ -123,8 +122,22 @@ export default function GuidelinesPage() {
           <h2 className="font-serif text-2xl font-semibold tracking-tight">AI policy</h2>
           <div className="mt-4 space-y-4 text-sm leading-7 text-muted-foreground">
             <p>
-              <strong className="text-foreground">AI may help with a draft.</strong> Authors can use
-              AI tools, and the site owner uses them to prepare many of the articles here.
+              <strong className="text-foreground">AI may help with your own material.</strong> You can
+              use a tool to correct grammar, translate, put a draft in order, research a subject, have
+              something explained, check code, or improve what you wrote yourself. The site owner also
+              uses AI tools to prepare many of the articles here.
+            </p>
+            <p>
+              <strong className="text-foreground">Your part has to be real.</strong> We don&apos;t accept
+              generic articles produced in bulk. An article needs something of yours: a problem you
+              solved, code you ran, a comparison you made, or a place, job, or exam you know. With each
+              article we ask what you added, whether and how you used an AI tool, and what you checked
+              yourself. Only reviewers and admins see these answers.
+            </p>
+            <p>
+              <strong className="text-foreground">We judge the text.</strong> We don&apos;t use the
+              percentage of an AI detector to accept or refuse an article. Those numbers are not
+              reliable.
             </p>
             <p>
               <strong className="text-foreground">A person approves it.</strong> An AI draft stays
@@ -136,7 +149,7 @@ export default function GuidelinesPage() {
             <p>
               <strong className="text-foreground">We tell readers.</strong> When AI use is recorded
               for an article, a note at the end of the article says so, before the author section.
-              Authors are asked to declare it when they submit.
+              If a tool only helped with the language, there is no note.
             </p>
             <p>
               <strong className="text-foreground">Older articles.</strong>{" "}
@@ -169,9 +182,18 @@ export default function GuidelinesPage() {
             Comments and community posts
           </h2>
           <p className="mt-4 text-sm leading-7 text-muted-foreground">
-            Comments, replies, and community posts appear immediately. They are not reviewed first.
-            The admin can delete anything that is spam, abusive, illegal, or off-topic, and can
-            suspend the account behind it. To report something, use the{" "}
+            An admin reviews community posts, comments, replies, website reviews, and edits before
+            readers can see them. While an edit is waiting, the last approved version stays visible.
+            You can see the decision under{" "}
+            <Link href="/bloggerspace/submissions" className="text-primary underline-offset-4 hover:underline">
+              My submissions
+            </Link>{" "}
+            in your account. We are a small site, so we can&apos;t promise how fast this happens.
+          </p>
+          <p className="mt-4 text-sm leading-7 text-muted-foreground">
+            Spam, advertising, abuse, and links that hide where they lead are declined. The admin can
+            also hide something later and can suspend the account behind it. Signed-in readers can use
+            the Report button on a comment or post. Everyone else can use the{" "}
             <Link href="/contact" className="text-primary underline-offset-4 hover:underline">
               contact page
             </Link>

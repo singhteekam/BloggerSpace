@@ -12,7 +12,7 @@ beforeEach(() => {
   s.blog({ slug: "admin-post", title: "Admin post", status: "ADMIN_PUBLISHED" });
   s.blog({ slug: "hidden-draft", title: "Hidden draft", status: "PENDING_REVIEW" });
   rows(models.Community).push({
-    _id: live._id, communityPostId: 1, communityPostSlug: "ask", communityPostTopic: "Ask", communityPostCategory: "General",
+    _id: live._id, communityPostId: 1, communityPostStatus: "PUBLISHED", communityPostSlug: "ask", communityPostTopic: "Ask", communityPostCategory: "General",
     communityPostContent: pack("<p>Q</p>"), communityPostAuthor: s.author._id, createdAt: new Date(),
     communityPostComments: [{ _id: s.other._id, replyCommunityPostContent: pack("<p>A</p>"), replyCommunityPostAuthor: s.other._id }],
   });

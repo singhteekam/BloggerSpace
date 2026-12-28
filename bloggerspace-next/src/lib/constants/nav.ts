@@ -37,6 +37,7 @@ export const primaryNav: NavItem[] = [
 export const userMenuNav: NavItem[] = [
   { title: "My Profile", href: "/bloggerspace/profile", icon: UserIcon },
   { title: "My Blogs", href: "/bloggerspace/myblogs", icon: BookOpen },
+  { title: "My Submissions", href: "/bloggerspace/submissions", icon: MessageSquare },
   { title: "Saved Blogs", href: "/bloggerspace/saved", icon: Bookmark },
   { title: "Settings", href: "/bloggerspace/settings", icon: Settings },
   { title: "Change Password", href: "/bloggerspace/security", icon: Lock },
@@ -49,6 +50,7 @@ export const reviewerMenuNav: NavItem[] = [
   { title: "Dashboard", href: "/reviewer/dashboard", icon: LayoutDashboard },
   { title: "My Profile", href: "/bloggerspace/profile", icon: UserIcon },
   { title: "My Blogs", href: "/bloggerspace/myblogs", icon: BookOpen },
+  { title: "My Submissions", href: "/bloggerspace/submissions", icon: MessageSquare },
   { title: "Settings", href: "/bloggerspace/settings", icon: Settings },
   { title: "Change Password", href: "/bloggerspace/security", icon: Lock },
 ];
@@ -60,7 +62,7 @@ export const adminMenuNav: NavItem[] = [
   { title: "Blog Library", href: "/admin/content-quality", icon: ListChecks },
   { title: "Analytics",   href: "/admin/analytics",  icon: BarChart2 },
   { title: "Redemptions", href: "/admin/redemptions", icon: Gift },
-  { title: "Reviews", href: "/admin/reviews", icon: MessageSquare },
+  { title: "Moderation", href: "/admin/moderation", icon: MessageSquare },
   { title: "Newsletter", href: "/admin/newsletter", icon: Mail },
   { title: "Saved Blogs", href: "/admin/savedblogs", icon: Bookmark },
   { title: "My Profile", href: "/admin/profile", icon: UserIcon },
@@ -73,7 +75,6 @@ export const footerNav = {
   product: [
     { title: "Browse blogs", href: "/blogs" },
     { title: "Community", href: "/community" },
-    { title: "Reviews", href: "/reviews" },
   ],
   company: [
     { title: "About", href: "/about" },

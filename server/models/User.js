@@ -91,6 +91,9 @@ const userSchema = new mongoose.Schema({
   // Newsletter — opt-in (default off). Admin sends only to opted-in users.
   newsletterOptIn: { type: Boolean, default: false },
 
+  // Emails about approved answers to the user's own articles, comments and discussions.
+  discussionEmails: { type: Boolean, default: true },
+
   // When false, reading history is NOT tracked (user opted out in settings).
   readingHistoryEnabled: { type: Boolean, default: true },
 

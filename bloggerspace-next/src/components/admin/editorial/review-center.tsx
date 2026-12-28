@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Circle, Copy, Lock, MoreHorizontal, Pencil, Search, SkipForward, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";

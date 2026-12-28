@@ -143,6 +143,10 @@ Backend first, then the frontend (push to `main`).
 - **Data:** collections are only added to: `publishingslots`, `editorialbatches`, `topicideas`. A backend from before 24 December 2026 does not know
   the lock. One from before batches does not continue them: their jobs stay in the queue as ordinary waiting blogs.
 
+The worker first decides whether a blog deserves the work. Near duplicates, texts that only repeat the documentation and texts that need the author's own
+experience end early, without a draft: *Duplicate*, *Merge candidate*, *Not suitable* or *Needs author confirmation* with questions. *Needs a fact check* means that a
+draft exists and something in it is not proven.
+
 `server/editorial/worker-prompt.md` holds the instructions of all four cloud tasks. After a change, update the tasks too; a deployment does not.
 
 ## Design preview

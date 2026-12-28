@@ -1,5 +1,6 @@
 const router = require("express").Router();
 const authenticate = require("../middlewares/authenticate");
+const { submissionLimiter } = require("../middlewares/rateLimit");
 const adminMiddleware = require("../middlewares/adminMiddleware");
 const {
   getApprovedReviews,
@@ -16,7 +17,7 @@ router.get("/approved", getApprovedReviews);
 
 // ── Authenticated user ───────────────────────────────────────────────────────
 router.get("/me", authenticate, getMyReview);
-router.post("/", authenticate, createReview);
+router.post("/", authenticate, submissionLimiter, createReview);
 
 // ── Admin ────────────────────────────────────────────────────────────────────
 router.get("/admin", adminMiddleware, listAdminReviews);

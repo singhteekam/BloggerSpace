@@ -59,12 +59,13 @@ async function hit(key, windowMs) {
  * rateLimit({ windowMs, max, name, message })
  *   windowMs — window length in ms
  *   max      — max requests per IP per window (within this `name` bucket)
+ *   by       — what is counted (default: the IP; use the member after `authenticate`)
  *   name     — bucket label (limiters with the same name share a counter per IP)
  */
-function rateLimit({ windowMs, max, name = "rl", message } = {}) {
+function rateLimit({ windowMs, max, name = "rl", message, by = clientIp } = {}) {
   return async (req, res, next) => {
     try {
-      const key = `${name}:${clientIp(req)}`;
+      const key = `${name}:${by(req)}`;
       const doc = await hit(key, windowMs);
       if (doc && doc.count > max) {
         const retry = Math.max(1, Math.ceil((new Date(doc.expiresAt).getTime() - Date.now()) / 1000));
@@ -96,4 +97,13 @@ const authLimiter = rateLimit({
   message: "Too many attempts. Please wait a few minutes and try again.",
 });
 
-module.exports = { rateLimit, clientIp, otpLimiter, authLimiter };
+// Runs after `authenticate`, so it counts the member and not a shared address.
+const submissionLimiter = rateLimit({
+  name: "submission",
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  by: (req) => req.query.userId,
+  message: "You are posting very fast. Please wait a few minutes and try again.",
+});
+
+module.exports = { rateLimit, clientIp, otpLimiter, authLimiter, submissionLimiter };

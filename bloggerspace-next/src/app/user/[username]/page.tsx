@@ -28,7 +28,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
-    keywords: [profile.fullName, `${profile.fullName} blogs`, `@${profile.userName}`, "BloggerSpace author"],
     alternates: { canonical: path },
     // A profile without published articles has nothing for a searcher.
     ...(blogCount === 0 ? { robots: { index: false, follow: true } } : {}),

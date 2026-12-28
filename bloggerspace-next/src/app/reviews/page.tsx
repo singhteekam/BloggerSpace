@@ -10,7 +10,6 @@ const metadata: Metadata = pageMetadata({
   description:
     "Read what writers and reviewers say about their experience on BloggerSpace by Teekam Singh — honest reviews of the reviewed-blogging platform.",
   path: "/reviews",
-  keywords: ["bloggerspace reviews", "platform reviews", "writer testimonials", "user reviews"],
 });
 
 // Without a single approved review the page has nothing for a searcher to read.

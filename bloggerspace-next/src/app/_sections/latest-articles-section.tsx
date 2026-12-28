@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowRight, Clock } from "lucide-react";
 import { BlogCard } from "@/components/blog/blog-card";
 import type { Blog } from "@/types/blog";

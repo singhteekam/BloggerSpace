@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type { AuthUser } from "./auth";
-import type { ContentOrigin } from "@/types/blog";
+import type { ContentOrigin, SubmissionNotes } from "@/types/blog";
 
 export type AdminAuthResponse = {
   message: string;
@@ -28,6 +28,7 @@ export type AdminBlog = {
   gems?: GemsInfo;
   blogScore?: number;
   contentOrigin?: ContentOrigin;
+  submissionNotes?: SubmissionNotes;
   editorialApproval?: { approvedBy?: string; approvedAt?: string; note?: string };
   archive?: { archivedFrom?: string; archivedAt?: string; archivedBy?: string; reason?: string };
 };
@@ -717,6 +718,8 @@ export type AdminConfigDoc = {
   reverificationPeriodDays: number;
   // Analytics — master switch for visitor tracking
   analyticsEnabled: boolean;
+  // Email to the admin when texts wait in the review inbox
+  moderationAlerts?: boolean;
   // Audit
   updatedAt: string;
   updatedBy: string | null;

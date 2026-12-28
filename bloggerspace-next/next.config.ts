@@ -47,6 +47,10 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // Pictures that hardly ever change. Without this every visit asks the server again.
+      ...["/brand/:path*", "/users/:path*"].map((source) => ({ source, headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] })),
+      // The same page for everybody. One minute is short enough that an archived article is gone quickly.
+      { source: "/", headers: [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=60" }] },
     ];
   },
 };

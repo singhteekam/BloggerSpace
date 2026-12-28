@@ -113,7 +113,7 @@ function WriteReviewForm({ onSuccess }: { onSuccess: () => void }) {
   const mutation = useMutation({
     mutationFn: () => reviewsApi.create(rating, body),
     onSuccess: () => {
-      toast.success("Review submitted! It will appear once approved by our team.");
+      toast.success("Received. An admin reads it before others can see it.");
       onSuccess();
     },
     onError: (err) => {

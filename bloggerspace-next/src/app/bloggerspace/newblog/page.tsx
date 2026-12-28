@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, Suspense } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,12 +16,10 @@ import {
   Pencil,
   Send,
   Eye,
-  Sparkles,
   HardDrive,
   AlertTriangle,
   Cloud,
   CloudOff,
-  Gem,
 } from "lucide-react";
 import {
   Dialog,
@@ -39,6 +37,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { TagsInput } from "@/components/blog/tags-input";
+import { EMPTY_NOTES, notesProblem, SubmissionNotesFields } from "@/components/blog/submission-notes";
 import { BLOG_CATEGORIES } from "@/lib/utils/blogCategories";
 
 const categories = BLOG_CATEGORIES;
@@ -54,7 +53,7 @@ function toSlug(title: string) {
 
 const schema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
-  category: z.string().min(1, "Category is required"),
+  category: z.string("Choose a category").min(1, "Choose a category"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -82,13 +81,11 @@ function NewBlogForm() {
   const [blogStatus, setBlogStatus] = useState<string | null>(null);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [editAuthorName, setEditAuthorName] = useState<string | null>(null);
 
   const [otherCategory, setOtherCategory] = useState("");
-  const [aiUsed, setAiUsed] = useState(false);
-  const [aiRecorded, setAiRecorded] = useState(false);
+  const [notes, setNotes] = useState(EMPTY_NOTES);
 
   const {
     register,
@@ -113,9 +110,9 @@ function NewBlogForm() {
       content,
       category: effectiveCategory,
       tags,
-      aiAssisted: aiUsed || undefined,
+      submissionNotes: notes,
     });
-  }, [user, editId, titleValue, categoryValue, otherCategory, content, tags, aiUsed]);
+  }, [user, editId, titleValue, categoryValue, otherCategory, content, tags, notes]);
 
   // Only DRAFT and AWAITING_AUTHOR are user-editable; everything else (PENDING_REVIEW,
   // UNDER_REVIEW, PUBLISHED, …) means the blog has already moved past the author's hands.
@@ -123,7 +120,7 @@ function NewBlogForm() {
 
   const { autoSaveStatus, lastSavedAt } = useAutoSave(
     autoSaveFn,
-    { title: titleValue, category: categoryValue, otherCategory, tags, content },
+    { title: titleValue, category: categoryValue, otherCategory, tags, content, notes },
     { canSave: !!editId && !!user && !!titleValue && !!categoryValue && isEditable },
   );
 
@@ -172,7 +169,7 @@ function NewBlogForm() {
         setSlug(blog.slug);
         setContent(blog.content);
         setBlogStatus(blog.status ?? null);
-        setAiRecorded(!!blog.contentOrigin);
+        setNotes({ ...EMPTY_NOTES, ...blog.submissionNotes });
         setEditorKey((k) => k + 1);
         const author = blog.authorDetails;
         if (author) {
@@ -183,26 +180,6 @@ function NewBlogForm() {
       .finally(() => setLoadingEdit(false));
   }, [editId, user, setValue]);
 
-  const generateWithAI = async () => {
-    if (!titleValue || titleValue.trim().length < 3) {
-      toast.error("Enter a title (at least 3 characters) before generating.");
-      return;
-    }
-    setIsGenerating(true);
-    try {
-      const res = await blogWriteApi.generateAI(titleValue.trim());
-      setContent(res.data.html);
-      setAiUsed(true);
-      setEditorKey((k) => k + 1);
-      toast.success("AI content generated! Review and edit before submitting.");
-    } catch {
-      toast.error("AI generation failed. Try again.");
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-
   const buildPayload = (data: FormValues) => ({
     slug,
     title: data.title,
@@ -211,7 +188,7 @@ function NewBlogForm() {
     tags,
     userId: user!._id,
     authorEmail: user!.email,
-    aiAssisted: aiUsed || undefined,
+    submissionNotes: notes,
   });
 
   const saveDraft = handleSubmit(async (data) => {
@@ -220,7 +197,7 @@ function NewBlogForm() {
     setIsSavingDraft(true);
     try {
       if (editId) {
-        await blogWriteApi.updateDraft(editId, { slug, title: data.title, content, category: effectiveCategory, tags, aiAssisted: aiUsed || undefined });
+        await blogWriteApi.updateDraft(editId, { slug, title: data.title, content, category: effectiveCategory, tags, submissionNotes: notes });
         toast.success("Changes saved as draft.");
       } else {
         await blogWriteApi.saveDraft(buildPayload(data));
@@ -249,10 +226,16 @@ function NewBlogForm() {
       toast.error("Title is already taken. Please choose a different one.");
       return;
     }
+    const missing = notesProblem(notes);
+    if (missing) {
+      toast.error(missing);
+      document.getElementById("notes-title")?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
     setIsSubmitting(true);
     try {
       if (editId) {
-        await blogWriteApi.update(editId, { slug, title: data.title, content, category: effectiveCategory, tags, aiAssisted: aiUsed || undefined });
+        await blogWriteApi.update(editId, { slug, title: data.title, content, category: effectiveCategory, tags, submissionNotes: notes });
         toast.success("Blog submitted for review.");
       } else {
         await blogWriteApi.create(buildPayload(data));
@@ -264,7 +247,7 @@ function NewBlogForm() {
     } finally {
       setIsSubmitting(false);
     }
-  });
+  }, (problems) => { toast.error(problems.title?.message ?? problems.category?.message ?? "Something is missing."); window.scrollTo({ top: 0, behavior: "smooth" }); });
 
   if (authLoading || loadingEdit) return <EditorSkeleton />;
   if (!user) return null;
@@ -373,25 +356,7 @@ function NewBlogForm() {
 
         {/* Editor */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label>Content</Label>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              // disabled={isGenerating || !titleValue || titleValue.trim().length < 3}
-              disabled={true}
-              onClick={generateWithAI}
-              className="gap-1.5 text-xs h-7"
-            >
-              {isGenerating ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="size-3.5" />
-              )}
-              {isGenerating ? "Generating…" : "Generate with AI"}
-            </Button>
-          </div>
+          <Label>Content</Label>
 
           <TipTapEditor
             key={editorKey}
@@ -422,36 +387,7 @@ function NewBlogForm() {
           </div>
         </div>
 
-        {/* AI declaration */}
-        <label className="flex items-start gap-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={aiUsed || aiRecorded}
-            disabled={aiRecorded || !isEditable}
-            onChange={(e) => setAiUsed(e.target.checked)}
-          />
-          <span>
-            <span className="font-medium text-foreground">I used an AI tool to write part of this article</span>
-            <span className="block text-xs text-muted-foreground">
-              This is allowed. We show readers a short note.{" "}
-              <Link href="/guidelines#ai-policy" className="text-primary underline-offset-4 hover:underline">
-                AI policy
-              </Link>
-            </span>
-          </span>
-        </label>
-
-        {/* Gems reward hint */}
-        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/30 dark:bg-amber-900/10">
-          <Gem className="mt-0.5 size-4 shrink-0 text-amber-500" />
-          <div>
-            <p className="text-sm font-medium text-foreground">Earn gems when your blog goes live</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Submit for review → pass editorial review → admin awards gems to your profile. Gems reflect your contribution to the community.
-            </p>
-          </div>
-        </div>
+        <SubmissionNotesFields value={notes} onChange={setNotes} disabled={!isEditable} />
 
         {/* Read-only notice when blog is past the author's edit window */}
         {editId && !isEditable && (

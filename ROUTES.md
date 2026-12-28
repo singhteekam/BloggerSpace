@@ -43,6 +43,7 @@ they map to each other.
 | `/api/admin/` | `routes/Admin/adminRoute.js` | Admin panel (blogs, users, gems, newsletter, config…) |
 | `/api/community` | `routes/community.js` | Community posts + replies |
 | `/api/reviews` | `routes/reviewsRoute.js` | Site testimonials/reviews |
+| `/api/submissions` | `routes/submissions.js` | A member's own discussions, replies, comments and site review: list, edit, withdraw, report |
 | `/api/autowrite` | `routes/autoWriteBlogs.js` | AI auto-write / auto-publish jobs |
 | `/api/analytics` | `routes/analyticsRoute.js` | Visitor tracking + admin analytics |
 | `/api/notifications` | `routes/notifications.js` | FCM push token register/status |
@@ -96,6 +97,7 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | `/bloggerspace/security` | `app/bloggerspace/security/page.tsx` | 🔑 | `POST /api/users/changepassword` |
 | `/bloggerspace/apply-reviewer` | `app/bloggerspace/apply-reviewer/page.tsx` | 🔑 | `POST /api/reviewer/apply` |
 | `/bloggerspace/community/new` | `app/bloggerspace/community/new/page.tsx` | 🔑 | `POST /api/community/newpost` |
+| `/bloggerspace/submissions` | `app/bloggerspace/submissions/page.tsx` | 🔑 | `GET /api/submissions/mine`, `PATCH /:id`, `POST /:id/withdraw` |
 
 ### 3.4 Reviewer panel (`/reviewer/*`)
 
@@ -126,6 +128,8 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | `/admin/analytics` | `app/admin/analytics/page.tsx` | 🛡️ | `GET /api/analytics/{stats,logs,visitors,visitor/:id}`, `DELETE /api/analytics/{logs,logs/:id,visitor/:id}` |
 | `/admin/redemptions` | `app/admin/redemptions/page.tsx` | 🛡️ | `GET /api/admin/redemptions`, `PATCH /redemptions/:id/{fulfill,reject}` |
 | `/admin/reviews` | `app/admin/reviews/page.tsx` | 🛡️ | `GET /api/reviews/admin`, `PATCH /admin/:id/{approve,reject}`, `DELETE /admin/:id` |
+| `/admin/moderation/[[...section]]` | `app/admin/moderation/[[...section]]/page.tsx` | 🛡️ | `/api/admin/moderation/*`: all, community, comments, reviews, reported, links |
+| `/admin/email-activity` | `app/admin/email-activity/page.tsx` | 🛡️ | `GET /api/admin/moderation/mail`, `POST /mail/:id/retry` |
 | `/admin/savedblogs` | `app/admin/savedblogs/page.tsx` | 🛡️ | `GET /api/admin/savedblogs`, add/remove |
 | `/admin/settings` | `app/admin/settings/page.tsx` | 🛡️ | `GET/PATCH /api/admin/config` |
 | `/admin/profile` | `app/admin/profile/page.tsx` | 🛡️ | `GET /api/admin/profile`, `PATCH /profile/update`, `POST /profile/uploadpicture` |
@@ -160,6 +164,7 @@ These run on the Next.js server (not the Express backend).
 | `interactions.ts` | `/api/blogs` (comments, likes, views) | blog detail page |
 | `community.ts` | `/api/community` | community pages |
 | `reviews.ts` | `/api/reviews` | reviews page + admin reviews |
+| `moderation.ts` | `/api/submissions`, `/api/admin/moderation` | My submissions, moderation inbox, email activity |
 | `reviewer.ts` | `/api/reviewer` | reviewer panel |
 | `admin.ts` | `/api/admin` | all admin pages |
 | `content.ts` · `editorial.ts` | `/api/admin/content` · `/api/admin/editorial` | articles and review · AI studio, overview, authors, site health, publish |
@@ -243,7 +248,7 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | POST | `/api/blogs/isuniquetitle` | isUniqueTitle | 🌐 |
 | GET | `/api/blogs/editblog/:id` | editBlog | 🔑 |
 | PUT | `/api/blogs/editblog/save/:id` | saveEditedBlog | 🔑 |
-| POST | `/api/blogs/:blogSlug/comments` · `/comments/reply` | post comment / reply | 🔑 |
+| POST | `/api/blogs/:blogSlug/comments` · `/comments/reply` | post comment / reply → **202**, waits for an admin (admins publish at once) | 🔑 |
 | GET | `/api/blogs/:blogSlug/comments` | viewBlogComments | 🌐 |
 | POST | `/api/blogs/:blogSlug/comments/:commentId/like` | toggleCommentLike | 🔑 |
 | POST | `/api/blogs/:blogSlug/comments/:commentId/replies/:replyId/like` | toggleReplyLike | 🔑 |
@@ -394,9 +399,9 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 |---|---|---|---|
 | GET | `/api/community/communityposts` | getAllCommunityPosts | 🌐 |
 | GET | `/api/community/sitemap` | getCommunityPostsForSitemap | 🌐 |
-| POST | `/api/community/newpost` | createCommunityPost | 🔑 |
+| POST | `/api/community/newpost` | createCommunityPost → **202**, waits for an admin | 🔑 |
 | GET | `/api/community/post/:communityPostSlug` | getCommunityPost | 🌐 |
-| POST | `/api/community/:communityPostId/addreply` | addReplyToCommunityPost | 🔑 |
+| POST | `/api/community/:communityPostId/addreply` | addReplyToCommunityPost → **202**, waits for an admin | 🔑 |
 
 ### 6.6 `/api/reviews` — `routes/reviewsRoute.js`
 
@@ -404,10 +409,28 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 |---|---|---|---|
 | GET | `/api/reviews/approved` | getApprovedReviews | 🌐 |
 | GET | `/api/reviews/me` | getMyReview | 🔑 |
-| POST | `/api/reviews/` | createReview | 🔑 |
+| POST | `/api/reviews/` | createReview → waits for an admin | 🔑 |
 | GET | `/api/reviews/admin` | listAdminReviews | 🛡️ |
 | PATCH | `/api/reviews/admin/:id/{approve,reject}` | approve/rejectReview | 🛡️ |
 | DELETE | `/api/reviews/admin/:id` | deleteReview | 🛡️ |
+
+#### 6.6.1 `/api/submissions` — `routes/submissions.js` (all 🔑, own texts only)
+| Method | Path | Handler |
+|---|---|---|
+| GET | `/mine?page=` | mine |
+| PATCH | `/:id` | edit: a new revision waits, the approved text stays public. Needs the current `revision` |
+| POST | `/:id/withdraw` | withdraw |
+| POST | `/open` | gives an older public text its record, so its author can edit it |
+| POST | `/report` | report somebody else's public text |
+
+#### 6.6.2 `/api/admin/moderation` — `routes/Admin/moderationRoute.js` (all 🛡️)
+| Method | Path | Handler |
+|---|---|---|
+| GET | `/?view=&kind=&q=&page=` · `/counts` · `/:id` | inbox list (20 a page), numbers, one text with its history |
+| POST | `/:id/decide` | `{action: approve\|reject\|changes\|hide\|restore\|dismiss, revision, note}`. 409 for an old revision, 423 while publishing is locked |
+| POST | `/hide` | hide a public text from the page it is on |
+| GET | `/scan` | looks for outside links and spam words in what is public. Opens no link, changes nothing |
+| GET · POST | `/mail` · `/mail/:id/retry` | notification emails and their failures |
 
 ### 6.7 `/api/analytics` — `routes/analyticsRoute.js`
 

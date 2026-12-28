@@ -1,13 +1,16 @@
 "use client";
 
 import { useState, useRef } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { MessageSquare, Clock, Send, Loader2, ArrowLeft, Trash2 } from "lucide-react";
+import { MessageSquare, Clock, Send, Loader2, ArrowLeft, EyeOff, Flag, Pencil } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { communityApi, type CommunityPost, type CommunityReply } from "@/lib/api/community";
-import { adminApi } from "@/lib/api/admin";
+import { moderationApi, submissionsApi, type Target } from "@/lib/api/moderation";
+import { useEditOwn } from "@/hooks/use-own-text";
+import { ReasonDialog, type ReasonRequest } from "@/components/ui/reason-dialog";
+import { textToHtml } from "@/lib/utils/plain-html";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -43,12 +46,10 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
     if (!text) return;
     setSubmitting(true);
     try {
-      await communityApi.addReply(communityPostId, user._id, {
-        communityPostContent: text,
-      });
-      toast.success("Reply posted!");
+      const { data } = await communityApi.addReply(communityPostId, user._id, { communityPostContent: textToHtml(text) });
       setReplyText("");
-      await fetchPost();
+      if (data.published) await fetchPost();
+      else toast.success("Received. An admin reads it before others can see it.");
     } catch (err) {
       toast.error(
         isAxiosError(err)
@@ -60,23 +61,16 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
     }
   };
 
-  // Admin-only inline reply moderation (optimistic remove, revert on failure).
-  const deleteReply = async (replyId: string) => {
-    if (!user) return;
-    if (!window.confirm("Delete this reply? This cannot be undone.")) return;
-    const prev = post;
-    setPost({
-      ...post,
-      communityPostComments: post.communityPostComments.filter((r) => r._id !== replyId),
-    });
-    try {
-      await adminApi.deleteComment(post._id, replyId, user._id);
-      toast.success("Reply deleted.");
-    } catch {
-      setPost(prev);
-      toast.error("Failed to delete reply.");
-    }
+  const [ask, setAsk] = useState<ReasonRequest | null>(null);
+  const editOwn = useEditOwn();
+  const act = (what: "report" | "hide" | "edit", target: Target) => {
+    if (what === "edit") return void editOwn(target);
+    if (!user) { toast.error("Sign in to report something."); return; }
+    setAsk(what === "report"
+      ? { title: "Report this text", hint: "An admin will look at it. The author does not see who reported it.", action: "Report", done: "Thank you. An admin will look at it.", run: (reason) => submissionsApi.report(target, reason) }
+      : { title: "Hide this text", hint: "Readers no longer see it. The author gets your reason by email.", action: "Hide", danger: true, done: "Hidden.", run: async (reason) => { await moderationApi.hide(target, reason); if (target.kind === "reply") await fetchPost(); } });
   };
+  const actions = (userName: string | undefined, target: Target) => <Actions own={!!userName && userName === user?.userName} known={!!userName} isAdmin={isAdmin} act={(what) => act(what, target)} />;
 
   const authorName =
     post.communityPostAuthor?.fullName ??
@@ -123,6 +117,7 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
             {formatDate(post.lastUpdatedAt || post.createdAt!)}
           </span>
         )}
+        {actions(post.communityPostAuthor?.userName, { kind: "post", itemId: post._id })}
       </div>
 
       {/* Post content */}
@@ -150,7 +145,7 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
         ) : (
           <div className="space-y-6">
             {post.communityPostComments.map((reply) => (
-              <ReplyCard key={reply._id} reply={reply} isAdmin={isAdmin} onDelete={deleteReply} />
+              <ReplyCard key={reply._id} reply={reply} actions={actions(reply.replyCommunityPostAuthor?.userName, { kind: "reply", itemId: reply._id, container: post._id })} />
             ))}
           </div>
         )}
@@ -179,7 +174,8 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
             to post a reply.
           </p>
         )}
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">An admin reads replies before they appear.</p>
           <Button
             size="sm"
             onClick={handleReply}
@@ -190,23 +186,22 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
             ) : (
               <Send className="size-3.5" />
             )}
-            Post reply
+            Send reply
           </Button>
         </div>
       </div>
+      <ReasonDialog request={ask} onClose={() => setAsk(null)} />
     </main>
   );
 }
 
-function ReplyCard({
-  reply,
-  isAdmin,
-  onDelete,
-}: {
-  reply: CommunityReply;
-  isAdmin?: boolean;
-  onDelete?: (replyId: string) => void;
-}) {
+function Actions({ own, known, isAdmin, act }: { own: boolean; known: boolean; isAdmin: boolean; act: (what: "report" | "hide" | "edit") => void }) {
+  if (!known) return null; // written by the site or by a deleted member
+  const [what, label, Icon] = isAdmin ? (["hide", "Hide", EyeOff] as const) : own ? (["edit", "Edit", Pencil] as const) : (["report", "Report", Flag] as const);
+  return <button type="button" onClick={() => act(what)} className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"><Icon className="size-3" />{label}</button>;
+}
+
+function ReplyCard({ reply, actions }: { reply: CommunityReply; actions: React.ReactNode }) {
   const authorName =
     reply.replyCommunityPostAuthor?.fullName ??
     reply.replyCommunityPostAuthor?.userName ??
@@ -235,17 +230,7 @@ function ReplyCard({
               {formatDate(reply.createdAt)}
             </span>
           )}
-          {isAdmin && onDelete && (
-            <button
-              onClick={() => onDelete(reply._id)}
-              className="ml-auto inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-destructive transition-colors"
-              aria-label="Delete reply (admin)"
-              title="Delete reply"
-            >
-              <Trash2 className="size-3" />
-              Delete
-            </button>
-          )}
+          <span className="ml-auto">{actions}</span>
         </div>
         <div
           className="mt-1 prose prose-sm max-w-none dark:prose-invert text-foreground/90"

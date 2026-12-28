@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const authenticate = require("../middlewares/authenticate");
+const { submissionLimiter } = require("../middlewares/rateLimit");
 
 const {
   viewBlogRoute,
@@ -96,9 +97,9 @@ router.get("/editblog/:id", authenticate, editBlog);
 
 router.put("/editblog/save/:id", authenticate, saveEditedBlog);
 
-router.post("/:blogSlug/comments", authenticate, postNewBlogComment);
+router.post("/:blogSlug/comments", authenticate, submissionLimiter, postNewBlogComment);
 
-router.post("/:blogSlug/comments/reply", authenticate, postNewBlogReplyComment);
+router.post("/:blogSlug/comments/reply", authenticate, submissionLimiter, postNewBlogReplyComment);
 
 // Get comments of a blog
 router.get("/:blogSlug/comments", viewBlogComments);

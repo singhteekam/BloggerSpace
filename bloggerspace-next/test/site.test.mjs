@@ -132,8 +132,9 @@ test("ads.txt is served as text with our publisher", async () => {
 });
 
 test("the ad script loads once on content pages and nowhere else", async () => {
-  for (const path of ["/", "/blogs", "/blogs/published-1", "/adminblogs"]) assert.equal(adScripts(await html(path)), 1, path);
-  for (const path of ["/login", "/signup", "/forgotpassword", "/contact", "/privacypolicy", "/admin/login", "/admin/dashboard",
+  for (const path of ["/", "/blogs/published-1"]) assert.equal(adScripts(await html(path)), 1, path);
+  // Lists of links have nothing to read of their own, so they carry no ads either.
+  for (const path of ["/blogs", "/adminblogs", "/login", "/signup", "/forgotpassword", "/contact", "/privacypolicy", "/admin/login", "/admin/dashboard",
     "/bloggerspace/profile", "/reviewer/dashboard", "/community", "/blogs?q=zzzz", "/no-such-page"]) {
     assert.equal(adScripts(await html(path)), 0, path);
   }

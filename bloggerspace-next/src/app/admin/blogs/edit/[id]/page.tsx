@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, use, useCallback } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -26,7 +26,9 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
+import { SubmissionNotesView } from "@/components/blog/submission-notes";
 import { TagsInput } from "@/components/blog/tags-input";
+import type { SubmissionNotes } from "@/types/blog";
 import { BLOG_CATEGORIES } from "@/lib/utils/blogCategories";
 
 const categories = BLOG_CATEGORIES;
@@ -50,6 +52,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
   const [category, setCategory] = useState("");
   const [otherCategory, setOtherCategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [notes, setNotes] = useState<Partial<SubmissionNotes>>();
   const [content, setContent] = useState("");
   const [editorKey, setEditorKey] = useState(0);
   const [slug, setSlug] = useState("");
@@ -94,6 +97,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
           setOtherCategory(b.category);
         }
         setTags(b.tags ?? []);
+        setNotes(b.submissionNotes);
         setContent(b.content);
         setSlug(b.slug);
         setBlogStatus(b.status ?? "");
@@ -500,6 +504,8 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
               <TagsInput tags={tags} setTags={setTags} />
             </div>
           </div>
+
+          <SubmissionNotesView notes={notes} />
 
           {/* Editor */}
           <div className="space-y-1.5">

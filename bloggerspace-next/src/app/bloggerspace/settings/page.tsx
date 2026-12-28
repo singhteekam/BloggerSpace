@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -15,6 +15,7 @@ import {
   Mail,
   Trash2,
   BookOpen,
+  MessageSquare,
 } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -55,6 +56,15 @@ export default function SettingsPage() {
 
   const newsletterMutation = useMutation({
     mutationFn: (optIn: boolean) => userApi.setNewsletterOptIn(optIn),
+    onSuccess: (res) => {
+      toast.success(res.data.message);
+      qc.invalidateQueries({ queryKey: ["userinfo"] });
+    },
+    onError: () => toast.error("Couldn't update preference. Try again."),
+  });
+
+  const discussionMutation = useMutation({
+    mutationFn: (on: boolean) => userApi.setDiscussionEmails(on),
     onSuccess: (res) => {
       toast.success(res.data.message);
       qc.invalidateQueries({ queryKey: ["userinfo"] });
@@ -224,6 +234,19 @@ export default function SettingsPage() {
                 />
               </button>
             </div>
+          </div>
+
+          <div className="flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><MessageSquare className="size-4" /></span>
+              <div>
+                <p id="discussion-emails" className="text-sm font-medium text-foreground">Comments and replies</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">An email when somebody answers on your blog, comment or discussion. Decisions about your own texts are always sent.</p>
+              </div>
+            </div>
+            <button type="button" role="switch" aria-labelledby="discussion-emails" aria-checked={profile?.discussionEmails !== false} disabled={!profile || discussionMutation.isPending} onClick={() => discussionMutation.mutate(profile?.discussionEmails === false)} className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${profile?.discussionEmails !== false ? "bg-primary" : "bg-muted-foreground/30"}`}>
+              <span className={`inline-block size-4 transform rounded-full bg-white transition-transform ${profile?.discussionEmails !== false ? "translate-x-6" : "translate-x-1"}`} />
+            </button>
           </div>
 
           <PushNotificationToggle />

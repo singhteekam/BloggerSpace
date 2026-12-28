@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, use } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { useAutoSave } from "@/hooks/use-autosave";
 import { reviewerApi, type ReviewerBlogDetail, type FeedbackEntry } from "@/lib/api/reviewer";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
 import { SlugAvailability } from "@/components/blog/title-availability";
+import { SubmissionNotesView } from "@/components/blog/submission-notes";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -369,6 +370,8 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
               </Dialog.Portal>
             </Dialog.Root>
           </div>
+
+          <SubmissionNotesView notes={blog.submissionNotes} />
 
           {/* Previous feedback */}
           {blog.feedbackToAuthor?.length > 0 && (

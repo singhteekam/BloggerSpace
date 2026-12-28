@@ -57,6 +57,8 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
    cannot publish and has no credentials of ours. Never add an API-key path. Work runs in batches (`server/services/editorialScheduler.js`).
    Every subject is welcome: never add a rule or text that favours technical blogs. Tabs change with `history.pushState`, not the router.
    ARCHITECTURE.md §4.9.2; running it and cost rules: docs/EDITORIAL-OPERATIONS.md.
+   **Member texts wait for an admin** (`server/services/moderation.js`): comments, replies, discussions, site reviews and every edit of them. The waiting text is only in
+   `Submission`. Never write a member's text straight into `Blog.comments`, `communities` or `reviews`. ARCHITECTURE.md §4.9.3.
 9. **Public API responses are an allow-list** (`server/utils/publicBlog.js`). Never `res.json()` a
    populated user or a raw blog from a public route.
 10. **404 vs 5xx, and no `loading.tsx`** above pages that can 404. AdSense script only through

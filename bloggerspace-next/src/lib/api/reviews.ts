@@ -60,7 +60,7 @@ export const reviewsApi = {
     api.get<MyReviewResponse>("/api/reviews/me"),
 
   create: (rating: number, body: string) =>
-    api.post<{ message: string; review: Review }>("/api/reviews", { rating, body }),
+    api.post<{ message: string }>("/api/reviews", { rating, body }),
 };
 
 // ── Admin API ────────────────────────────────────────────────────────────────

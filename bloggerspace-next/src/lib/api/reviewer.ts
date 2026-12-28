@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { SubmissionNotes } from "@/types/blog";
 
 export type ReviewedBlogEntry = {
   BlogObjectId: string;
@@ -58,6 +59,7 @@ export type ReviewerBlogItem = {
 
 export type ReviewerBlogDetail = ReviewerBlogItem & {
   content: string;
+  submissionNotes?: Partial<SubmissionNotes>;
 };
 
 export type SaveEditsPayload = {

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ProtectedImage } from "@/components/ui/protected-image";
 import { Globe, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";

@@ -1,7 +1,7 @@
 "use client";
 
 import { use } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { AdminOnly, Bars, EditorialBadge, ErrorBox, num, Page, Panel, Stats } from "@/components/admin/kit";

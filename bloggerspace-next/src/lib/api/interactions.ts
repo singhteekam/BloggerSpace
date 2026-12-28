@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { Receipt } from "./moderation";
 
 export type CommentReply = {
   _id: string;
@@ -52,10 +53,10 @@ export const interactionsApi = {
   // userId must be in BOTH body (controller reads req.body.userId) AND
   // query params (authenticate middleware reads req.query.userId)
   postComment: (slug: string, userId: string, content: string) =>
-    api.post<CommentItem[]>(`/api/blogs/${slug}/comments`, { content, userId }, { params: { userId } }),
+    api.post<Receipt>(`/api/blogs/${slug}/comments`, { content, userId }, { params: { userId } }),
 
   postReply: (slug: string, userId: string, repliedToCommentId: string, replyCommentContent: string) =>
-    api.post<CommentItem[]>(`/api/blogs/${slug}/comments/reply`, { repliedToCommentId, replyCommentContent }, { params: { userId } }),
+    api.post<Receipt>(`/api/blogs/${slug}/comments/reply`, { repliedToCommentId, replyCommentContent }, { params: { userId } }),
 
   toggleCommentLike: (slug: string, commentId: string, userId: string) =>
     api.post<{ liked: boolean; likeCount: number }>(`/api/blogs/${slug}/comments/${commentId}/like`, {}, { params: { userId } }),

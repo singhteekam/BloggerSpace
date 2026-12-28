@@ -6,7 +6,6 @@ import { BlogCard } from "@/components/blog/blog-card";
 import { BlogSearch } from "@/components/blog/blog-search";
 import { CategoryTabs } from "@/components/blog/category-tabs";
 import { Pagination } from "@/components/blog/pagination";
-import { AdSenseScript } from "@/components/ads/adsense-script";
 import {
   fetchBlogs,
   fetchFilteredBlogs,
@@ -48,7 +47,6 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     // Every page is its own canonical: pointing page 2 at page 1 hides the
     // articles that are only linked from page 2.
     path: params ? `/blogs?${params}` : "/blogs",
-    keywords: ["browse blogs", "latest blog posts", "blogs by category", "blogs by topic"],
   });
 
   // Search and filter views re-list the same articles. They stay crawlable
@@ -150,7 +148,6 @@ export default async function BlogsPage({ searchParams }: Props) {
       {/* Results */}
       {blogs.length > 0 ? (
         <>
-          <AdSenseScript />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {blogs.map((blog) => (
               <BlogCard key={String(blog._id)} blog={blog} />

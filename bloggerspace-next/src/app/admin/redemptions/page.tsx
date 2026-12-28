@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/utils/html";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 
 type StatusFilter = "PENDING" | "FULFILLED" | "REJECTED";
 
