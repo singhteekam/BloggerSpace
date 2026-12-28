@@ -160,7 +160,7 @@ function EarningsPotentialCard() {
         Turn writing into real rewards
       </h3>
       <p className="mb-5 text-xs leading-5 text-muted-foreground">
-        Active contributors earn gems every time a post publishes or a review goes live. Cash out for gift cards anytime.
+        Active contributors earn gems every time a post publishes or a review goes live. You can ask to exchange them for a gift card.
       </p>
 
       {/* Gem earning breakdown */}

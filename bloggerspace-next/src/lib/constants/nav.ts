@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
   Compass,
+  Info,
   Pencil,
   Users,
   Bookmark,
@@ -28,8 +29,9 @@ export type NavItem = {
 };
 
 export const primaryNav: NavItem[] = [
-  { title: "Browse", href: "/blogs", icon: Compass, description: "Discover blogs from the community" },
+  { title: "Articles", href: "/blogs", icon: Compass, description: "All articles, by topic" },
   { title: "Community", href: "/community", icon: Users, description: "Discussions & posts" },
+  { title: "About", href: "/about", icon: Info, description: "Who runs the site and how it works" },
   { title: "Write", href: "/bloggerspace/newblog", icon: Pencil, description: "Start a new blog", authRequired: true },
 ];
 
@@ -71,20 +73,14 @@ export const adminMenuNav: NavItem[] = [
   { title: "Change Password", href: "/admin/changepassword", icon: Lock },
 ];
 
-export const footerNav = {
-  product: [
-    { title: "Browse blogs", href: "/blogs" },
-    { title: "Community", href: "/community" },
-  ],
-  company: [
-    { title: "About", href: "/about" },
-    { title: "About the developer", href: "/aboutdeveloper" },
-    { title: "Editorial guidelines", href: "/guidelines" },
-    { title: "AI policy", href: "/guidelines#ai-policy" },
-    { title: "Contact", href: "/contact" },
-  ],
-  legal: [
-    { title: "Privacy Policy", href: "/privacypolicy" },
-    { title: "Terms & Conditions", href: "/termsandconditions" },
-  ],
-} as const;
+export const footerNav = [
+  { title: "Articles", href: "/blogs" },
+  { title: "Community", href: "/community" },
+  { title: "About", href: "/about" },
+  { title: "Who runs the site", href: "/aboutdeveloper" },
+  { title: "Editorial guidelines", href: "/guidelines" },
+  { title: "AI policy", href: "/guidelines#ai-policy" },
+  { title: "Contact", href: "/contact" },
+  { title: "Privacy Policy", href: "/privacypolicy" },
+  { title: "Terms & Conditions", href: "/termsandconditions" },
+] as const;

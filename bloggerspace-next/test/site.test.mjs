@@ -116,6 +116,16 @@ test("listing pages link to each other and to articles", async () => {
   assert.match(await html("/"), /<a[^>]+href="\/blogs\/published-1"/);
 });
 
+test("the homepage is for readers; rewards have a page for members without ads", async () => {
+  const main = (await html("/")).match(/<main>[\s\S]*<\/main>/)[0];
+  for (const heading of ["Latest", "Most read", "Topics"]) assert.match(main, new RegExp(`<h2[^>]*>${heading}</h2>`), heading);
+  assert.doesNotMatch(main, /gems|gift card|apply-reviewer|Tech stack/i);
+  const gems = await html("/gems");
+  assert.match(gems, /name="robots" content="noindex/);
+  assert.equal(adScripts(gems), 0);
+  assert.match(await html("/about"), /href="\/gems"/);
+});
+
 test("the sitemap lists public content only", async () => {
   const xml = await html("/sitemap.xml");
   for (const path of ["/blogs/published-1", "/blogs/published-8", "/contact", "/user/testauthor", "/community/123456/a-question"]) {

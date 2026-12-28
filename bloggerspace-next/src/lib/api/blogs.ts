@@ -29,6 +29,11 @@ export function fetchBlogs(page = 1): Promise<BlogListResponse> {
   );
 }
 
+/** The 50 newest articles, enough for every list on the homepage. Shares the index cache. */
+export function fetchHomeBlogs(): Promise<BlogListResponse> {
+  return getOrThrow<BlogListResponse>("/api/blogs/allblogs?page=1&limit=50", INDEX_CACHE);
+}
+
 /**
  * Unified filtered listing — handles search, tag, and category filtering through
  * the fetchallblogs endpoint which supports all three + pagination.

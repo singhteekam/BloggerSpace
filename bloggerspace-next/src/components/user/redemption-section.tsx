@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { isAxiosError } from "axios";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import {
   Gift, Loader2, AlertCircle, CheckCircle2, XCircle, Clock,
@@ -78,7 +79,8 @@ export function RedemptionSection({ gemsBalance }: { gemsBalance: number }) {
             <p className="mt-0.5 text-xs text-muted-foreground">
               {cfg
                 ? <>Convert your gems into Amazon Pay or Flipkart gift cards. <b>{minGems}</b> gem{minGems === 1 ? "" : "s"} = <b>₹{((minGems * cfg.gemValuePaise) / 100).toFixed(2)}</b></>
-                : "Loading rate…"}
+                : "Loading rate…"}{" "}
+              <Link href="/gems" className="text-primary underline underline-offset-4">How gems work</Link>
             </p>
           </div>
         </div>

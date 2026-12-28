@@ -7,6 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { ScrollReveal } from "@/components/animated/scroll-reveal";
 import { FadeIn } from "@/components/animated/fade-in";
 import { Logo } from "@/components/brand/logo";
+import { WhatYouCanDoSection } from "@/app/_sections/what-you-can-do-section";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
@@ -184,6 +185,12 @@ export default function AboutPage() {
       </section>
 
       <Separator />
+
+      <WhatYouCanDoSection />
+      <p className="bg-muted/30 px-6 pb-16 text-center text-sm text-muted-foreground">
+        Writers and reviewers also earn gems.{" "}
+        <Link href="/gems" className="text-primary underline underline-offset-4">How gems and scores work</Link>
+      </p>
 
       {/* CTA */}
       <section className="mx-auto max-w-4xl px-6 py-16 text-center sm:py-20">

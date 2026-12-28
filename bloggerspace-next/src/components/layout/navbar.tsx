@@ -86,7 +86,7 @@ export function Navbar() {
         {/* Desktop nav links */}
         <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
           {primaryNav
-            .filter((item) => !item.authRequired || isRegularUser)
+            .filter((item) => !item.authRequired) // writing has its own button on the right
             .map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
@@ -212,9 +212,9 @@ export function Navbar() {
               )}
 
               <nav className="mt-3 flex flex-1 flex-col gap-1 overflow-y-auto min-h-0" aria-label="Mobile navigation">
-                {/* Primary nav — hide Write for non-users */}
+                {/* Write: members only, visitors have the button at the bottom */}
                 {primaryNav
-                  .filter((item) => isRegularUser || item.href !== "/bloggerspace/newblog")
+                  .filter((item) => !item.authRequired || (user && isRegularUser))
                   .map((item) => {
                     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
                     return (

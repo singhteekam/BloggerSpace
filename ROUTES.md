@@ -60,7 +60,8 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 
 | URL | Page file | Auth | Primary backend calls |
 |---|---|---|---|
-| `/` | `app/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/recommended`, `GET /api/community/communityposts` |
+| `/` | `app/page.tsx` | 🌐 | one `GET /api/blogs/allblogs?limit=50` for every list; `/recommended` for signed-in members only. Editor's picks: `lib/constants/editors-picks.ts` |
+| `/gems` | `app/gems/page.tsx` | 🌐 | static content for members, noindex, no ads |
 | `/[slug]` | `app/[slug]/page.tsx` | 🌐 | Old article address: `308` to `/blogs/[slug]` if that article is public, else `404` |
 | `/blogs` | `app/blogs/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/tags`, `/searchblogs/:query` |
 | `/blogs/[slug]` | `app/blogs/[slug]/page.tsx` | 🌐 | `GET /api/blogs/:blogSlug`, `/:blogId/related`, comments + likes, `PATCH /api/blogs/updateblogviews` |
@@ -510,7 +511,7 @@ follow/review, purging the affected page. A new rollout clears the CDN at once.
 | Route | Render | Window | Notes |
 |---|---|---|---|
 | `/blogs/[slug]` | ISR | 5 min (data) | primary SEO surface ; edits purge on-demand |
-| `/` (home) | **dynamic** | 5 min (data) | latest articles + counts; refreshed by the `blog-index` tag when an article changes; recommended is client-rendered |
+| `/` (home) | **dynamic** | 5 min (data) | all lists; refreshed by the `blog-index` tag when an article changes; recommended is client-rendered |
 | `opengraph-image` (per blog) | ISR | **7d** | cached, served from CDN (was dynamic → regenerated per crawl) |
 | `/user/[username]` | ISR (fetch) | 5 min | first page; follow/edit purge on-demand |
 | `sitemap.xml` | **dynamic** | 5 min (data) | 5xx during a backend outage, never an empty list — **this is the live sitemap** Google crawls |

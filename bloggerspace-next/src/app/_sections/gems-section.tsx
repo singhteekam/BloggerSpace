@@ -25,11 +25,11 @@ export function GemsSection() {
             <Gem className="size-3.5 text-primary" />
             Gems &amp; Rewards
           </Badge>
-          <h2 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
-            Contribute. Score. Redeem.
-          </h2>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+            How gems and scores work
+          </h1>
           <p className="mx-auto mt-4 max-w-xl text-balance text-muted-foreground">
-            Every quality contribution is rewarded — gems for your work, public scores for your reputation, and real-world rewards when you&apos;re ready to cash out.
+            Published articles and finished reviews earn gems. Your scores appear on your public profile. You can ask to exchange gems for a gift card.
           </p>
         </ScrollReveal>
 
@@ -143,10 +143,10 @@ export function GemsSection() {
             </div>
             <div className="flex-1 text-center sm:text-left">
               <h3 className="font-serif text-lg font-semibold text-foreground">
-                Redeem gems for real rewards
+                Exchange gems for a gift card
               </h3>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Accumulated enough gems? Exchange them for <strong>Amazon Pay</strong> or <strong>Flipkart gift cards</strong> directly from your profile — no third-party apps, no waiting.
+                Ask for an <strong>Amazon Pay</strong> or <strong>Flipkart gift card</strong> from your profile. An admin checks each request before sending it.
               </p>
             </div>
             <AuthCtaButton
