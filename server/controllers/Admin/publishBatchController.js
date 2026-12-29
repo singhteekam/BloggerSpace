@@ -69,7 +69,7 @@ async function inspect(blog, revision, { rows, chosenSlugs }) {
   if (dead.length) warnings.push(`Links to blogs that are not public: ${dead.slice(0, 4).join(", ")}`);
   const me = rows.find((r) => r._id === String(blog._id));
   const twins = (me?.similar ?? []).filter((x) => open.has(x.slug));
-  if (twins.length) warnings.push(`Similar public article: ${twins.slice(0, 3).map((x) => x.title).join(", ")}`);
+  if (twins.length) warnings.push(`Similar public blog: ${twins.slice(0, 3).map((x) => x.title).join(", ")}`);
   for (const c of revision.ai?.concerns ?? []) warnings.push(`Open question from the draft: ${c}`);
   if (blog.archive?.redirectTo) warnings.push(`The redirect to ${blog.archive.redirectTo} ends, and the blog answers at its own address again.`);
   return { errors, warnings, words: s.words };

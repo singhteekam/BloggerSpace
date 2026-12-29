@@ -89,3 +89,12 @@ test("staff screens still get the author email but never credentials", async () 
     assert.ok(!res.text.includes(SECRET.hash) && !res.text.includes(SECRET.token), url);
   }
 });
+
+test("related blogs: never the same one twice, never the blog itself", async () => {
+  s.blog({ slug: "same-category", title: "Another live post" });
+  for (let i = 0; i < 4; i++) s.blog({ slug: `filler-${i}`, title: `Zzz ${i}`, category: "Travel", tags: ["x"] });
+  const slugs = (await api.call("GET", `/api/blogs/${live.blogId}/related`)).json.blogs.map((b) => b.slug);
+  assert.equal(slugs.length, 4);
+  assert.equal(new Set(slugs).size, 4, slugs.join());
+  assert.ok(!slugs.includes("live-post"));
+});

@@ -4,8 +4,10 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 import { FileText, Search } from "lucide-react";
 import { BlogCard } from "@/components/blog/blog-card";
 import { BlogSearch } from "@/components/blog/blog-search";
+import { CategoryTiles } from "@/components/blog/category-tiles";
 import { CategoryTabs } from "@/components/blog/category-tabs";
 import { Pagination } from "@/components/blog/pagination";
+import { summarise } from "@/lib/blogs/summary";
 import {
   fetchBlogs,
   fetchFilteredBlogs,
@@ -41,16 +43,16 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   }).toString();
 
   const base = pageMetadata({
-    title: page > 1 ? `Browse Articles – Page ${page}` : "Browse Articles",
+    title: page > 1 ? `Browse Blogs – Page ${page}` : "Browse Blogs",
     description:
-      "Browse articles on BloggerSpace by Teekam Singh and its community of writers. Search, or filter by category and tag.",
+      "Browse blogs on BloggerSpace by Teekam Singh and its community of writers. Search, or filter by category and tag.",
     // Every page is its own canonical: pointing page 2 at page 1 hides the
-    // articles that are only linked from page 2.
+    // blogs that are only linked from page 2.
     path: params ? `/blogs?${params}` : "/blogs",
   });
 
-  // Search and filter views re-list the same articles. They stay crawlable
-  // (follow) so the articles are found, but are not separate search results.
+  // Search and filter views re-list the same blogs. They stay crawlable
+  // (follow) so the blogs are found, but are not separate search results.
   return isFiltered ? { ...base, robots: { index: false, follow: true } } : base;
 }
 
@@ -63,7 +65,7 @@ export default async function BlogsPage({ searchParams }: Props) {
   const selectedTags = splitList(tag);
   const search = q?.trim();
 
-  // A failed listing request throws: an outage must not look like "no articles".
+  // A failed listing request throws: an outage must not look like "no blogs".
   const [categories, tags, { blogs, total, pages: totalPages }] = await Promise.all([
     fetchDistinctCategories(),
     fetchDistinctTags(),
@@ -78,7 +80,7 @@ export default async function BlogsPage({ searchParams }: Props) {
   ]);
 
   if (blogs.length === 0) {
-    // Past the last page, or a category/tag that no public article uses.
+    // Past the last page, or a category/tag that no public blog uses.
     // An empty text search or filter combination is a normal answer, not a 404.
     const unknown = (selected: string[], known: string[]) =>
       known.length > 0 &&
@@ -87,19 +89,23 @@ export default async function BlogsPage({ searchParams }: Props) {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
+    <main className="mx-auto max-w-6xl px-4 py-9 sm:px-6 sm:py-12">
       {/* Header */}
-      <div className="mb-8">
+      <div className="mb-6">
         <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
-          Browse blogs
+          Browse Blogs
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Articles from BloggerSpace and its community. Search, or pick a category or tag.
-        </p>
+        <p className="mt-2 text-muted-foreground">Guides, stories and ideas by Teekam Singh and community writers.</p>
       </div>
 
+      {categories.length > 0 && (
+        <section id="categories" aria-label="Categories" className="mb-8 scroll-mt-24">
+          <CategoryTiles categories={categories.map((name) => ({ name }))} active={selectedCategories} />
+        </section>
+      )}
+
       {/* Filters */}
-      <div className="mb-6 flex flex-col gap-4">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <BlogSearch
           initialValue={q ?? ""}
           preservedParams={new URLSearchParams({ ...(category && { category }), ...(tag && { tag }) }).toString()}
@@ -140,7 +146,7 @@ export default async function BlogsPage({ searchParams }: Props) {
             {selectedTags.length > 0 && (
               <>tagged <span className="font-medium text-foreground">{selectedTags.map((t) => `#${t}`).join(", ")}</span></>
             )}
-            {total > 0 && <> — {total} post{total !== 1 ? "s" : ""}</>}
+            {total > 0 && <> — {total} blog{total !== 1 ? "s" : ""}</>}
           </p>
         </div>
       )}
@@ -148,9 +154,9 @@ export default async function BlogsPage({ searchParams }: Props) {
       {/* Results */}
       {blogs.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {blogs.map((blog) => (
-              <BlogCard key={String(blog._id)} blog={blog} />
+              <BlogCard key={String(blog._id)} blog={summarise(blog, { intro: 130 })} views />
             ))}
           </div>
 
@@ -186,15 +192,15 @@ function EmptyState({
       <div className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <FileText className="size-6" />
       </div>
-      <h2 className="font-serif text-xl font-semibold">No posts found</h2>
+      <h2 className="font-serif text-xl font-semibold">No blogs found</h2>
       <p className="max-w-sm text-sm text-muted-foreground">
         {query
           ? `No results for "${query}". Try a different search term.`
           : tags.length
-            ? `No published posts tagged ${tags.map((t) => `"#${t}"`).join(", ")} yet.`
+            ? `No published blogs tagged ${tags.map((t) => `"#${t}"`).join(", ")} yet.`
             : categories.length
-              ? `No published posts in ${categories.map((c) => `"${c}"`).join(", ")} yet.`
-              : "No published posts yet. Be the first to write one!"}
+              ? `No published blogs in ${categories.map((c) => `"${c}"`).join(", ")} yet.`
+              : "No published blogs yet. Be the first to write one!"}
       </p>
     </div>
   );

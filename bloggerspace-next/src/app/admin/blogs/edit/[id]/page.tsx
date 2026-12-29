@@ -1,14 +1,13 @@
 "use client";
 
-import { useState, useEffect, use, useCallback } from "react";
+import { useState, useEffect, useMemo, use, useCallback } from "react";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Loader2, Save, X,
-  Cloud, CloudOff, Eye, CheckCheck, FileMinus, Star, Gem, User, Pencil, Plus,
-  HardDrive, AlertTriangle,
+  ArrowLeft, Loader2, Save,
+  CheckCheck, FileMinus, Star, Gem, User, Pencil, Plus,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
@@ -17,8 +16,9 @@ import { isApprovalNoteReady, MIN_APPROVAL_NOTE } from "@/components/admin/ai-ap
 import { adminApi, type GemsInfo, type ReviewHistoryEntry } from "@/lib/api/admin";
 import { GemsDialog } from "@/components/admin/gems-dialog";
 import { ReviewHistoryTimeline } from "@/components/admin/review-history-timeline";
-import { useAutoSave } from "@/hooks/use-autosave";
+import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
+import { DraftRecovery } from "@/components/editor/draft-recovery";
 import { SlugAvailability } from "@/components/blog/title-availability";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,7 +54,6 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
   const [tags, setTags] = useState<string[]>([]);
   const [notes, setNotes] = useState<Partial<SubmissionNotes>>();
   const [content, setContent] = useState("");
-  const [editorKey, setEditorKey] = useState(0);
   const [slug, setSlug] = useState("");
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -73,7 +72,6 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
   const [justPublished, setJustPublished] = useState(false);
 
   // UI dialogs
-  const [showPreview, setShowPreview] = useState(false);
   const [showPublish, setShowPublish] = useState(false);
   const [showDiscard, setShowDiscard] = useState(false);
   const [rating, setRating] = useState(0);
@@ -107,7 +105,6 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
         if (b.gems) setBlogGems(b.gems);
         if (b.reviewedBy) setReviewedBy(b.reviewedBy);
         if (b.reviewHistory) setReviewHistory(b.reviewHistory);
-        setEditorKey((k) => k + 1);
       })
       .catch(() => toast.error("Failed to load blog."))
       .finally(() => setLoading(false));
@@ -126,23 +123,21 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
     tags,
   }), [title, slug, content, category, otherCategory, tags]);
 
-  // Auto-save silently every 30s
-  const { autoSaveStatus, lastSavedAt } = useAutoSave(
-    async () => {
-      if (!user || !title || !category) return;
-      await adminApi.saveAdminBlogEdit(blogId, user._id, buildPayload());
-    },
-    { title, slug, category, tags, content },
-    { canSave: !!user && !!title && !!category },
-  );
+  const written = useMemo(() => ({ title, category, otherCategory, tags, content }), [title, category, otherCategory, tags, content]);
+  const guard = useDraftGuard({
+    userId: user?._id, scope: `review:${blogId}`, value: written, ready: Boolean(user) && !loading && Boolean(blogStatus),
+    onRestore: (v) => { setTitle(v.title); setCategory(v.category); setOtherCategory(v.otherCategory); setTags(v.tags); setContent(v.content); },
+  });
 
   const handleSaveDraft = async () => {
-    if (!user || !title || !category) return;
+    if (!user || isSaving) return;
+    if (!title || !category) { toast.error("Title and category are required."); return; }
+    const sent = written;
     setIsSaving(true);
     try {
       await adminApi.saveAdminBlogEdit(blogId, user._id, buildPayload());
+      guard.saved(sent);
       toast.success("Saved as draft.");
-      router.push("/admin/dashboard");
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Save failed.") : "Error saving.");
     } finally {
@@ -172,6 +167,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
         role: "Admin",
         email: user.email,
       });
+      guard.saved(written);
       toast.success("Blog published!");
       setShowPublish(false);
       setBlogStatus("PUBLISHED");
@@ -266,24 +262,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      {/* Preview dialog */}
-      <Dialog.Root open={showPreview} onOpenChange={setShowPreview}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-4xl max-h-[90vh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95">
-            <div className="flex items-center justify-between mb-4">
-              <Dialog.Title className="font-serif text-xl font-semibold">{title || "Preview"}</Dialog.Title>
-              <Dialog.Close asChild>
-                <Button variant="ghost" size="sm"><X className="size-4" /></Button>
-              </Dialog.Close>
-            </div>
-            <div
-              className="blog-prose"
-              dangerouslySetInnerHTML={{ __html: content || "<p class='text-muted-foreground'>No content yet.</p>" }}
-            />
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <DraftRecovery guard={guard} />
 
       {/* Publish dialog */}
       <Dialog.Root open={showPublish} onOpenChange={setShowPublish}>
@@ -511,40 +490,16 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
           <div className="space-y-1.5">
             <Label>Content</Label>
             <TipTapEditor
-              key={editorKey}
-              content={content}
-              onChange={setContent}
-              placeholder="Blog content…"
-              minHeight="520px"
+              content={content} onChange={setContent} placeholder="Blog content…" minHeight="520px"
+              title={title} onTitleChange={setTitle} category={category === "Other" ? otherCategory : category} author={authorDetails?.fullName}
+              onSave={/PUBLISHED/.test(blogStatus) ? undefined : handleSaveDraft} saving={isSaving} guard={guard}
             />
-            {/* Size meter */}
-            {(() => {
-              const bytes = new Blob([content]).size;
-              const kb = (bytes / 1024).toFixed(1);
-              const warn = bytes > 200 * 1024;
-              return (
-                <div className={`flex min-w-0 flex-wrap items-center gap-1.5 pt-1 text-xs ${warn ? "text-amber-500" : "text-muted-foreground"}`}>
-                  {warn ? <AlertTriangle className="size-3.5 shrink-0" /> : <HardDrive className="size-3.5 shrink-0" />}
-                  <span className="shrink-0">{kb} KB</span>
-                  {warn && (
-                    <span className="wrap-break-word">— Large content (inline images inflate size). Consider linking images by URL.</span>
-                  )}
-                </div>
-              );
-            })()}
           </div>
 
           {/* Action bar */}
           <div className="flex items-center justify-between border-t border-border pt-6 gap-4 flex-wrap">
-            <AutoSaveIndicator status={autoSaveStatus} lastSavedAt={lastSavedAt} />
 
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Preview */}
-              <Button type="button" variant="ghost" size="sm" onClick={() => setShowPreview(true)} className="gap-1.5">
-                <Eye className="size-4" />
-                Preview
-              </Button>
-
               {/* Save as draft */}
               <Button
                 type="button"
@@ -583,28 +538,6 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
         </div>
       </main>
     </>
-  );
-}
-
-function AutoSaveIndicator({ status, lastSavedAt }: { status: string; lastSavedAt: Date | null }) {
-  if (status === "idle") return <span />;
-  if (status === "saving")
-    return (
-      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-        <Loader2 className="size-3 animate-spin" /> Auto-saving…
-      </span>
-    );
-  if (status === "error")
-    return (
-      <span className="flex items-center gap-1 text-xs text-destructive">
-        <CloudOff className="size-3" /> Auto-save failed
-      </span>
-    );
-  return (
-    <span className="flex items-center gap-1 text-xs text-muted-foreground">
-      <Cloud className="size-3" />
-      Saved {lastSavedAt ? lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
-    </span>
   );
 }
 

@@ -190,7 +190,7 @@ router.get("/nextblog", async (req, res) => {
 router.all("/autopublish", (req, res) => {
   res.status(410).json({
     error: "autopublish_disabled",
-    message: "Automatic publishing is disabled. Review and publish each article individually.",
+    message: "Automatic publishing is disabled. Review and publish each blog individually.",
   });
 });
 

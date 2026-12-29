@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, useMemo, use } from "react";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
@@ -8,13 +8,14 @@ import { toast } from "sonner";
 import {
   ArrowLeft, Loader2, Star, Send, Trash2, CheckCheck,
   Tag, User, Clock, MessageSquare,
-  Pencil, Save, HardDrive, Cloud, CloudOff, AlertTriangle,
+  Pencil, Save, AlertTriangle,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRequireReviewer } from "@/hooks/use-require-reviewer";
-import { useAutoSave } from "@/hooks/use-autosave";
+import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { reviewerApi, type ReviewerBlogDetail, type FeedbackEntry } from "@/lib/api/reviewer";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
+import { DraftRecovery } from "@/components/editor/draft-recovery";
 import { SlugAvailability } from "@/components/blog/title-availability";
 import { SubmissionNotesView } from "@/components/blog/submission-notes";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,6 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
 
   const [blog, setBlog] = useState<ReviewerBlogDetail | null>(null);
   const [content, setContent] = useState("");
-  const [editorKey, setEditorKey] = useState(0);
   const [loadingBlog, setLoadingBlog] = useState(true);
 
   // Editable metadata
@@ -80,7 +80,6 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
         }
         setTags(b.tags ?? []);
         setContent(b.content ?? "");
-        setEditorKey((k) => k + 1);
       })
       .catch(() => toast.error("Failed to load blog."))
       .finally(() => setLoadingBlog(false));
@@ -91,22 +90,21 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
   const effectiveCategory = category === "Other" ? otherCategory.trim() : category;
   const buildDraftPayload = () => ({ slug, title, content, category: effectiveCategory, tags });
 
-  // Auto-save (every 30 s, no toast, no navigation)
-  const { autoSaveStatus, lastSavedAt } = useAutoSave(
-    async () => {
-      if (!user || !blog) return;
-      await reviewerApi.saveDraft(blogId, user._id, user.email, buildDraftPayload());
-    },
-    { title, category, tags, content },
-    { canSave: !!user && !!blog && !!title && !!category },
-  );
+  const canReview = blog?.status === "UNDER_REVIEW" || blog?.status === "AWAITING_AUTHOR";
+  const written = useMemo(() => ({ title, category, otherCategory, tags, content }), [title, category, otherCategory, tags, content]);
+  const guard = useDraftGuard({
+    userId: user?._id, scope: `review:${blogId}`, value: written, ready: Boolean(user) && !loadingBlog && canReview,
+    onRestore: (v) => { setTitle(v.title); setCategory(v.category); setOtherCategory(v.otherCategory); setTags(v.tags); setContent(v.content); },
+  });
 
   const handleSaveDraft = async () => {
-    if (!user || !blog) return;
+    if (!user || !blog || savingDraft) return;
+    const sent = written;
     setSavingDraft(true);
     try {
       await reviewerApi.saveDraft(blogId, user._id, user.email, buildDraftPayload());
-      toast.success("Draft saved — you can continue reviewing later.");
+      guard.saved(sent);
+      toast.success("Draft saved. You can continue reviewing later.");
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.error ?? "Failed to save draft.") : "Error.");
     } finally {
@@ -127,6 +125,7 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
       await reviewerApi.saveEdits(blogId, user._id, user.email, {
         slug, title, content, category: effectiveCategory, rating, reviewRemarks: remarks, tags,
       });
+      guard.saved(written);
       toast.success("Edits saved — blog sent for admin review.");
       router.push("/reviewer");
     } catch (err) {
@@ -175,14 +174,14 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
   const isReviewable = blog.status === "UNDER_REVIEW" || blog.status === "AWAITING_AUTHOR";
 
   return (
-    <main className="mx-auto max-w-7xl px-6 py-10">
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
+      <DraftRecovery guard={guard} />
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <Button asChild variant="ghost" size="sm" className="gap-1.5">
           <Link href="/reviewer"><ArrowLeft className="size-4" />Dashboard</Link>
         </Button>
         <Badge variant="secondary" className="text-xs">{blog.status}</Badge>
-        <AutoSaveIndicator status={autoSaveStatus} lastSavedAt={lastSavedAt} />
       </div>
 
       {/* Already-reviewed notice */}
@@ -198,7 +197,7 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* ── Left: metadata + editor ─────────────────────────────── */}
         <div className="space-y-5">
           {/* Title */}
@@ -260,7 +259,11 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
           {/* Editor */}
           <div className="space-y-1.5">
             <Label>Content</Label>
-            <TipTapEditor key={editorKey} content={content} onChange={setContent} />
+            <TipTapEditor
+              content={content} onChange={setContent}
+              title={title} onTitleChange={setTitle} category={effectiveCategory} author={blog.authorDetails?.fullName ?? blog.authorDetails?.userName}
+              onSave={canReview ? handleSaveDraft : undefined} saving={savingDraft} guard={guard}
+            />
           </div>
         </div>
 
@@ -392,26 +395,6 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
 }
 
 /* ─── auto-save status chip ───────────────────────────────────────── */
-function AutoSaveIndicator({ status, lastSavedAt }: { status: string; lastSavedAt: Date | null }) {
-  if (status === "saving") return (
-    <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
-      <Loader2 className="size-3 animate-spin" />Auto-saving…
-    </span>
-  );
-  if (status === "saved" && lastSavedAt) return (
-    <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
-      <Cloud className="size-3 text-emerald-500" />
-      Saved {lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-    </span>
-  );
-  if (status === "error") return (
-    <span className="ml-auto flex items-center gap-1 text-xs text-destructive">
-      <CloudOff className="size-3" />Auto-save failed
-    </span>
-  );
-  return null;
-}
-
 function FeedbackCard({ entry }: { entry: FeedbackEntry }) {
   return (
     <div className="rounded-lg bg-muted/50 p-3 space-y-1.5">
@@ -428,7 +411,7 @@ function ReviewSkeleton() {
   return (
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       <Skeleton className="h-8 w-64" />
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
           <Skeleton className="h-10 rounded-md" />
           <div className="grid gap-4 sm:grid-cols-2"><Skeleton className="h-10 rounded-md" /><Skeleton className="h-10 rounded-md" /></div>

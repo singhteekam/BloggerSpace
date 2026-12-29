@@ -29,6 +29,7 @@
     "@tanstack/react-query": "^5.100.9",
     "@tanstack/react-query-devtools": "^5.100.9",
     "@tiptap/extension-character-count": "^3.23.4",
+    "@tiptap/extension-code": "3.23.4",
     "@tiptap/extension-code-block-lowlight": "^3.23.4",
     "@tiptap/extension-color": "3.23.4",
     "@tiptap/extension-focus": "^3.23.4",

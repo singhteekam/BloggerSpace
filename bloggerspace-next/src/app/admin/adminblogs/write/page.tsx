@@ -1,26 +1,26 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Loader2, Save, Globe, Cloud, CloudOff,
-  Sparkles, Eye, HardDrive, AlertTriangle,
+  ArrowLeft, Loader2, Save, Globe,
 } from "lucide-react";
 import Link from "@/components/ui/link";
-import * as Dialog from "@radix-ui/react-dialog";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
-import { useAutoSave } from "@/hooks/use-autosave";
+import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { adminApi } from "@/lib/api/admin";
 import { blogWriteApi } from "@/lib/api/blog-write";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
+import { DraftRecovery } from "@/components/editor/draft-recovery";
 import { SlugAvailability } from "@/components/blog/title-availability";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { TagsInput } from "@/components/blog/tags-input";
+import { AiDraftMenu } from "@/components/admin/ai-draft-menu";
 import { AiApprovalFields, isApprovalNoteReady } from "@/components/admin/ai-approval-fields";
 
 function toSlug(title: string) {
@@ -42,20 +42,20 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
   const [otherCategory, setOtherCategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [content, setContent] = useState("");
-  const [editorKey, setEditorKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
   // Declared here or already stored on the article (then it stays recorded).
   const [aiUsed, setAiUsed] = useState(false);
   const [approvalNote, setApprovalNote] = useState("");
-  const draftIdRef = useRef<string | undefined>(undefined);
+  const [draftId, setDraftId] = useState<string | undefined>();
 
-  const contentBytes = new Blob([content]).size;
-  const contentKb = (contentBytes / 1024).toFixed(1);
-  const sizeWarning = contentBytes > 200 * 1024;
-
+  const written = useMemo(() => ({ title, slug, category, otherCategory, tags, content, aiUsed, draftId }), [title, slug, category, otherCategory, tags, content, aiUsed, draftId]);
+  // The id of the stored draft goes with the copy, so a restored text is saved to the same draft.
+  const guard = useDraftGuard({
+    userId: adminId, scope: "admin:new", value: written, ready: true,
+    onRestore: (v) => { setTitle(v.title); setSlug(v.slug); setCategory(v.category); setOtherCategory(v.otherCategory); setTags(v.tags); setContent(v.content); setAiUsed(v.aiUsed); setDraftId(v.draftId); },
+  });
 
   const generateWithAI = async () => {
     if (!title.trim() || title.trim().length < 3) {
@@ -67,7 +67,6 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
       const res = await blogWriteApi.generateAI(title.trim());
       setContent(res.data.html);
       setAiUsed(true);
-      setEditorKey((k) => k + 1);
       toast.success("AI content generated! Review before publishing.");
     } catch {
       toast.error("AI generation failed. Try again.");
@@ -89,10 +88,13 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
 
   const handleSaveDraft = async () => {
     if (!title.trim()) { toast.error("Title is required."); return; }
+    if (saving) return;
+    const sent = written;
     setSaving(true);
     try {
-      const res = await adminApi.saveAdminBlogAsDraft(adminId, { id: draftIdRef.current, ...payload() });
-      draftIdRef.current = res.data._id;
+      const res = await adminApi.saveAdminBlogAsDraft(adminId, { id: draftId, ...payload() });
+      setDraftId(res.data._id);
+      guard.saved({ ...sent, draftId: res.data._id });
       toast.success("Saved as draft.");
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Save failed.") : "Error.");
@@ -117,11 +119,12 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
     }
     setPublishing(true);
     try {
-      if (draftIdRef.current) {
-        await adminApi.publishAdminBlogEdit(draftIdRef.current, adminId, { ...payload(), approvalNote });
+      if (draftId) {
+        await adminApi.publishAdminBlogEdit(draftId, adminId, { ...payload(), approvalNote });
       } else {
         await adminApi.createAdminBlog(adminId, { ...payload(), approvalNote });
       }
+      guard.saved(written);
       toast.success("Blog published!");
       router.push("/admin/manage/adminblogs");
     } catch (err) {
@@ -131,35 +134,10 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
     }
   };
 
-  const autoSaveFn = useCallback(async () => {
-    if (!title.trim()) return;
-    const res = await adminApi.saveAdminBlogAsDraft(adminId, { id: draftIdRef.current, ...payload() });
-    draftIdRef.current = res.data._id;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [adminId, title, slug, category, otherCategory, tags, content]);
-
-  const { autoSaveStatus } = useAutoSave(autoSaveFn, [title, slug, category, tags, content], {
-    canSave: !!title.trim(),
-  });
-
   return (
     <>
-      {/* Preview dialog */}
-      <Dialog.Root open={showPreview} onOpenChange={setShowPreview}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-4xl max-h-[90vh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-card p-8 shadow-xl">
-            <Dialog.Title className="font-serif text-2xl font-semibold mb-1">{title || "Preview"}</Dialog.Title>
-            <p className="text-xs text-muted-foreground mb-6">By {adminName}</p>
-            <div className="blog-prose" dangerouslySetInnerHTML={{ __html: content || "<p class='text-muted-foreground'>No content yet.</p>" }} />
-            <Dialog.Close asChild>
-              <Button variant="outline" size="sm" className="mt-8">Close preview</Button>
-            </Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <DraftRecovery guard={guard} />
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         <div className="mb-6 flex items-center gap-3 flex-wrap">
           <Button asChild variant="ghost" size="sm" className="-ml-2">
             <Link href="/admin/manage/adminblogs"><ArrowLeft className="size-4" /></Link>
@@ -168,7 +146,6 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
           <span className="text-sm text-muted-foreground">
             Author: <span className="font-medium text-foreground">{adminName}</span>
           </span>
-          <AutoSaveIndicator status={autoSaveStatus} />
         </div>
 
         <div className="space-y-5">
@@ -222,29 +199,13 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label>Content *</Label>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={isGenerating || !title.trim() || title.trim().length < 3}
-                onClick={generateWithAI}
-                className="gap-1.5 text-xs h-7"
-              >
-                {isGenerating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-                {isGenerating ? "Generating…" : "Generate with AI"}
-              </Button>
+              <AiDraftMenu busy={isGenerating} disabled={!title.trim() || title.trim().length < 3} onDraft={generateWithAI} />
             </div>
-            <TipTapEditor key={editorKey} content={content} onChange={setContent} placeholder="Write your blog…" minHeight="400px" />
-            <div className="flex items-center justify-between pt-1">
-              <div className={`flex items-center gap-1.5 text-xs ${sizeWarning ? "text-amber-500" : "text-muted-foreground"}`}>
-                {sizeWarning ? <AlertTriangle className="size-3.5" /> : <HardDrive className="size-3.5" />}
-                {contentKb} KB
-                {sizeWarning && <span>— Large content. Link images by URL instead of uploading.</span>}
-              </div>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setShowPreview(true)} className="gap-1.5 text-xs h-7">
-                <Eye className="size-3.5" />Preview
-              </Button>
-            </div>
+            <TipTapEditor
+              content={content} onChange={setContent} placeholder="Write your blog…" minHeight="400px"
+              title={title} onTitleChange={(t) => { setTitle(t); setSlug(toSlug(t.trim())); }} category={category === "Other" ? otherCategory : category} author={adminName}
+              onSave={handleSaveDraft} saving={saving} guard={guard}
+            />
           </div>
 
           <AiApprovalFields
@@ -271,11 +232,4 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
       </main>
     </>
   );
-}
-
-function AutoSaveIndicator({ status }: { status: string }) {
-  if (status === "idle") return null;
-  if (status === "saving") return <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" />Saving…</span>;
-  if (status === "saved") return <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground"><Cloud className="size-3" />Saved</span>;
-  return <span className="ml-auto flex items-center gap-1 text-xs text-destructive"><CloudOff className="size-3" />Auto-save failed</span>;
 }

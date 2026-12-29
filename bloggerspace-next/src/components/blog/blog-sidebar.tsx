@@ -1,5 +1,6 @@
 import Link from "@/components/ui/link";
 import { Eye, Heart, TrendingUp, Layers } from "lucide-react";
+import { UI } from "@/lib/constants/terms";
 import type { Blog } from "@/types/blog";
 
 type SidebarBlog = Pick<Blog, "_id" | "slug" | "title" | "blogViews" | "blogLikes" | "category">;
@@ -64,7 +65,7 @@ export function BlogSidebar({ related, topViewed, currentSlug }: Props) {
           <div className="rounded-xl border border-border bg-card p-4">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <TrendingUp className="size-4 text-primary" />
-              Trending
+              {UI.popular}
             </h3>
             <div className="space-y-0.5">
               {filteredTop.map((blog, i) => (
@@ -79,7 +80,7 @@ export function BlogSidebar({ related, topViewed, currentSlug }: Props) {
           <div className="rounded-xl border border-border bg-card p-4">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Layers className="size-4 text-primary" />
-              Related posts
+              {UI.related}
             </h3>
             <div className="space-y-0.5">
               {filteredRelated.map((blog) => (

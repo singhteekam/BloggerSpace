@@ -99,7 +99,7 @@ async function freeSlug(title) {
 // Writes the reviewed text to the public place. Running it twice changes nothing more.
 async function putLive(s, p) {
   const at = await locate(s);
-  if (!at.open) fail(409, "The article, discussion or comment it belongs to is no longer public.", "parent_hidden");
+  if (!at.open) fail(409, "The blog, discussion or comment it belongs to is no longer public.", "parent_hidden");
   const now = istNow();
   if (s.kind === "post") {
     const fields = { communityPostTopic: p.title, communityPostCategory: p.category, communityPostContent: pack(p.content), communityPostStatus: "PUBLISHED", lastUpdatedAt: now };
@@ -205,7 +205,7 @@ async function propose(authorId, id, revision, input) {
   if (s.status === "HIDDEN") fail(409, "An admin has hidden this, so it cannot be changed.");
   if (s.revision !== Number(revision)) statusError();
   const pending = cleanInput(s.kind, input);
-  if (!(await locate(s)).open) fail(409, "The article, discussion or comment it belongs to is no longer public.");
+  if (!(await locate(s)).open) fail(409, "The blog, discussion or comment it belongs to is no longer public.");
   const now = new Date();
   const next = await Submission.findOneAndUpdate(
     { _id: s._id, revision: s.revision, status: s.status },
@@ -295,7 +295,7 @@ async function decide(adminId, id, { action, revision, note }) {
     const author = await User.findById(s.author).select("status").lean();
     if (author?.status !== "ACTIVE") fail(409, "The author's account is not active, so this cannot be published.", "inactive");
     const at = await locate(s);
-    if (!at.open) fail(409, "The article, discussion or comment it belongs to is no longer public.", "parent_hidden");
+    if (!at.open) fail(409, "The blog, discussion or comment it belongs to is no longer public.", "parent_hidden");
     if (action === "restore" && !at.item) fail(409, "There is no approved text to bring back.");
     live = true;
   } else if (action === "hide") live = false;

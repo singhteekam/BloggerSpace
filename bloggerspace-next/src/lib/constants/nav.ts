@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
-  Compass,
+  Home,
+  LayoutGrid,
   Info,
-  Pencil,
   Users,
   Bookmark,
   User as UserIcon,
@@ -25,14 +25,14 @@ export type NavItem = {
   href: string;
   icon?: LucideIcon;
   description?: string;
-  authRequired?: boolean;
 };
 
 export const primaryNav: NavItem[] = [
-  { title: "Articles", href: "/blogs", icon: Compass, description: "All articles, by topic" },
-  { title: "Community", href: "/community", icon: Users, description: "Discussions & posts" },
-  { title: "About", href: "/about", icon: Info, description: "Who runs the site and how it works" },
-  { title: "Write", href: "/bloggerspace/newblog", icon: Pencil, description: "Start a new blog", authRequired: true },
+  { title: "Home", href: "/", icon: Home },
+  { title: "Blogs", href: "/blogs", icon: BookOpen },
+  { title: "Categories", href: "/blogs#categories", icon: LayoutGrid },
+  { title: "Community", href: "/community", icon: Users },
+  { title: "About", href: "/about", icon: Info },
 ];
 
 /** Regular user dropdown items */
@@ -73,14 +73,15 @@ export const adminMenuNav: NavItem[] = [
   { title: "Change Password", href: "/admin/changepassword", icon: Lock },
 ];
 
-export const footerNav = [
-  { title: "Articles", href: "/blogs" },
-  { title: "Community", href: "/community" },
-  { title: "About", href: "/about" },
-  { title: "Who runs the site", href: "/aboutdeveloper" },
-  { title: "Editorial guidelines", href: "/guidelines" },
-  { title: "AI policy", href: "/guidelines#ai-policy" },
-  { title: "Contact", href: "/contact" },
-  { title: "Privacy Policy", href: "/privacypolicy" },
-  { title: "Terms & Conditions", href: "/termsandconditions" },
+export const footerNav: { title: string; items: { title: string; href: string }[] }[] = [
+  { title: "Read", items: [{ title: "Blogs", href: "/blogs" }, { title: "Categories", href: "/blogs#categories" }, { title: "Community", href: "/community" }] },
+  { title: "About", items: [{ title: "About", href: "/about" }, { title: "Who runs the site", href: "/aboutdeveloper" }, { title: "Contact", href: "/contact" }] },
+  { title: "Policies", items: [{ title: "Editorial Guidelines", href: "/guidelines" }, { title: "AI policy", href: "/guidelines#ai-policy" }, { title: "Privacy Policy", href: "/privacypolicy" }, { title: "Terms and Conditions", href: "/termsandconditions" }] },
+];
+
+/** The same profiles as on /aboutdeveloper. */
+export const socialLinks = [
+  { title: "GitHub", href: "https://github.com/singhteekam" },
+  { title: "LinkedIn", href: "https://linkedin.com/in/singhteekam" },
+  { title: "X", href: "https://x.com/singhteekam" },
 ] as const;

@@ -1,8 +1,7 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import dynamic from "next/dynamic";
 import Link from "@/components/ui/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -22,15 +21,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { BulkDialog, type BulkRequest } from "@/components/admin/content/bulk-dialog";
 import { ArticleHtml, CompareView } from "@/components/admin/content/compare-view";
+import { TipTapEditor } from "@/components/editor/tiptap-editor";
+import { DraftRecovery } from "@/components/editor/draft-recovery";
+import { useAuth } from "@/contexts/auth-context";
+import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { ClassificationBadge } from "@/components/admin/content/labels";
 import { ReviewPanel } from "@/components/admin/content/review-panel";
 import { apiMessage, contentApi, downloadFile, type ArticleDetail, type RevisionMeta } from "@/lib/api/content";
 import { formatDate } from "@/lib/utils/html";
-
-const TipTapEditor = dynamic(() => import("@/components/editor/tiptap-editor").then((m) => m.TipTapEditor), {
-  ssr: false,
-  loading: () => <Skeleton className="h-96 w-full" />,
-});
 
 export default function ContentArticlePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -212,14 +210,14 @@ function Editor({ data, onSaved }: { data: ArticleDetail; onSaved: () => void })
   const recorded = Boolean(draft?.aiAssisted || article.contentOrigin);
   const [mode, setMode] = useState<"rich" | "html">("rich");
   const [dirty, setDirty] = useState(false);
+  const { user } = useAuth();
   const change = <T,>(set: (v: T) => void) => (v: T) => { set(v); setDirty(true); };
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  const written = useMemo(() => ({ title, category, tags, html }), [title, category, tags, html]);
+  const guard = useDraftGuard({
+    userId: user?._id, scope: `library:${article._id}`, value: written, ready: true,
+    onRestore: (v) => { setTitle(v.title); setCategory(v.category); setTags(v.tags); setHtml(v.html); setDirty(true); },
+  });
 
   const save = useMutation({
     mutationFn: () => contentApi.saveDraft(article._id, {
@@ -227,6 +225,7 @@ function Editor({ data, onSaved }: { data: ArticleDetail; onSaved: () => void })
     }),
     onSuccess: (r) => {
       setDirty(false);
+      guard.saved(written);
       toast.success(r.message, r.warnings.length ? { description: r.warnings.join(" · "), duration: 12_000 } : undefined);
       onSaved();
     },
@@ -235,6 +234,7 @@ function Editor({ data, onSaved }: { data: ArticleDetail; onSaved: () => void })
 
   return (
     <div className="space-y-4">
+      <DraftRecovery guard={guard} />
       <p className="text-sm text-muted-foreground">Saving creates a new draft version. The live blog does not change.</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="title">Title</Label><Input id="title" value={title} onChange={(e) => change(setTitle)(e.target.value)} /></div>
@@ -246,7 +246,7 @@ function Editor({ data, onSaved }: { data: ArticleDetail; onSaved: () => void })
         <Button size="sm" variant={mode === "html" ? "secondary" : "ghost"} aria-pressed={mode === "html"} onClick={() => setMode("html")}>HTML</Button>
       </div>
       {mode === "rich"
-        ? <TipTapEditor content={html} onChange={change(setHtml)} />
+        ? <TipTapEditor content={html} onChange={change(setHtml)} title={title} onTitleChange={change(setTitle)} category={category} onSave={() => { if (dirty) save.mutate(); }} saving={save.isPending} guard={guard} />
         : <Textarea aria-label="Blog HTML" className="min-h-[60vh] font-mono text-xs" spellCheck={false} value={html} onChange={(e) => change(setHtml)(e.target.value)} />}
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={ai} disabled={recorded} onChange={(e) => change(setAi)(e.target.checked)} />AI tools helped with this text. Readers see a short note when it is published.</label>
       <div className="space-y-1.5"><Label htmlFor="note">What changed? (optional)</Label><Input id="note" value={note} onChange={(e) => setNote(e.target.value)} /></div>

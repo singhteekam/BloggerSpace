@@ -31,8 +31,8 @@ const handle = (action, successMessage) => async (req, res) => {
   }
 };
 
-exports.archive = handle(archiveBlog, "Article archived. It can be restored at any time.");
-exports.restore = handle(restoreBlog, "Article restored.");
+exports.archive = handle(archiveBlog, "Blog archived. It can be restored at any time.");
+exports.restore = handle(restoreBlog, "Blog restored.");
 
 exports.listArchived = async (req, res) => {
   try {

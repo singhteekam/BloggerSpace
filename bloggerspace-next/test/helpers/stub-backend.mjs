@@ -13,10 +13,10 @@ function article(n, extra = {}) {
     _id: `id${n}`,
     blogId: n,
     slug: `published-${n}`,
-    title: `Published article ${n}`,
+    title: `Published blog ${n}`,
     category: "Testing",
     tags: ["alpha"],
-    content: `<p>Synthetic body of article ${n}.</p>`,
+    content: `<p>Synthetic body of blog ${n}.</p>`,
     status: "PUBLISHED",
     authorDetails: author,
     blogViews: n,
@@ -35,7 +35,7 @@ export function createStub() {
     articles: [
       ...Array.from({ length: 7 }, (_, i) => article(i + 1)),
       article(8, { status: "ADMIN_PUBLISHED", contentOrigin: "AI_GENERATED" }),
-      article(9, { slug: "archived-article", title: "Archived article", status: "ARCHIVED" }),
+      article(9, { slug: "archived-article", title: "Archived blog", status: "ARCHIVED" }),
     ],
   };
   const live = () => state.articles.filter((a) => a.status !== "ARCHIVED");

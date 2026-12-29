@@ -10,7 +10,7 @@ import { articleAuthorName } from "@/lib/utils/json-ld";
 // NOTE: Next 16 needs this to be a LITERAL — keep in sync with REVALIDATE.OG_IMAGE
 // in lib/constants/revalidate.ts (reference table).
 export const revalidate = 604800;
-export const alt = "BloggerSpace blog post";
+export const alt = "A blog on BloggerSpace";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

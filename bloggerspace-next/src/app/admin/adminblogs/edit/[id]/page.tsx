@@ -1,20 +1,20 @@
 "use client";
 
-import { useState, useEffect, useCallback, use } from "react";
+import { useState, useEffect, useMemo, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "@/components/ui/link";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Loader2, Save, Globe, FileMinus, Cloud, CloudOff,
-  Sparkles, Eye, HardDrive, AlertTriangle,
+  ArrowLeft, Loader2, Save, Globe, FileMinus,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
-import { useAutoSave } from "@/hooks/use-autosave";
+import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { adminApi, type AdminBlogDetail } from "@/lib/api/admin";
 import { blogWriteApi } from "@/lib/api/blog-write";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
+import { DraftRecovery } from "@/components/editor/draft-recovery";
 import { SlugAvailability } from "@/components/blog/title-availability";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { TagsInput } from "@/components/blog/tags-input";
+import { AiDraftMenu } from "@/components/admin/ai-draft-menu";
 import { AiApprovalFields, isApprovalNoteReady } from "@/components/admin/ai-approval-fields";
 import { BLOG_CATEGORIES } from "@/lib/utils/blogCategories";
 
@@ -49,12 +50,10 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
   const [otherCategory, setOtherCategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [content, setContent] = useState("");
-  const [editorKey, setEditorKey] = useState(0);
 
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
   // Declared here or already stored on the article (then it stays recorded).
   const [aiUsed, setAiUsed] = useState(false);
   const [approvalNote, setApprovalNote] = useState("");
@@ -77,15 +76,16 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
         }
         setTags(b.tags ?? []);
         setContent(b.content ?? "");
-        setEditorKey((k) => k + 1);
       })
       .catch(() => toast.error("Failed to load blog."))
       .finally(() => setLoadingBlog(false));
   }, [blogId, adminId]);
 
-  const contentBytes = new Blob([content]).size;
-  const contentKb = (contentBytes / 1024).toFixed(1);
-  const sizeWarning = contentBytes > 200 * 1024;
+  const written = useMemo(() => ({ title, slug, category, otherCategory, tags, content, aiUsed }), [title, slug, category, otherCategory, tags, content, aiUsed]);
+  const guard = useDraftGuard({
+    userId: adminId, scope: `admin:${blogId}`, value: written, ready: !loadingBlog && Boolean(blog) && blog?.status !== "ARCHIVED",
+    onRestore: (v) => { setTitle(v.title); setSlug(v.slug); setCategory(v.category); setOtherCategory(v.otherCategory); setTags(v.tags); setContent(v.content); setAiUsed(v.aiUsed); },
+  });
 
   const aiRecorded = !!blog?.contentOrigin;
   // Saving a live article as a draft would take it off the site, so that action
@@ -106,7 +106,6 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
       const res = await blogWriteApi.generateAI(title.trim());
       setContent(res.data.html);
       setAiUsed(true);
-      setEditorKey((k) => k + 1);
       toast.success("AI content generated! Review before publishing.");
     } catch {
       toast.error("AI generation failed. Try again.");
@@ -126,9 +125,12 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
 
   const handleSaveDraft = async () => {
     if (!title.trim()) { toast.error("Title is required."); return; }
+    if (saving) return;
+    const sent = written;
     setSaving(true);
     try {
       await adminApi.saveAdminBlogAsDraft(adminId, { id: blogId, ...payload() });
+      guard.saved(sent);
       toast.success("Saved as draft.");
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Save failed.") : "Error.");
@@ -154,7 +156,8 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
     setPublishing(true);
     try {
       await adminApi.publishAdminBlogEdit(blogId, adminId, { ...payload(), approvalNote });
-      toast.success(isLive ? "Live article updated." : "Blog published!");
+      guard.saved(written);
+      toast.success(isLive ? "Live blog updated." : "Blog published!");
       router.push("/admin/manage/adminblogs");
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Publish failed.") : "Error.");
@@ -177,33 +180,11 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
     }
   };
 
-  const autoSaveFn = useCallback(async () => {
-    await adminApi.saveAdminBlogAsDraft(adminId, { id: blogId, ...payload() });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [adminId, blogId, title, slug, category, otherCategory, tags, content]);
-
-  const { autoSaveStatus } = useAutoSave(autoSaveFn, [title, slug, category, tags, content], {
-    canSave: !!title.trim() && !loadingBlog && !isLive && !isArchived,
-  });
-
   if (loadingBlog) return <EditorSkeleton />;
 
   return (
     <>
-      {/* Preview dialog */}
-      <Dialog.Root open={showPreview} onOpenChange={setShowPreview}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-4xl max-h-[90vh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-card p-8 shadow-xl">
-            <Dialog.Title className="font-serif text-2xl font-semibold mb-1">{title || "Preview"}</Dialog.Title>
-            <p className="text-xs text-muted-foreground mb-6">By {authorName} · Status: {blog?.status}</p>
-            <div className="blog-prose" dangerouslySetInnerHTML={{ __html: content || "<p class='text-muted-foreground'>No content yet.</p>" }} />
-            <Dialog.Close asChild>
-              <Button variant="outline" size="sm" className="mt-8">Close preview</Button>
-            </Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <DraftRecovery guard={guard} />
 
       {/* Discard confirm */}
       <Dialog.Root open={discardOpen} onOpenChange={setDiscardOpen}>
@@ -224,7 +205,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
         </Dialog.Portal>
       </Dialog.Root>
 
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         <div className="mb-6 flex items-center gap-3 flex-wrap">
           <Button asChild variant="ghost" size="sm" className="-ml-2">
             <Link href="/admin/manage/adminblogs"><ArrowLeft className="size-4" /></Link>
@@ -236,7 +217,6 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
               {blog?.status && <> · <Badge variant="outline" className="text-xs ml-1">{blog.status}</Badge></>}
             </p>
           </div>
-          <AutoSaveIndicator status={autoSaveStatus} />
         </div>
 
         <div className="space-y-5">
@@ -288,29 +268,13 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label>Content *</Label>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={isGenerating || !title.trim() || title.trim().length < 3}
-                onClick={generateWithAI}
-                className="gap-1.5 text-xs h-7"
-              >
-                {isGenerating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-                {isGenerating ? "Generating…" : "Generate with AI"}
-              </Button>
+              <AiDraftMenu busy={isGenerating} disabled={!title.trim() || title.trim().length < 3} onDraft={generateWithAI} />
             </div>
-            <TipTapEditor key={editorKey} content={content} onChange={setContent} placeholder="Write your blog…" minHeight="400px" />
-            <div className="flex items-center justify-between pt-1">
-              <div className={`flex items-center gap-1.5 text-xs ${sizeWarning ? "text-amber-500" : "text-muted-foreground"}`}>
-                {sizeWarning ? <AlertTriangle className="size-3.5" /> : <HardDrive className="size-3.5" />}
-                {contentKb} KB
-                {sizeWarning && <span>— Large content. Link images by URL instead of uploading.</span>}
-              </div>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setShowPreview(true)} className="gap-1.5 text-xs h-7">
-                <Eye className="size-3.5" />Preview
-              </Button>
-            </div>
+            <TipTapEditor
+              content={content} onChange={setContent} placeholder="Write your blog…" minHeight="400px"
+              title={title} onTitleChange={(t) => { setTitle(t); setSlug(toSlug(t.trim())); }} category={category === "Other" ? otherCategory : category} author={authorName}
+              onSave={isLive || isArchived ? undefined : handleSaveDraft} saving={saving} guard={guard}
+            />
           </div>
 
           <AiApprovalFields
@@ -323,7 +287,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
 
           {isArchived && (
             <p className="text-sm text-muted-foreground">
-              This article is archived. Restore it before making changes.
+              This blog is archived. Restore it before making changes.
             </p>
           )}
 
@@ -336,7 +300,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
             )}
             <Button size="sm" className="gap-1.5" disabled={publishing || isArchived} onClick={handlePublish}>
               {publishing ? <Loader2 className="size-3.5 animate-spin" /> : <Globe className="size-3.5" />}
-              {isLive ? "Update live article" : "Publish"}
+              {isLive ? "Update live blog" : "Publish"}
             </Button>
             <Button variant="ghost" size="sm" className="gap-1.5 text-destructive hover:text-destructive" disabled={isArchived} onClick={() => setDiscardOpen(true)}>
               <FileMinus className="size-3.5" />Discard
@@ -346,13 +310,6 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
       </main>
     </>
   );
-}
-
-function AutoSaveIndicator({ status }: { status: string }) {
-  if (status === "idle") return null;
-  if (status === "saving") return <span className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" />Saving…</span>;
-  if (status === "saved") return <span className="flex items-center gap-1 text-xs text-muted-foreground"><Cloud className="size-3" />Saved</span>;
-  return <span className="flex items-center gap-1 text-xs text-destructive"><CloudOff className="size-3" />Auto-save failed</span>;
 }
 
 function EditorSkeleton() {

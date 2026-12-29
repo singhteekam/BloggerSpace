@@ -111,12 +111,12 @@ export function BlogActions({ blogId, blogSlug, blogTitle, blogCategory, blogTag
   const saveBusy = (!!uid && savedSlugs === undefined) || saveMutation.isPending;
 
   const onLike = () => {
-    if (!user) { toast.error("Sign in to like posts."); return; }
+    if (!user) { toast.error("Sign in to like blogs."); return; }
     if (likeBusy) return;
     likeMutation.mutate();
   };
   const onSave = () => {
-    if (!user) { toast.error("Sign in to save posts."); return; }
+    if (!user) { toast.error("Sign in to save blogs."); return; }
     if (saveBusy) return;
     saveMutation.mutate(saved);
   };

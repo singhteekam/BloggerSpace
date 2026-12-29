@@ -27,7 +27,7 @@ class BlogLifecycleError extends Error {
 }
 
 const archivedError = () =>
-  new BlogLifecycleError(409, "blog_archived", "This article is archived. Restore it before making changes.");
+  new BlogLifecycleError(409, "blog_archived", "This blog is archived. Restore it before making changes.");
 
 // Sends the right response for a lifecycle error. Returns false for any other error.
 function sendLifecycleError(error, res) {
@@ -63,7 +63,7 @@ function cleanApprovalNote(note) {
 // `noteRequired` is always on for AI content.
 function approveForPublication(blog, { adminId, note, noteRequired = false }) {
   if (!adminId || !mongoose.Types.ObjectId.isValid(adminId)) {
-    throw new BlogLifecycleError(403, "approval_required", "Only a signed-in admin can publish an article.");
+    throw new BlogLifecycleError(403, "approval_required", "Only a signed-in admin can publish a blog.");
   }
   const text = noteRequired || isAiContent(blog)
     ? cleanApprovalNote(note)
@@ -80,11 +80,11 @@ function installLifecycleGuards(schema) {
     const from = this.isNew ? null : this.$locals.loadedStatus;
     if (from === ARCHIVED) throw archivedError();
     if (this.status === ARCHIVED) {
-      throw new BlogLifecycleError(409, "use_archive_action", "Use the archive action to archive an article.");
+      throw new BlogLifecycleError(409, "use_archive_action", "Use the archive action to archive a blog.");
     }
     const becomesPublic = isPublicStatus(this.status) && !isPublicStatus(from) && (this.isNew || this.isModified("status"));
     if (becomesPublic && !this.$locals.editorialApproval) {
-      throw new BlogLifecycleError(403, "approval_required", "An admin must approve this article before it is published.");
+      throw new BlogLifecycleError(403, "approval_required", "An admin must approve this blog before it is published.");
     }
     if (becomesPublic) await assertPublishingOpen();
   });
@@ -113,7 +113,7 @@ async function transition(Blog, blog, update) {
   const updated = await Blog.findOneAndUpdate({ _id: blog._id, status: blog.status }, update, { new: true })
     .select("slug status authorDetails archive")
     .lean();
-  if (!updated) throw new BlogLifecycleError(409, "status_changed", "This article was just changed by someone else. Reload and try again.");
+  if (!updated) throw new BlogLifecycleError(409, "status_changed", "This blog was just changed by someone else. Reload and try again.");
   return updated;
 }
 
@@ -122,13 +122,13 @@ async function transition(Blog, blog, update) {
 async function archiveBlog(Blog, id, { adminId, reason, redirectTo = "" }) {
   const text = requireReason(reason);
   const blog = await loadForTransition(Blog, id);
-  if (blog.status === ARCHIVED) throw new BlogLifecycleError(409, "already_archived", "This article is already archived.");
+  if (blog.status === ARCHIVED) throw new BlogLifecycleError(409, "already_archived", "This blog is already archived.");
   if (!isPublicStatus(blog.status)) {
-    throw new BlogLifecycleError(409, "not_published", "Only published articles can be archived.");
+    throw new BlogLifecycleError(409, "not_published", "Only published blogs can be archived.");
   }
   if (redirectTo) {
     const target = await Blog.findOne({ slug: redirectTo, status: { $in: PUBLIC_STATUSES } }).select("_id").lean();
-    if (!target || redirectTo === blog.slug) throw new BlogLifecycleError(400, "bad_redirect", "The replacement article must be another published article.");
+    if (!target || redirectTo === blog.slug) throw new BlogLifecycleError(400, "bad_redirect", "The replacement blog must be another published blog.");
   }
   const archivedAt = istNow();
   const archivedBy = new mongoose.Types.ObjectId(adminId);
@@ -141,10 +141,10 @@ async function archiveBlog(Blog, id, { adminId, reason, redirectTo = "" }) {
 async function restoreBlog(Blog, id, { adminId, reason }) {
   await assertPublishingOpen();
   const blog = await loadForTransition(Blog, id);
-  if (blog.status !== ARCHIVED) throw new BlogLifecycleError(409, "not_archived", "This article is not archived.");
+  if (blog.status !== ARCHIVED) throw new BlogLifecycleError(409, "not_archived", "This blog is not archived.");
   const to = blog.archive?.archivedFrom;
   if (!isPublicStatus(to)) {
-    throw new BlogLifecycleError(409, "unknown_previous_status", "The previous status was not recorded, so this article cannot be restored automatically.");
+    throw new BlogLifecycleError(409, "unknown_previous_status", "The previous status was not recorded, so this blog cannot be restored automatically.");
   }
   return transition(Blog, blog, {
     $set: { status: to },
@@ -176,12 +176,12 @@ async function firstPublicStatus(blog) {
 //   restore: true — also bring an archived article back.
 async function applyApprovedContent(Blog, id, { adminId, note, expectedContent, fields, aiAssisted, restore = false }) {
   if (!adminId || !mongoose.Types.ObjectId.isValid(adminId)) {
-    throw new BlogLifecycleError(403, "approval_required", "Only a signed-in admin can publish an article.");
+    throw new BlogLifecycleError(403, "approval_required", "Only a signed-in admin can publish a blog.");
   }
   const text = cleanApprovalNote(note);
   const blog = await Blog.findById(id).select("slug status content archive contentOrigin authorDetails").lean();
   if (!blog) throw new BlogLifecycleError(404, "blog_not_found", "Blog not found.");
-  const changed = () => new BlogLifecycleError(409, "live_article_changed", "The live article changed after this draft was written. Compare again before publishing.");
+  const changed = () => new BlogLifecycleError(409, "live_article_changed", "The live blog changed after this draft was written. Compare again before publishing.");
   if (blog.content !== expectedContent) throw changed();
 
   const by = new mongoose.Types.ObjectId(adminId);
@@ -194,7 +194,7 @@ async function applyApprovedContent(Blog, id, { adminId, note, expectedContent, 
   } else if (blog.status === ARCHIVED) {
     if (restore) {
       const to = blog.archive?.archivedFrom;
-      if (!isPublicStatus(to)) throw new BlogLifecycleError(409, "unknown_previous_status", "The previous status was not recorded, so this article cannot be restored automatically.");
+      if (!isPublicStatus(to)) throw new BlogLifecycleError(409, "unknown_previous_status", "The previous status was not recorded, so this blog cannot be restored automatically.");
       $set.status = to;
       update.$unset = { archive: 1 };
       update.$push = { archiveHistory: { action: "RESTORE", from: ARCHIVED, to, at, by, reason: text.slice(0, 500) } };

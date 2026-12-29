@@ -10,7 +10,7 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 export const metadata: Metadata = pageMetadata({
   title: "Editorial Guidelines and AI Policy",
   description:
-    "How articles are reviewed on BloggerSpace, what we accept, how AI tools may be used, how we correct mistakes, and how comments are moderated.",
+    "How blogs are reviewed on BloggerSpace, what we accept, how AI tools may be used, how we correct mistakes, and how comments are moderated.",
   path: "/guidelines",
 });
 
@@ -35,7 +35,7 @@ const SECTIONS = [
       { ok: true, text: "First-person perspective is encouraged" },
       { ok: false, text: "Clickbait titles that mislead the reader" },
       { ok: false, text: "Aggressive, hateful, or discriminatory language" },
-      { ok: false, text: "Excessive self-promotion disguised as an article" },
+      { ok: false, text: "Excessive self-promotion disguised as a blog" },
     ],
   },
   {
@@ -52,7 +52,7 @@ const SECTIONS = [
   {
     title: "What you can write about",
     rules: [
-      { ok: true, text: "Any subject you know well. No article is declined because of its subject alone" },
+      { ok: true, text: "Any subject you know well. No blog is declined because of its subject alone" },
       { ok: true, text: "Travel, food, family, education, sports, and culture" },
       { ok: true, text: "Work, careers, technology, and how you solved a problem" },
       { ok: true, text: "Personal essays, and stories from your own experience" },
@@ -81,7 +81,7 @@ export default function GuidelinesPage() {
         </FadeIn>
         <FadeIn delay={0.2}>
           <p className="mx-auto mt-5 max-w-xl text-balance text-base leading-7 text-muted-foreground sm:text-lg">
-            What we publish, how an article gets approved, and how AI tools may be used. Read this
+            What we publish, how a blog gets approved, and how AI tools may be used. Read this
             before you submit.
           </p>
         </FadeIn>
@@ -125,18 +125,18 @@ export default function GuidelinesPage() {
               <strong className="text-foreground">AI may help with your own material.</strong> You can
               use a tool to correct grammar, translate, put a draft in order, research a subject, have
               something explained, check code, or improve what you wrote yourself. The site owner also
-              uses AI tools to prepare many of the articles here.
+              uses AI tools to prepare many of the blogs here.
             </p>
             <p>
               <strong className="text-foreground">Your part has to be real.</strong> We don&apos;t accept
-              generic articles produced in bulk. An article needs something of yours: a problem you
+              generic blogs produced in bulk. A blog needs something of yours: a problem you
               solved, code you ran, a comparison you made, or a place, job, or exam you know. With each
-              article we ask what you added, whether and how you used an AI tool, and what you checked
+              blog we ask what you added, whether and how you used an AI tool, and what you checked
               yourself. Only reviewers and admins see these answers.
             </p>
             <p>
               <strong className="text-foreground">We judge the text.</strong> We don&apos;t use the
-              percentage of an AI detector to accept or refuse an article. Those numbers are not
+              percentage of an AI detector to accept or refuse a blog. Those numbers are not
               reliable.
             </p>
             <p>
@@ -148,13 +148,13 @@ export default function GuidelinesPage() {
             </p>
             <p>
               <strong className="text-foreground">We tell readers.</strong> When AI use is recorded
-              for an article, a note at the end of the article says so, before the author section.
+              for a blog, a note at the end of the blog says so, before the author section.
               If a tool only helped with the language, there is no note.
             </p>
             <p>
-              <strong className="text-foreground">Older articles.</strong>{" "}
+              <strong className="text-foreground">Older blogs.</strong>{" "}
               We did not always record
-              AI use, and some earlier articles were checked less than we now require. In December
+              AI use, and some earlier blogs were checked less than we now require. In December
               2026 we improved some of them and withdrew the others from public view.
             </p>
             <p>
@@ -172,7 +172,7 @@ export default function GuidelinesPage() {
             <Link href="/contact" className="text-primary underline-offset-4 hover:underline">
               contact us
             </Link>{" "}
-            with the article&apos;s address. We check it and correct the article, or withdraw it if it
+            with the blog&apos;s address. We check it and correct the blog, or withdraw it if it
             can&apos;t be fixed.
           </p>
         </div>
@@ -210,7 +210,7 @@ export default function GuidelinesPage() {
           <div className="rounded-2xl border border-border bg-muted/30 p-6 sm:p-8">
             <h2 className="font-serif text-xl font-semibold">The review process</h2>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              A submitted article waits in a queue until a reviewer or the admin picks it up. They
+              A submitted blog waits in a queue until a reviewer or the admin picks it up. They
               can approve it, ask for changes, or decline it. If changes are needed you get written
               feedback and can submit again. An admin makes the final decision and gives the
               approval. We are a small site, so we can&apos;t promise how long this takes. You are
@@ -218,7 +218,7 @@ export default function GuidelinesPage() {
             </p>
             <Button asChild className="mt-5 group" size="sm">
               <Link href="/signup">
-                Start writing
+                Write a Blog
                 <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
               </Link>
             </Button>

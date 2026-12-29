@@ -209,6 +209,9 @@ router.post("/uploadprofilepicture", authenticate, uploadProfilePicture2);
 // User Info
 router.get("/userinfo", loggedInUserInfo);
 
+// Is this a valid member or admin session? Used by the picture upload of the frontend.
+router.get("/session", authenticate, (_req, res) => res.sendStatus(204));
+
 // User Profile
 router.get("/profile/:username", userProfile);
 router.get("/picture/:username", profilePicture);

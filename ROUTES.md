@@ -60,7 +60,7 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 
 | URL | Page file | Auth | Primary backend calls |
 |---|---|---|---|
-| `/` | `app/page.tsx` | 🌐 | one `GET /api/blogs/allblogs?limit=50` for every list; `/recommended` for signed-in members only. Editor's picks: `lib/constants/editors-picks.ts` |
+| `/` | `app/page.tsx` | 🌐 | one `GET /api/blogs/allblogs?limit=50` for every section; `/recommended` for signed-in members only. Featured blogs and editor's picks: `lib/constants/editors-picks.ts` |
 | `/gems` | `app/gems/page.tsx` | 🌐 | static content for members, noindex, no ads |
 | `/[slug]` | `app/[slug]/page.tsx` | 🌐 | Old article address: `308` to `/blogs/[slug]` if that article is public, else `404` |
 | `/blogs` | `app/blogs/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/tags`, `/searchblogs/:query` |
@@ -149,7 +149,7 @@ These run on the Next.js server (not the Express backend).
 | `POST /api/chat` | `app/api/chat/route.ts` | Chat/assistant proxy |
 | `POST /api/revalidate` | `app/api/revalidate/route.ts` | On-demand ISR; called by backend with `REVALIDATE_SECRET`. Body `{ slug?, username?, paths?, tags? }` |
 | `/api/savedblogs` | `app/api/savedblogs/route.ts` | Saved-blogs helper |
-| `POST /api/upload/image` | `app/api/upload/image/route.ts` | Image upload proxy (editor) |
+| `POST /api/upload/image` | `app/api/upload/image/route.ts` | Editor pictures: signed-in members only (checked with `GET /api/users/session`), 10 MB, 40 per 10 minutes |
 
 ---
 
@@ -205,6 +205,7 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | GET | `/api/users/profile/:username` | userProfile | 🌐 |
 | GET | `/api/users/profile/:username/blogs` | getUserProfileBlogs (paginated) | 🌐 |
 | POST | `/api/users/checkusername` | checkUserName | 🌐 |
+| GET | `/api/users/session` | 204 when the token is valid; used by the upload route | 🔑 |
 | PATCH | `/api/users/updateusername` | updateUserPersonalDetails | 🔑 |
 | PATCH | `/api/users/newsletter-optin` | setNewsletterOptIn | 🔑 |
 | POST | `/api/users/reviewer/revoke-request` | requestReviewerRevoke (reviewer asks admin to revoke their role — emails admin) | 🔑 |

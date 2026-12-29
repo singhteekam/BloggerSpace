@@ -132,7 +132,7 @@ function Detail({ id, onBack, onNext }: { id: string; onBack: () => void; onNext
           <h2 ref={titleRef} tabIndex={-1} className="mt-2 break-words text-lg font-semibold outline-none">{KIND[s.kind]}{s.where?.title && <span className="font-normal text-muted-foreground"> {s.kind === "post" ? "" : "on "}{s.where.title}</span>}</h2>
           {s.where?.path && <a href={s.where.path} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm text-primary hover:underline">Open the public page<ExternalLink className="size-3.5" /></a>}
         </header>
-        {!s.parentOpen && <Warn>The article, discussion or comment this belongs to is not public. It cannot be approved now.</Warn>}
+        {!s.parentOpen && <Warn>The blog, discussion or comment this belongs to is not public. It cannot be approved now.</Warn>}
         {s.author.status !== "ACTIVE" && <Warn>The author&apos;s account is not active. Nothing from it can be published.</Warn>}
         {s.reports.length > 0 && <div className="space-y-1 rounded-lg bg-destructive/10 p-3 text-sm"><p className="font-medium">{s.reports.length === 1 ? "1 report" : `${s.reports.length} reports`}</p><ul className="space-y-1">{s.reports.map((r, i) => <li key={i} className="break-words">{r.reason} <span className="text-xs text-muted-foreground">{formatTime(r.at)}</span></li>)}</ul></div>}
         {s.parent && <blockquote className="border-l-2 border-border pl-3 text-sm text-muted-foreground"><span className="block text-xs">Answers this comment</span><span className="whitespace-pre-line break-words">{s.parent}</span></blockquote>}

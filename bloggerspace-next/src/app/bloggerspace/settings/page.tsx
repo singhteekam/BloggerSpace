@@ -213,7 +213,7 @@ export default function SettingsPage() {
                 <div>
                   <p className="text-sm font-medium text-foreground">Newsletter</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Get occasional emails about new posts and updates. You can opt out anytime.
+                    Get occasional emails about new blogs and updates. You can opt out anytime.
                   </p>
                 </div>
               </div>
@@ -399,7 +399,7 @@ export default function SettingsPage() {
                 Delete account
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Permanently delete your account. This cannot be undone — your published posts will be
+                Permanently delete your account. This cannot be undone — your published blogs will be
                 anonymised and your data removed after a 7-day grace period.
               </p>
             </div>

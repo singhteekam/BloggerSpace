@@ -94,6 +94,8 @@ export const viewport: Viewport = {
   ],
   width: "device-width",
   initialScale: 1,
+  // Android: the page gets shorter with the keyboard, so sticky toolbars and the caret stay visible.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({

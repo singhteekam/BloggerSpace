@@ -432,9 +432,8 @@ exports.fetchRelatedBlogs = async (req, res) => {
     // Fallback: if too few genuine matches, top up with recent published posts so
     // the "Related" section never looks empty/sparse.
     if (related.length < LIMIT) {
-      const seen = new Set(related.map((b) => b.blogId));
-      seen.add(numericId);
-      const fillers = await Blog.find({ blogId: { $nin: [...seen] }, status: PUBLISHED })
+      const seen = related.map((b) => b._id); // blogId is not among the selected fields
+      const fillers = await Blog.find({ blogId: { $ne: numericId }, _id: { $nin: seen }, status: PUBLISHED })
         .sort({ lastUpdatedAt: -1 })
         .limit(LIMIT - related.length)
         .select(SELECT)
@@ -702,7 +701,7 @@ exports.saveAsDraftBlog = async (req, res) => {
     console.error("Error creating new post:", error);
     res
       .status(500)
-      .json({ error: "An error occurred while creating the post" });
+      .json({ error: "An error occurred while creating the blog" });
   }
 };
 
@@ -845,13 +844,13 @@ exports.createNewBlog = async (req, res) => {
     logger.error("Error creating new post:" + error);
     res
       .status(500)
-      .json({ error: "An error occurred while creating the post" });
+      .json({ error: "An error occurred while creating the blog" });
   }
 };
 
 // Drafts a whole article, so it is for admins only: members bring their own material, see /guidelines.
 exports.createNewAIBlog = async (req, res) => {
-  if (req.userRole !== "Admin") return res.status(403).json({ error: "admin_only", message: "Whole articles can no longer be generated here. Please write in your own words." });
+  if (req.userRole !== "Admin") return res.status(403).json({ error: "admin_only", message: "Whole blogs can no longer be generated here. Please write in your own words." });
   try {
     const { title } = req.body;
     if (!title?.trim()) return res.status(400).json({ error: "Title is required" });

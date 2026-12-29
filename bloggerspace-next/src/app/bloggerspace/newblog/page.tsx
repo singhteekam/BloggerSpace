@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -15,22 +15,13 @@ import {
   Loader2,
   Pencil,
   Send,
-  Eye,
-  HardDrive,
   AlertTriangle,
-  Cloud,
-  CloudOff,
 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { useRequireAuth } from "@/hooks/use-require-auth";
-import { useAutoSave } from "@/hooks/use-autosave";
+import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { blogWriteApi } from "@/lib/api/blog-write";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
+import { DraftRecovery } from "@/components/editor/draft-recovery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,15 +64,16 @@ function NewBlogForm() {
   }, [user, authLoading, router]);
 
   const [content, setContent] = useState("");
-  const [editorKey, setEditorKey] = useState(0);
   const [tags, setTags] = useState<string[]>([]);
   const [slug, setSlug] = useState("");
   const [titleStatus, setTitleStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
-  const [loadingEdit, setLoadingEdit] = useState(false);
+  // The draft whose stored text is on the screen: loaded, or created here by the first save.
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const createdId = useRef<string | null>(null);
+  const loadingEdit = Boolean(editId) && loadedId !== editId;
   const [blogStatus, setBlogStatus] = useState<string | null>(null);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
   const [editAuthorName, setEditAuthorName] = useState<string | null>(null);
 
   const [otherCategory, setOtherCategory] = useState("");
@@ -98,31 +90,29 @@ function NewBlogForm() {
   const titleValue = watch("title", "");
   const categoryValue = watch("category", "");
 
-  // Silent auto-save (edit mode only — new blogs need a manual first draft to get an ID)
-  const autoSaveFn = useCallback(async () => {
-    if (!user || !editId || !titleValue || !categoryValue) return;
-    const effectiveCategory = categoryValue === "Other" ? otherCategory.trim() : categoryValue;
-    if (!effectiveCategory) return;
-    // Draft endpoint: `update` would submit the blog for review and email reviewers.
-    await blogWriteApi.updateDraft(editId, {
-      slug: toSlug(titleValue),
-      title: titleValue,
-      content,
-      category: effectiveCategory,
-      tags,
-      submissionNotes: notes,
-    });
-  }, [user, editId, titleValue, categoryValue, otherCategory, content, tags, notes]);
-
   // Only DRAFT and AWAITING_AUTHOR are user-editable; everything else (PENDING_REVIEW,
   // UNDER_REVIEW, PUBLISHED, …) means the blog has already moved past the author's hands.
   const isEditable = !editId || blogStatus === null || blogStatus === "DRAFT" || blogStatus === "AWAITING_AUTHOR";
 
-  const { autoSaveStatus, lastSavedAt } = useAutoSave(
-    autoSaveFn,
-    { title: titleValue, category: categoryValue, otherCategory, tags, content, notes },
-    { canSave: !!editId && !!user && !!titleValue && !!categoryValue && isEditable },
+  // Everything the writer could lose. A copy stays in this browser until it is saved on the server.
+  const written = useMemo(
+    () => ({ title: titleValue, category: categoryValue, otherCategory, tags, content, notes }),
+    [titleValue, categoryValue, otherCategory, tags, content, notes],
   );
+  const guard = useDraftGuard({
+    userId: user?._id,
+    scope: editId ? `blog:${editId}` : "blog:new",
+    value: written,
+    ready: Boolean(user) && !loadingEdit && isEditable,
+    onRestore: (v) => {
+      setValue("title", v.title);
+      setValue("category", v.category);
+      setOtherCategory(v.otherCategory);
+      setTags(v.tags);
+      setNotes(v.notes);
+      setContent(v.content);
+    },
+  });
 
   // Slug
   useEffect(() => {
@@ -151,8 +141,7 @@ function NewBlogForm() {
 
   // Load blog for edit mode
   useEffect(() => {
-    if (!editId || !user) return;
-    setLoadingEdit(true);
+    if (!editId || !user || createdId.current === editId) return;
     blogWriteApi
       .getForEdit(editId)
       .then((res) => {
@@ -170,14 +159,13 @@ function NewBlogForm() {
         setContent(blog.content);
         setBlogStatus(blog.status ?? null);
         setNotes({ ...EMPTY_NOTES, ...blog.submissionNotes });
-        setEditorKey((k) => k + 1);
         const author = blog.authorDetails;
         if (author) {
           setEditAuthorName(author.fullName ?? author.userName ?? author.email ?? null);
         }
       })
       .catch(() => toast.error("Failed to load blog for editing."))
-      .finally(() => setLoadingEdit(false));
+      .finally(() => setLoadedId(editId));
   }, [editId, user, setValue]);
 
   const buildPayload = (data: FormValues) => ({
@@ -191,25 +179,37 @@ function NewBlogForm() {
     submissionNotes: notes,
   });
 
+  const complain = (problems: typeof errors) => {
+    toast.error(problems.title?.message ?? problems.category?.message ?? "Something is missing.");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Stays on the page, so that writing can go on. It never submits or publishes.
   const saveDraft = handleSubmit(async (data) => {
-    if (!user) return;
+    if (!user || isSavingDraft) return;
+    const sent = written;
     const effectiveCategory = data.category === "Other" ? otherCategory.trim() : data.category;
+    if (!effectiveCategory) { toast.error("Please specify your custom category."); return; }
     setIsSavingDraft(true);
     try {
       if (editId) {
         await blogWriteApi.updateDraft(editId, { slug, title: data.title, content, category: effectiveCategory, tags, submissionNotes: notes });
-        toast.success("Changes saved as draft.");
+        guard.saved(sent);
       } else {
-        await blogWriteApi.saveDraft(buildPayload(data));
-        toast.success("Saved as draft.");
+        const { data: created } = await blogWriteApi.saveDraft(buildPayload(data));
+        createdId.current = created._id;
+        setLoadedId(created._id);
+        guard.saved(sent, `blog:${created._id}`);
+        // The address now names this draft. Same page, so the editor and its undo steps stay.
+        window.history.replaceState(null, "", `/bloggerspace/newblog?edit=${created._id}`);
       }
-      router.push("/bloggerspace/myblogs");
+      toast.success("Draft saved.");
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Failed to save.") : "Error saving.");
     } finally {
       setIsSavingDraft(false);
     }
-  });
+  }, complain);
 
   const submitForReview = handleSubmit(async (data) => {
     if (!user) return;
@@ -241,47 +241,32 @@ function NewBlogForm() {
         await blogWriteApi.create(buildPayload(data));
         toast.success("Blog submitted for review! We'll notify you by email.");
       }
+      guard.saved(written);
       router.push("/bloggerspace/myblogs");
     } catch (err) {
       toast.error(isAxiosError(err) ? (err.response?.data?.message ?? "Failed to submit.") : "Error submitting.");
     } finally {
       setIsSubmitting(false);
     }
-  }, (problems) => { toast.error(problems.title?.message ?? problems.category?.message ?? "Something is missing."); window.scrollTo({ top: 0, behavior: "smooth" }); });
+  }, complain);
 
   if (authLoading || loadingEdit) return <EditorSkeleton />;
   if (!user) return null;
 
-  const contentBytes = new Blob([content]).size;
-  const contentKb = (contentBytes / 1024).toFixed(1);
-  const sizeWarning = contentBytes > 200 * 1024;
-
   return (
     <>
-    {/* Preview dialog */}
-    <Dialog open={showPreview} onOpenChange={setShowPreview}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="font-serif text-xl">{watch("title") || "Preview"}</DialogTitle>
-        </DialogHeader>
-        <div
-          className="blog-prose mt-2"
-          dangerouslySetInnerHTML={{ __html: content || "<p class='text-muted-foreground'>No content yet.</p>" }}
-        />
-      </DialogContent>
-    </Dialog>
-
-    <main className="mx-auto max-w-4xl px-6 py-10">
+    <DraftRecovery guard={guard} />
+    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
       {/* Header */}
       <div className="mb-8 flex items-center gap-4 flex-wrap">
         <Button asChild variant="ghost" size="sm" className="gap-1.5">
           <Link href="/bloggerspace/myblogs">
             <ArrowLeft className="size-4" />
-            My blogs
+            My Blogs
           </Link>
         </Button>
         <h1 className="font-serif text-2xl font-semibold tracking-tight">
-          {editId ? "Edit blog" : "Write a new blog"}
+          {editId ? "Edit blog" : "Write a Blog"}
         </h1>
         {editAuthorName && (
           <span className="ml-auto text-sm text-muted-foreground">
@@ -296,7 +281,7 @@ function NewBlogForm() {
           <Label htmlFor="title">Title</Label>
           <Input
             id="title"
-            placeholder="Give your post a compelling title…"
+            placeholder="Title of your blog"
             className="text-lg"
             {...register("title")}
           />
@@ -359,32 +344,18 @@ function NewBlogForm() {
           <Label>Content</Label>
 
           <TipTapEditor
-            key={editorKey}
             content={content}
             onChange={setContent}
             placeholder="Share what you've learned, where you've been, or how you solved a problem…"
             minHeight="520px"
+            title={titleValue}
+            onTitleChange={(t) => setValue("title", t, { shouldDirty: true })}
+            category={categoryValue === "Other" ? otherCategory : categoryValue}
+            author={user.fullName ?? user.userName}
+            onSave={isEditable ? saveDraft : undefined}
+            saving={isSavingDraft}
+            guard={guard}
           />
-
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs ${sizeWarning ? "text-amber-500" : "text-muted-foreground"}`}>
-              {sizeWarning ? <AlertTriangle className="size-3.5 shrink-0" /> : <HardDrive className="size-3.5 shrink-0" />}
-              <span className="shrink-0">{contentKb} KB</span>
-              {sizeWarning && (
-                <span className="wrap-break-word">— Large content (inline images inflate size). Consider linking images by URL instead of uploading.</span>
-              )}
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setShowPreview(true)}
-              className="gap-1.5 text-xs h-7"
-            >
-              <Eye className="size-3.5" />
-              Preview
-            </Button>
-          </div>
         </div>
 
         <SubmissionNotesFields value={notes} onChange={setNotes} disabled={!isEditable} />
@@ -419,7 +390,6 @@ function NewBlogForm() {
               )}
               Save as draft
             </Button>
-            {editId && <AutoSaveIndicator status={autoSaveStatus} lastSavedAt={lastSavedAt} />}
           </div>
 
           <Button
@@ -439,28 +409,6 @@ function NewBlogForm() {
       </div>
     </main>
     </>
-  );
-}
-
-function AutoSaveIndicator({ status, lastSavedAt }: { status: string; lastSavedAt: Date | null }) {
-  if (status === "idle") return null;
-  if (status === "saving")
-    return (
-      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-        <Loader2 className="size-3 animate-spin" /> Saving…
-      </span>
-    );
-  if (status === "error")
-    return (
-      <span className="flex items-center gap-1 text-xs text-destructive">
-        <CloudOff className="size-3" /> Auto-save failed
-      </span>
-    );
-  return (
-    <span className="flex items-center gap-1 text-xs text-muted-foreground">
-      <Cloud className="size-3" />
-      Saved {lastSavedAt ? lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
-    </span>
   );
 }
 

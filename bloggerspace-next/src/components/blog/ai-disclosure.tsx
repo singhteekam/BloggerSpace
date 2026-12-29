@@ -3,8 +3,8 @@ import { Sparkles } from "lucide-react";
 import type { ContentOrigin } from "@/types/blog";
 
 const TEXT: Record<ContentOrigin, string> = {
-  AI_GENERATED: "This article was drafted with an AI tool and approved by an editor before it was published.",
-  AI_ASSISTED: "AI tools assisted in preparing this article.",
+  AI_GENERATED: "This blog was drafted with an AI tool and approved by an editor before it was published.",
+  AI_ASSISTED: "AI tools assisted in preparing this blog.",
 };
 
 /** Shown at the end of the article, only when AI use was recorded for it. */

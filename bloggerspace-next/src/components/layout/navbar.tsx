@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Menu, Pencil, LogOut, User } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/brand/logo";
+import { NavSearch } from "@/components/layout/nav-search";
+import { ThemeMenu } from "@/components/layout/theme-menu";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -23,7 +25,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { primaryNav, userMenuNav, reviewerMenuNav, adminMenuNav } from "@/lib/constants/nav";
+import { UI } from "@/lib/constants/terms";
 import { useAuth } from "@/contexts/auth-context";
+import { mayLeaveDrafts } from "@/lib/drafts/local-drafts";
 import { cn } from "@/lib/utils/cn";
 
 export function Navbar() {
@@ -44,11 +48,15 @@ export function Navbar() {
     setMobileOpen(false);
   }, [pathname]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (!(await mayLeaveDrafts(user?._id))) return;
     logout();
     toast.success("Signed out successfully.");
     router.push("/");
   };
+
+  // "Categories" is a place on the Blogs page, so it is never marked as the current page.
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   const initials = user?.fullName
     ? user.fullName.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
@@ -70,6 +78,7 @@ export function Navbar() {
 
   return (
     <header
+      data-site-header
       className={cn(
         "sticky top-0 z-50 w-full transition-[background-color,border-color,box-shadow] duration-300",
         scrolled
@@ -77,22 +86,21 @@ export function Navbar() {
           : "border-b border-transparent bg-background/0",
       )}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         {/* Logo */}
         <Link href="/" aria-label="Go to BloggerSpace home">
           <Logo size={36} />
         </Link>
 
         {/* Desktop nav links */}
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-          {primaryNav
-            .filter((item) => !item.authRequired) // writing has its own button on the right
-            .map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Primary">
+          {primaryNav.map((item) => {
+            const active = isActive(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
                   active
@@ -107,20 +115,21 @@ export function Navbar() {
         </nav>
 
         {/* Right: theme + auth */}
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <NavSearch />
+          <ThemeMenu className="max-sm:hidden" />
 
           {/* Desktop auth — hidden during hydration to prevent flash */}
           {!isLoading && (
-            <div className="hidden items-center gap-2 md:flex">
+            <div className="hidden items-center gap-2 lg:flex">
               {user ? (
                 <>
                   {/* Write button only for regular users */}
                   {isRegularUser && (
-                    <Button asChild size="sm" variant="ghost">
+                    <Button asChild size="sm" className="ml-1 rounded-full text-sm">
                       <Link href="/bloggerspace/newblog">
                         <Pencil className="size-3.5" />
-                        Write
+                        {UI.write}
                       </Link>
                     </Button>
                   )}
@@ -128,7 +137,7 @@ export function Navbar() {
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button
-                        className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary ring-2 ring-primary/20 transition-opacity hover:opacity-80"
+                        className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary ring-2 ring-primary/20 transition-opacity hover:opacity-80"
                         aria-label="User menu"
                       >
                         {initials}
@@ -164,13 +173,13 @@ export function Navbar() {
                 </>
               ) : (
                 <>
-                  <Button asChild variant="ghost" size="sm">
-                    <Link href="/login">Sign in</Link>
+                  <Button asChild variant="ghost" size="sm" className="rounded-full text-sm">
+                    <Link href="/login">Sign In</Link>
                   </Button>
-                  <Button asChild size="sm">
+                  <Button asChild size="sm" className="rounded-full text-sm">
                     <Link href="/signup">
                       <Pencil className="size-3.5" />
-                      Start writing
+                      {UI.write}
                     </Link>
                   </Button>
                 </>
@@ -181,7 +190,7 @@ export function Navbar() {
           {/* Mobile hamburger */}
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
+              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
                 <Menu className="size-5" />
               </Button>
             </SheetTrigger>
@@ -212,11 +221,8 @@ export function Navbar() {
               )}
 
               <nav className="mt-3 flex flex-1 flex-col gap-1 overflow-y-auto min-h-0" aria-label="Mobile navigation">
-                {/* Write: members only, visitors have the button at the bottom */}
-                {primaryNav
-                  .filter((item) => !item.authRequired || (user && isRegularUser))
-                  .map((item) => {
-                    const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                {primaryNav.map((item) => {
+                    const active = isActive(item.href);
                     return (
                       <Link
                         key={item.href}
@@ -252,7 +258,11 @@ export function Navbar() {
               </nav>
 
               <div className="mt-auto flex flex-col gap-2 pt-4">
-                <Separator className="mb-2" />
+                <Separator className="mb-1" />
+                <div className="mb-1 flex items-center justify-between px-3 text-sm font-medium text-muted-foreground">Theme<ThemeToggle /></div>
+                {user && isRegularUser && (
+                  <Button asChild className="w-full"><Link href="/bloggerspace/newblog"><Pencil className="size-3.5" />{UI.write}</Link></Button>
+                )}
                 {user ? (
                   <Button variant="outline" className="w-full" onClick={handleLogout}>
                     <LogOut className="size-4" />
@@ -263,13 +273,13 @@ export function Navbar() {
                     <Button asChild variant="outline" className="w-full">
                       <Link href="/login">
                         <User className="size-4" />
-                        Sign in
+                        Sign In
                       </Link>
                     </Button>
                     <Button asChild className="w-full">
                       <Link href="/signup">
                         <Pencil className="size-3.5" />
-                        Start writing
+                        {UI.write}
                       </Link>
                     </Button>
                   </>

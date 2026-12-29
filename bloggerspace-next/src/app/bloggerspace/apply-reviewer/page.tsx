@@ -86,7 +86,7 @@ export default function ApplyReviewerPage() {
             <ul className="space-y-2 text-xs text-muted-foreground">
               <li className="flex items-start gap-2">
                 <Star className="mt-0.5 size-3.5 shrink-0 text-primary" />
-                Read and rate submitted blog posts for quality and accuracy
+                Read and rate submitted blogs for quality and accuracy
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-primary" />
@@ -199,7 +199,7 @@ export default function ApplyReviewerPage() {
           <ul className="space-y-2 text-xs text-muted-foreground">
             <li className="flex items-start gap-2">
               <Star className="mt-0.5 size-3.5 shrink-0 text-primary" />
-              Read and rate submitted blog posts for quality and accuracy
+              Read and rate submitted blogs for quality and accuracy
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-primary" />

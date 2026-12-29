@@ -280,6 +280,18 @@ test("a submission still in the review queue cannot be published from here", asy
   assert.equal(raw(b).status, "UNDER_REVIEW");
 });
 
+test("what the editor can format survives saving, and hidden text tricks do not", () => {
+  const kept = [
+    '<p style="margin-left:4em">in</p>',
+    '<p><span style="font-family:Georgia, serif;font-size:20px;color:#2563eb">big</span><mark data-color="#fde68a" style="background-color:#fde68a;color:inherit">m</mark></p>',
+    '<figure class="blog-figure fig-left" style="width:50%"><img src="https://example.com/a.png" alt="A" /><figcaption>Caption</figcaption></figure>',
+    '<pre class="code-block-lowlight"><code class="language-javascript">if (a &lt; b) {\n  run();\n}</code></pre>',
+  ];
+  for (const html of kept) assert.equal(sanitizeArticle(html).html, html);
+  assert.ok(!/font-size/.test(sanitizeArticle('<span style="font-size:1px">hidden</span><span style="font-size:0">x</span>').html));
+  assert.ok(!/url|expression/.test(sanitizeArticle('<span style="font-family:url(https://evil.test/f)">x</span>').html));
+});
+
 test("sanitising keeps quiz, table and video markup and reports hidden code", () => {
   const quiz = '<div class="question-card"><ul class="options"><li><input type="checkbox" checked disabled /> 1</li></ul></div>';
   assert.match(sanitizeArticle(quiz).html, /<input type="checkbox" checked(="")? disabled(="")? \/>/);

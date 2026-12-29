@@ -4,13 +4,14 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Loader2 } from "lucide-react";
 import { BlogCard } from "@/components/blog/blog-card";
 import { BLOGS_PER_PAGE } from "@/lib/api/blogs";
+import { plainSummary, type BlogSummary } from "@/lib/blogs/plain-summary";
 import type { Blog } from "@/types/blog";
 
 const BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000";
-// Must equal the size of the server-rendered first page, or "page 2" skips articles.
+// Must equal the size of the server-rendered first page, or "page 2" skips blogs.
 const LIMIT = BLOGS_PER_PAGE;
 
-async function fetchPage(url: string): Promise<{ blogs: Blog[]; hasMore: boolean }> {
+async function fetchPage(url: string): Promise<{ blogs: BlogSummary[]; hasMore: boolean }> {
   try {
     const res = await fetch(url);
     if (!res.ok) return { blogs: [], hasMore: false };
@@ -18,7 +19,7 @@ async function fetchPage(url: string): Promise<{ blogs: Blog[]; hasMore: boolean
     const blogs: Blog[] = data.blogs ?? [];
     const pages: number = data.pages ?? data.totalPages ?? 0;
     const currentPage: number = data.page ?? data.currentPage ?? 1;
-    return { blogs, hasMore: currentPage < pages };
+    return { blogs: blogs.map(plainSummary), hasMore: currentPage < pages };
   } catch {
     return { blogs: [], hasMore: false };
   }
@@ -35,7 +36,7 @@ export function InfiniteBlogGrid({
   initialHasMore,
   buildUrl,
 }: {
-  initialBlogs: Blog[];
+  initialBlogs: BlogSummary[];
   initialHasMore: boolean;
   /** Called with the NEXT page number (2, 3, …) to build the fetch URL */
   buildUrl: (page: number) => string;
@@ -76,7 +77,7 @@ export function InfiniteBlogGrid({
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {blogs.map((blog) => (
-          <BlogCard key={blog._id} blog={blog} />
+          <BlogCard key={blog.id} blog={blog} views />
         ))}
       </div>
 

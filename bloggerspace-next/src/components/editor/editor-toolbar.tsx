@@ -1,691 +1,261 @@
 "use client";
 
-import type { Editor } from "@tiptap/react";
-import { useRef, useState, useEffect, useCallback } from "react";
-import ReactDOM from "react-dom";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEditorState, type Editor } from "@tiptap/react";
 import {
-  Bold, Italic, Underline as UnderlineIcon, Strikethrough,
-  List, ListOrdered, ListChecks, Quote, Code, Minus,
-  Link2, Undo2, Redo2, CodeSquare,
-  AlignLeft, AlignCenter, AlignRight, AlignJustify,
-  Highlighter, Image as ImageIcon, Upload, Table as TableIcon,
-  RemoveFormatting, FileCode, Code2,
-  Search, SubscriptIcon, SuperscriptIcon,
-  TableRowsSplit, Columns3, Trash2, Merge, Plus,
-  ChevronDown, Music,
-  ChevronsDownUp, SmilePlus, Video,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Baseline, Bold, ChevronsDownUp, Code, CodeSquare, Ellipsis, FileCode, Highlighter, Image as ImageIcon,
+  IndentDecrease, IndentIncrease, Italic, Keyboard, Link2, List, ListChecks, ListOrdered, Minus, Music, Omega, Quote, Redo2, RemoveFormatting, Search, SmilePlus,
+  Strikethrough, Subscript, Superscript, Table as TableIcon, Underline, Undo2, Upload, Video, X, ChevronUp, ChevronDown,
 } from "lucide-react";
-import { cn } from "@/lib/utils/cn";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils/cn";
+import { EMOJIS, FONTS, SIZES, SPECIAL_CHARS } from "./editor-data";
+import { Btn, GroupLabel, Item, Line, Menu } from "./editor-ui";
+import { AddressPanel, ColorPanel, LinkPanel } from "./editor-panels";
+import { findState, replaceMatches, setFind } from "./extensions/find";
+import { IMAGE_ACCEPT, insertImages } from "./image-upload";
 
-// ─── Data ─────────────────────────────────────────────────────────────────────
+type Props = { editor: Editor; simple: boolean; sourceMode: boolean; onToggleSource: () => void; findOpen: boolean; setFindOpen: (v: boolean) => void; actions: ReactNode };
 
-const CODE_LANGUAGES = [
-  { value: "plaintext",   label: "Plain text" },
-  { value: "javascript",  label: "JavaScript" },
-  { value: "typescript",  label: "TypeScript" },
-  { value: "jsx",         label: "JSX" },
-  { value: "tsx",         label: "TSX" },
-  { value: "html",        label: "HTML" },
-  { value: "css",         label: "CSS" },
-  { value: "python",      label: "Python" },
-  { value: "java",        label: "Java" },
-  { value: "c",           label: "C" },
-  { value: "cpp",         label: "C++" },
-  { value: "csharp",      label: "C#" },
-  { value: "go",          label: "Go" },
-  { value: "rust",        label: "Rust" },
-  { value: "php",         label: "PHP" },
-  { value: "ruby",        label: "Ruby" },
-  { value: "swift",       label: "Swift" },
-  { value: "kotlin",      label: "Kotlin" },
-  { value: "sql",         label: "SQL" },
-  { value: "bash",        label: "Bash / Shell" },
-  { value: "json",        label: "JSON" },
-  { value: "yaml",        label: "YAML" },
-  { value: "markdown",    label: "Markdown" },
-  { value: "xml",         label: "XML" },
-  { value: "dockerfile",  label: "Dockerfile" },
-];
+const icon = "size-4";
+const ALIGN = { left: AlignLeft, center: AlignCenter, right: AlignRight, justify: AlignJustify };
 
-const SPECIAL_CHARS = [
-  { group: "Symbols",    chars: ["©", "®", "™", "§", "¶", "†", "‡", "•", "·", "…", "‣", "‰", "№"] },
-  { group: "Quotes",     chars: ["“", "”", "‘", "’", "«", "»", "‹", "›", "„", "‟"] },
-  { group: "Math",       chars: ["±", "×", "÷", "≠", "≤", "≥", "≈", "∞", "√", "∑", "∫", "π", "°", "′", "″"] },
-  { group: "Arrows",     chars: ["→", "←", "↑", "↓", "↔", "↕", "⇒", "⇐", "⟹", "⟺", "↗", "↘", "↙", "↖"] },
-  { group: "Greek",      chars: ["α", "β", "γ", "δ", "ε", "ζ", "η", "θ", "λ", "μ", "ν", "ξ", "π", "σ", "φ", "ψ", "ω"] },
-  { group: "Currency",   chars: ["€", "£", "¥", "₹", "₩", "₿", "¢", "₺", "₦"] },
-];
-
-const EMOJIS = [
-  { group: "Smileys", emojis: ["😀","😃","😄","😁","😆","😅","🤣","😂","🙂","🙃","😉","😊","😇","🥰","😍","🤩","😘","😗","☺️","😚","😙","🥲","😋","😛","😜","🤪","😝","🤑","🤗","🤭","🤫","🤔","🤐","🤨","😐","😑","😶","😏","😒","🙄","😬","🤥","😌","😔","😪","🤤","😴","😷","🤒","🤕","🤢","🤮","🤧","🥵","🥶","🥴","😵","🤯","🤠","🥳","😎","🤓","🧐"] },
-  { group: "People",   emojis: ["👋","🤚","🖐️","✋","🖖","👌","🤌","🤏","✌️","🤞","🤟","🤘","🤙","👈","👉","👆","🖕","👇","☝️","👍","👎","✊","👊","🤛","🤜","👏","🙌","👐","🤲","🤝","🙏","💪","🦾","✍️","💅","🤳","💃","🕺","👶","🧒","👦","👧","🧑","👱","👨","👩","🧓","👴","👵"] },
-  { group: "Nature",   emojis: ["🐶","🐱","🐭","🐹","🐰","🦊","🐻","🐼","🐨","🐯","🦁","🐮","🐷","🐸","🐵","🙈","🙉","🙊","🐔","🐧","🐦","🐤","🦆","🦅","🦉","🦇","🐺","🐗","🐴","🦄","🐝","🐛","🦋","🐌","🐞","🐜","🌸","🌺","🌻","🌹","🌷","🌱","🌿","🍀","🍃","🍂","🍁","🌾","🌵","🌴","🌳","🌲","🍄","🌊","🌈","☀️","🌙","⭐","❄️","🔥","💧","🌍"] },
-  { group: "Food",     emojis: ["🍎","🍊","🍋","🍇","🍓","🫐","🍒","🍑","🥭","🍍","🥥","🥝","🍅","🍆","🥑","🥦","🥬","🥒","🌶️","🧄","🧅","🥔","🍠","🥐","🥖","🍞","🥨","🧀","🥚","🍳","🥞","🧇","🥓","🥩","🍗","🍖","🌭","🍔","🍟","🍕","🌮","🌯","🍱","🍜","🍝","🍣","🍤","🦐","🦀","🍦","🍧","🍨","🍩","🍪","🎂","🍰","🧁","🍫","🍬","🍭","☕","🍵","🧃","🥤","🧋","🍺","🍻","🥂","🍾"] },
-  { group: "Travel",   emojis: ["🚗","🚕","🚙","🚌","🏎️","🚓","🚑","🚒","🚐","🛻","🚚","🚛","🚜","🏍️","🛵","🚲","🛴","🚁","✈️","🚀","🛸","⛵","🚢","🗺️","🧭","🏔️","⛰️","🌋","🏕️","🏖️","🏜️","🏝️","🏙️","🌆","🌇","🌉","🗽","🗼","🏰","🏯","⛩️","🕋","⛪","🏠","🏡","🏢","🏥","🏦","🏨","🏪","🏫","🏭","🏬","🏮"] },
-  { group: "Objects",  emojis: ["⌚","📱","💻","⌨️","🖥️","🖨️","🖱️","💾","💿","📷","📸","📹","🎥","📞","☎️","📟","📺","📻","🎙️","🧭","⏱️","⏰","🕰️","⌛","⏳","📡","🔋","🔌","💡","🔦","🕯️","💰","💳","💎","⚙️","🔧","🔨","🪛","⛏️","🔩","🧲","🔫","💣","🔪","🛡️","🚪","🛏️","🛁","🧴","🧹","🧺","🧻","🧼","🛒","🧰","📦","📝","✏️","🖊️","📌","📍","✂️","🔏","🔐","🔒","🔓","🔑","🗝️","🔗","💬","💭","🗯️","💤"] },
-  { group: "Symbols",  emojis: ["❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💝","☮️","✝️","☪️","🕉️","☸️","✡️","☯️","☦️","⛎","🆔","☢️","☣️","🚫","✅","❌","⭕","🛑","⛔","📛","💯","💢","♨️","❗","❕","❓","❔","‼️","⁉️","🔅","🔆","🔱","⚜️","🔰","♻️","💱","💲","➕","➖","✖️","➗","♾️","⚠️","🔮","💬","💤"] },
-  { group: "Activities", emojis: ["⚽","🏀","🏈","⚾","🥎","🎾","🏐","🏉","🎱","🏓","🏸","🥊","🥅","⛳","🏹","🎣","🤿","🥌","🛷","🛹","⛸️","🎽","🎿","🏋️","🤼","🤸","🤺","🏇","⛷️","🏊","🏄","🚵","🚴","🏆","🥇","🥈","🥉","🏅","🎖️","🎗️","🎪","🎭","🎨","🎬","🎤","🎧","🎼","🎹","🥁","🎷","🎺","🎸","🪕","🎻","🎲","♟️","🎯","🎳","🎮","🎰","🧩"] },
-];
-
-// ─── Find helpers ─────────────────────────────────────────────────────────────
-function findMatches(editor: Editor, search: string, caseSensitive: boolean) {
-  const results: { from: number; to: number }[] = [];
-  if (!search.trim()) return results;
-  const needle = caseSensitive ? search : search.toLowerCase();
-  editor.state.doc.descendants((node, pos) => {
-    if (!node.isText) return;
-    const text = caseSensitive ? (node.text ?? "") : (node.text ?? "").toLowerCase();
-    let start = 0;
-    while (true) {
-      const idx = text.indexOf(needle, start);
-      if (idx === -1) break;
-      results.push({ from: pos + idx, to: pos + idx + needle.length });
-      start = idx + 1;
-    }
-  });
-  return results;
-}
-
-function replaceAll(editor: Editor, search: string, replacement: string, caseSensitive: boolean) {
-  const matches = findMatches(editor, search, caseSensitive);
-  if (!matches.length) return 0;
-  let tr = editor.state.tr;
-  for (let i = matches.length - 1; i >= 0; i--) {
-    const { from, to } = matches[i];
-    if (replacement) tr = tr.replaceWith(from, to, editor.state.schema.text(replacement));
-    else tr = tr.delete(from, to);
-  }
-  editor.view.dispatch(tr);
-  return matches.length;
-}
-
-function replaceNext(editor: Editor, search: string, replacement: string, caseSensitive: boolean) {
-  const matches = findMatches(editor, search, caseSensitive);
-  if (!matches.length) return;
-  const cursor = editor.state.selection.from;
-  const match = matches.find((m) => m.from >= cursor) ?? matches[0];
-  let tr = editor.state.tr;
-  if (replacement) tr = tr.replaceWith(match.from, match.to, editor.state.schema.text(replacement));
-  else tr = tr.delete(match.from, match.to);
-  editor.view.dispatch(tr);
-  editor.commands.setTextSelection(match.from + replacement.length);
-}
-
-// ─── Props ────────────────────────────────────────────────────────────────────
-interface ToolbarProps {
-  editor: Editor | null;
-  sourceMode: boolean;
-  onToggleSource: () => void;
-}
-
-// ─── EditorToolbar ────────────────────────────────────────────────────────────
-export function EditorToolbar({ editor, sourceMode, onToggleSource }: ToolbarProps) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [htmlDialogOpen, setHtmlDialogOpen] = useState(false);
-  const [rawHtml, setRawHtml] = useState("");
-  const [findOpen, setFindOpen] = useState(false);
-  const [findText, setFindText] = useState("");
-  const [replaceText, setReplaceText] = useState("");
-  const [caseSensitive, setCaseSensitive] = useState(false);
-  const [matchCount, setMatchCount] = useState(0);
-  const [uploading, setUploading] = useState(false);
-
-  // Dropdown open states
-  const [styleOpen, setStyleOpen] = useState(false);
-  const [alignOpen, setAlignOpen] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
-  const [blockOpen, setBlockOpen] = useState(false);
-  const [insertOpen, setInsertOpen] = useState(false);
-  const [specialOpen, setSpecialOpen] = useState(false);
-  const [emojiOpen, setEmojiOpen] = useState(false);
-  const [emojiSearch, setEmojiSearch] = useState("");
-
-  // Trigger refs (used by DropPortal to measure position)
-  const styleRef = useRef<HTMLDivElement>(null);
-  const alignRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const blockRef = useRef<HTMLDivElement>(null);
-  const insertRef = useRef<HTMLDivElement>(null);
-  const specialRef = useRef<HTMLDivElement>(null);
-  const emojiRef = useRef<HTMLDivElement>(null);
-
-  const closeAll = useCallback(() => {
-    setStyleOpen(false); setAlignOpen(false); setListOpen(false);
-    setBlockOpen(false); setInsertOpen(false); setSpecialOpen(false); setEmojiOpen(false);
+export function EditorToolbar({ editor, simple, sourceMode, onToggleSource, findOpen, setFindOpen, actions }: Props) {
+  const bar = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(900);
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    ro.observe(bar.current!);
+    return () => ro.disconnect();
   }, []);
+  const wide = width >= 1060, phone = width < 600;
 
-  // Close on outside click — portals are identified by data-toolbar-portal attribute
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      const target = e.target as Element;
-      if (target.closest?.("[data-toolbar-portal]")) return;
-      if (
-        !styleRef.current?.contains(target) &&
-        !alignRef.current?.contains(target) &&
-        !listRef.current?.contains(target) &&
-        !blockRef.current?.contains(target) &&
-        !insertRef.current?.contains(target) &&
-        !specialRef.current?.contains(target) &&
-        !emojiRef.current?.contains(target)
-      ) {
-        closeAll();
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [closeAll]);
-
-  useEffect(() => {
-    if (!editor || !findText) { setMatchCount(0); return; }
-    setMatchCount(findMatches(editor, findText, caseSensitive).length);
-  }, [editor, findText, caseSensitive]);
-
-  if (!editor) return null;
-
-  // ── Helpers ───────────────────────────────────────────────────────────────────
-  const setLink = () => {
-    const prev = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("URL", prev ?? "https://");
-    if (url === null) return;
-    if (url === "") { editor.chain().focus().unsetLink().run(); return; }
-    editor.chain().focus().setLink({ href: url }).run();
-  };
-
-  const insertImageByUrl = () => {
-    const url = window.prompt("Image URL:", "https://");
-    if (!url) return;
-    editor.chain().focus().setImage({ src: url }).run();
-  };
-
-  const insertImageByFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = "";
-    try {
-      setUploading(true);
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/upload/image", { method: "POST", body: form });
-      if (res.ok) {
-        const { url } = await res.json();
-        editor.chain().focus().setImage({ src: url }).run();
-        return;
-      }
-    } catch { /* fall through to base64 */ }
-    finally { setUploading(false); }
-    const reader = new FileReader();
-    reader.onload = () => editor.chain().focus().setImage({ src: reader.result as string }).run();
-    reader.readAsDataURL(file);
-  };
-
-  const insertYoutube = () => {
-    const url = window.prompt("YouTube URL:");
-    if (!url) return;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (editor.chain().focus() as any).setYoutubeVideo({ src: url }).run();
-    closeAll();
-  };
-
-  const insertAudio = () => {
-    const url = window.prompt("Audio URL (mp3/ogg/wav):");
-    if (!url) return;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (editor.chain().focus() as any).insertAudio({ src: url }).run();
-    closeAll();
-  };
-
-  const insertTable = () => {
-    editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-  };
-
-  const insertDetails = () => {
-    // @ts-expect-error — insertDetails is from our custom extension not in typedefs
-    editor.chain().focus().insertDetails().run();
-    closeAll();
-  };
-
-  const headingLabel = () => {
-    for (let i = 1; i <= 6; i++) {
-      if (editor.isActive("heading", { level: i })) return `H${i}`;
-    }
-    return "Normal";
-  };
-
-  const alignIcon = () => {
-    if (editor.isActive({ textAlign: "center" })) return <AlignCenter className="size-4" />;
-    if (editor.isActive({ textAlign: "right" })) return <AlignRight className="size-4" />;
-    if (editor.isActive({ textAlign: "justify" })) return <AlignJustify className="size-4" />;
-    return <AlignLeft className="size-4" />;
-  };
-
-  const listIcon = () => {
-    if (editor.isActive("orderedList")) return <ListOrdered className="size-4" />;
-    if (editor.isActive("taskList")) return <ListChecks className="size-4" />;
-    return <List className="size-4" />;
-  };
-
-  const isInTable = editor.isActive("table");
-  const isInCodeBlock = editor.isActive("codeBlock");
-  const currentLang = editor.getAttributes("codeBlock").language ?? "plaintext";
-  const filteredEmojis = emojiSearch
-    ? EMOJIS.map(g => ({ ...g, emojis: g.emojis.filter(e => e.includes(emojiSearch)) })).filter(g => g.emojis.length)
-    : EMOJIS;
-
-  return (
-    <div className="overflow-hidden border-b border-border bg-muted/30">
-
-      <div className="flex items-start">
-      <div className={cn("flex flex-1 flex-wrap items-center gap-0.5 px-2 py-1.5", sourceMode && "pointer-events-none opacity-40")}>
-
-        {/* History */}
-        <Btn onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title="Undo"><Undo2 className="size-4" /></Btn>
-        <Btn onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo"><Redo2 className="size-4" /></Btn>
-
-        <Sep />
-
-        {/* ── Style dropdown ──────────────────────────────────────────────────── */}
-        <div className="relative shrink-0" ref={styleRef}>
-          <DropBtn onClick={() => { closeAll(); setStyleOpen(v => !v); }} active={styleOpen} title="Text style">
-            <span className="min-w-14 text-left text-xs font-semibold">{headingLabel()}</span>
-            <ChevronDown className="size-3 shrink-0" />
-          </DropBtn>
-          <DropPortal open={styleOpen} triggerRef={styleRef}>
-            <DropItem onClick={() => { editor.chain().focus().setParagraph().run(); closeAll(); }} active={editor.isActive("paragraph")}>
-              <span className="text-sm">Normal text</span>
-            </DropItem>
-            <div className="my-1 border-t border-border/50" />
-            {([1,2,3,4,5,6] as const).map((lvl) => {
-              const sizes = ["2em","1.5em","1.25em","1.1em","1em","0.9em"] as const;
-              return (
-                <DropItem key={lvl} onClick={() => { editor.chain().focus().toggleHeading({ level: lvl }).run(); closeAll(); }} active={editor.isActive("heading", { level: lvl })}>
-                  <span style={{ fontSize: sizes[lvl - 1], fontWeight: 600, lineHeight: 1.2 }}>Heading {lvl}</span>
-                </DropItem>
-              );
-            })}
-          </DropPortal>
-        </div>
-
-        <Sep />
-
-        {/* Text formatting */}
-        <Btn onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive("bold")} title="Bold"><Bold className="size-4" /></Btn>
-        <Btn onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive("italic")} title="Italic"><Italic className="size-4" /></Btn>
-        <Btn onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive("underline")} title="Underline"><UnderlineIcon className="size-4" /></Btn>
-        <Btn onClick={() => editor.chain().focus().toggleStrike().run()} active={editor.isActive("strike")} title="Strikethrough"><Strikethrough className="size-4" /></Btn>
-        <Btn onClick={() => editor.chain().focus().toggleSubscript().run()} active={editor.isActive("subscript")} title="Subscript"><SubscriptIcon className="size-4" /></Btn>
-        <Btn onClick={() => editor.chain().focus().toggleSuperscript().run()} active={editor.isActive("superscript")} title="Superscript"><SuperscriptIcon className="size-4" /></Btn>
-        <Btn onClick={() => editor.chain().focus().toggleHighlight({ color: "#fde68a" }).run()} active={editor.isActive("highlight")} title="Highlight"><Highlighter className="size-4" /></Btn>
-
-        {/* Text color */}
-        <label className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground" title="Text color">
-          <span className="text-xs font-bold underline" style={{ textDecorationColor: "currentcolor" }}>A</span>
-          <input type="color" className="sr-only" onChange={(e) => editor.chain().focus().setColor(e.target.value).run()} />
-        </label>
-
-        <Btn onClick={() => editor.chain().focus().unsetAllMarks().run()} title="Clear formatting"><RemoveFormatting className="size-4" /></Btn>
-
-        <Sep />
-
-        {/* ── Alignment dropdown */}
-        <div className="relative shrink-0" ref={alignRef}>
-          <DropBtn onClick={() => { closeAll(); setAlignOpen(v => !v); }} active={alignOpen || editor.isActive({ textAlign: "center" }) || editor.isActive({ textAlign: "right" }) || editor.isActive({ textAlign: "justify" })} title="Text alignment">
-            {alignIcon()}
-            <ChevronDown className="size-3" />
-          </DropBtn>
-          <DropPortal open={alignOpen} triggerRef={alignRef}>
-            <DropItem onClick={() => { editor.chain().focus().setTextAlign("left").run(); closeAll(); }} active={editor.isActive({ textAlign: "left" })}><AlignLeft className="size-4" /> Align left</DropItem>
-            <DropItem onClick={() => { editor.chain().focus().setTextAlign("center").run(); closeAll(); }} active={editor.isActive({ textAlign: "center" })}><AlignCenter className="size-4" /> Align center</DropItem>
-            <DropItem onClick={() => { editor.chain().focus().setTextAlign("right").run(); closeAll(); }} active={editor.isActive({ textAlign: "right" })}><AlignRight className="size-4" /> Align right</DropItem>
-            <DropItem onClick={() => { editor.chain().focus().setTextAlign("justify").run(); closeAll(); }} active={editor.isActive({ textAlign: "justify" })}><AlignJustify className="size-4" /> Justify</DropItem>
-          </DropPortal>
-        </div>
-
-        <Sep />
-
-        {/* ── Lists dropdown */}
-        <div className="relative shrink-0" ref={listRef}>
-          <DropBtn onClick={() => { closeAll(); setListOpen(v => !v); }} active={listOpen || editor.isActive("bulletList") || editor.isActive("orderedList") || editor.isActive("taskList")} title="Lists">
-            {listIcon()}
-            <ChevronDown className="size-3" />
-          </DropBtn>
-          <DropPortal open={listOpen} triggerRef={listRef}>
-            <DropItem onClick={() => { editor.chain().focus().toggleBulletList().run(); closeAll(); }} active={editor.isActive("bulletList")}><List className="size-4" /> Bullet list</DropItem>
-            <DropItem onClick={() => { editor.chain().focus().toggleOrderedList().run(); closeAll(); }} active={editor.isActive("orderedList")}><ListOrdered className="size-4" /> Ordered list</DropItem>
-            <DropItem onClick={() => { editor.chain().focus().toggleTaskList().run(); closeAll(); }} active={editor.isActive("taskList")}><ListChecks className="size-4" /> Task list</DropItem>
-          </DropPortal>
-        </div>
-
-        <Sep />
-
-        {/* ── Blocks dropdown ─────────────────────────────────────────────────── */}
-        <div className="relative shrink-0" ref={blockRef}>
-          <DropBtn onClick={() => { closeAll(); setBlockOpen(v => !v); }} active={blockOpen} title="Block elements">
-            <CodeSquare className="size-4" />
-            <ChevronDown className="size-3" />
-          </DropBtn>
-          <DropPortal open={blockOpen} triggerRef={blockRef}>
-            <DropItem onClick={() => { editor.chain().focus().toggleBlockquote().run(); closeAll(); }} active={editor.isActive("blockquote")}><Quote className="size-4" /> Blockquote</DropItem>
-            <DropItem onClick={() => { editor.chain().focus().toggleCode().run(); closeAll(); }} active={editor.isActive("code")}><Code className="size-4" /> Inline code</DropItem>
-            <DropItem onClick={() => { editor.chain().focus().toggleCodeBlock().run(); closeAll(); }} active={editor.isActive("codeBlock")}><CodeSquare className="size-4" /> Code block</DropItem>
-            <DropItem onClick={insertDetails} active={editor.isActive("details")}><ChevronsDownUp className="size-4" /> Details / accordion</DropItem>
-            <DropItem onClick={() => { editor.chain().focus().setHorizontalRule().run(); closeAll(); }}><Minus className="size-4" /> Horizontal rule</DropItem>
-          </DropPortal>
-        </div>
-
-        <Sep />
-
-        {/* Direct insert: Link, Image by URL, Upload, Table */}
-        <Btn onClick={setLink} active={editor.isActive("link")} title="Insert / edit link"><Link2 className="size-4" /></Btn>
-        <Btn onClick={insertImageByUrl} title="Insert image by URL"><ImageIcon className="size-4" /></Btn>
-        <label
-          className={cn(
-            "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-            uploading && "pointer-events-none opacity-50",
-          )}
-          title={uploading ? "Uploading…" : "Upload image from device"}
-        >
-          <Upload className="size-4" />
-          <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={insertImageByFile} />
-        </label>
-        <Btn onClick={insertTable} title="Insert table"><TableIcon className="size-4" /></Btn>
-
-        {/* ── Media / More dropdown ────────────────────────────────────────────── */}
-        <div className="relative shrink-0" ref={insertRef}>
-          <DropBtn onClick={() => { closeAll(); setInsertOpen(v => !v); }} active={insertOpen} title="Insert media & more">
-            <Plus className="size-4" />
-            <ChevronDown className="size-3" />
-          </DropBtn>
-          <DropPortal open={insertOpen} triggerRef={insertRef}>
-            <DropItem onClick={insertYoutube}><Video className="size-4" /> YouTube video</DropItem>
-            <DropItem onClick={insertAudio}><Music className="size-4" /> Audio</DropItem>
-            <DropItem onClick={() => { setRawHtml(""); setHtmlDialogOpen(true); closeAll(); }}><FileCode className="size-4" /> Insert HTML</DropItem>
-          </DropPortal>
-        </div>
-
-        <Sep />
-
-        {/* Special characters */}
-        <div className="relative shrink-0" ref={specialRef}>
-          <Btn onClick={() => { closeAll(); setSpecialOpen(v => !v); }} active={specialOpen} title="Special characters">
-            <span className="text-xs font-bold">Ω</span>
-          </Btn>
-          <DropPortal open={specialOpen} triggerRef={specialRef} className="w-72 p-3">
-            {SPECIAL_CHARS.map(({ group, chars }) => (
-              <div key={group} className="mb-2 last:mb-0">
-                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{group}</p>
-                <div className="flex flex-wrap gap-0.5">
-                  {chars.map((ch) => (
-                    <button key={ch} type="button"
-                      onClick={() => { editor.chain().focus().insertContent(ch).run(); setSpecialOpen(false); }}
-                      className="flex size-7 items-center justify-center rounded text-sm hover:bg-accent hover:text-foreground transition-colors"
-                      title={`U+${ch.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}`}
-                    >{ch}</button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </DropPortal>
-        </div>
-
-        {/* Emoji picker */}
-        <div className="relative shrink-0" ref={emojiRef}>
-          <Btn onClick={() => { closeAll(); setEmojiOpen(v => !v); }} active={emojiOpen} title="Emoji">
-            <SmilePlus className="size-4" />
-          </Btn>
-          <DropPortal open={emojiOpen} triggerRef={emojiRef} className="w-80 p-0 py-0">
-            <div className="border-b border-border px-3 py-2">
-              <input
-                value={emojiSearch}
-                onChange={e => setEmojiSearch(e.target.value)}
-                placeholder="Search emoji…"
-                className="w-full rounded-md bg-muted px-2 py-1 text-xs outline-none placeholder:text-muted-foreground"
-                autoFocus
-              />
-            </div>
-            <div className="max-h-64 overflow-y-auto p-3">
-              {filteredEmojis.map(({ group, emojis }) => (
-                <div key={group} className="mb-3 last:mb-0">
-                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{group}</p>
-                  <div className="flex flex-wrap gap-0.5">
-                    {emojis.map((em, i) => (
-                      <button key={i} type="button"
-                        onClick={() => { editor.chain().focus().insertContent(em).run(); setEmojiOpen(false); setEmojiSearch(""); }}
-                        className="flex size-8 items-center justify-center rounded text-lg hover:bg-accent transition-colors"
-                        title={em}
-                      >{em}</button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {filteredEmojis.length === 0 && (
-                <p className="py-4 text-center text-xs text-muted-foreground">No emojis found</p>
-              )}
-            </div>
-          </DropPortal>
-        </div>
-
-        <Sep />
-
-        {/* Find & Replace */}
-        <Btn onClick={() => { closeAll(); setFindOpen(v => !v); }} active={findOpen} title="Find & Replace"><Search className="size-4" /></Btn>
-      </div>
-
-      {/* Source toggle — outside disabled wrapper, always clickable */}
-      <div className="flex shrink-0 items-center py-1.5 pr-2">
-        <Btn onClick={onToggleSource} active={sourceMode} title={sourceMode ? "Switch to visual editor" : "Edit source HTML"}><Code2 className="size-4" /></Btn>
-      </div>
-    </div>
-
-      {/* ── Code block language selector ──────────────────────────────────────── */}
-      {isInCodeBlock && (
-        <div className="flex items-center gap-2 border-t border-border/50 bg-muted/20 px-3 py-1.5">
-          <span className="text-xs text-muted-foreground">Language:</span>
-          <select
-            value={currentLang}
-            onChange={(e) => editor.commands.updateAttributes("codeBlock", { language: e.target.value })}
-            className="rounded border border-border bg-background px-2 py-0.5 text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
-          >
-            {CODE_LANGUAGES.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {/* ── Table context toolbar ─────────────────────────────────────────────── */}
-      {isInTable && (
-        <div className="flex flex-wrap items-center gap-0.5 border-t border-border/50 bg-muted/20 px-3 py-1.5">
-          <span className="text-xs text-muted-foreground mr-1">Table:</span>
-          <CtxBtn onClick={() => editor.chain().focus().addRowBefore().run()} title="Add row above"><TableRowsSplit className="size-3.5 rotate-180" /><span>Row ↑</span></CtxBtn>
-          <CtxBtn onClick={() => editor.chain().focus().addRowAfter().run()} title="Add row below"><TableRowsSplit className="size-3.5" /><span>Row ↓</span></CtxBtn>
-          <CtxBtn onClick={() => editor.chain().focus().deleteRow().run()} title="Delete row" danger><Trash2 className="size-3.5" /><span>Del Row</span></CtxBtn>
-          <div className="mx-1 h-4 w-px bg-border" />
-          <CtxBtn onClick={() => editor.chain().focus().addColumnBefore().run()} title="Add column left"><Columns3 className="size-3.5 rotate-180" /><span>Col ←</span></CtxBtn>
-          <CtxBtn onClick={() => editor.chain().focus().addColumnAfter().run()} title="Add column right"><Columns3 className="size-3.5" /><span>Col →</span></CtxBtn>
-          <CtxBtn onClick={() => editor.chain().focus().deleteColumn().run()} title="Delete column" danger><Trash2 className="size-3.5" /><span>Del Col</span></CtxBtn>
-          <div className="mx-1 h-4 w-px bg-border" />
-          <CtxBtn onClick={() => editor.chain().focus().mergeCells().run()} title="Merge cells"><Merge className="size-3.5" /><span>Merge</span></CtxBtn>
-          <CtxBtn onClick={() => editor.chain().focus().splitCell().run()} title="Split cell"><Plus className="size-3.5" /><span>Split</span></CtxBtn>
-          <div className="mx-1 h-4 w-px bg-border" />
-          <CtxBtn onClick={() => editor.chain().focus().deleteTable().run()} title="Delete table" danger><Trash2 className="size-3.5" /><span>Delete Table</span></CtxBtn>
-        </div>
-      )}
-
-      {/* ── Find & Replace panel ──────────────────────────────────────────────── */}
-      {findOpen && (
-        <div className="border-t border-border/50 bg-muted/20 px-3 py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-2 py-1">
-              <Search className="size-3.5 shrink-0 text-muted-foreground" />
-              <input
-                placeholder="Find…" value={findText}
-                onChange={(e) => setFindText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && editor) {
-                    editor.commands.focus();
-                    const matches = findMatches(editor, findText, caseSensitive);
-                    setMatchCount(matches.length);
-                    if (matches[0]) editor.commands.setTextSelection(matches[0]);
-                  }
-                }}
-                className="w-36 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
-                autoFocus
-              />
-              {findText && <span className="text-[10px] text-muted-foreground whitespace-nowrap">{matchCount} match{matchCount !== 1 ? "es" : ""}</span>}
-            </div>
-            <div className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-2 py-1">
-              <input placeholder="Replace…" value={replaceText} onChange={(e) => setReplaceText(e.target.value)} className="w-36 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground" />
-            </div>
-            <label className="flex cursor-pointer items-center gap-1 text-xs text-muted-foreground select-none">
-              <input type="checkbox" checked={caseSensitive} onChange={(e) => setCaseSensitive(e.target.checked)} className="rounded" /> Aa
-            </label>
-            <button type="button" onClick={() => editor && replaceNext(editor, findText, replaceText, caseSensitive)} disabled={!findText} className="rounded-md bg-muted px-3 py-1 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-40 transition-colors">Replace</button>
-            <button type="button"
-              onClick={() => {
-                if (!editor) return;
-                const n = replaceAll(editor, findText, replaceText, caseSensitive);
-                toast.success(`Replaced ${n} occurrence${n !== 1 ? "s" : ""}.`);
-                setMatchCount(0); setFindText("");
-              }}
-              disabled={!findText}
-              className="rounded-md bg-muted px-3 py-1 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-40 transition-colors"
-            >Replace All</button>
-            <button type="button" onClick={() => { setFindOpen(false); setFindText(""); setReplaceText(""); }} className="ml-auto text-xs text-muted-foreground hover:text-foreground transition-colors">✕ Close</button>
-          </div>
-        </div>
-      )}
-
-      {/* ── HTML insert dialog ────────────────────────────────────────────────── */}
-      {htmlDialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl mx-4">
-            <p className="font-serif text-lg font-semibold mb-1">Insert HTML</p>
-            <p className="text-xs text-muted-foreground mb-3">Paste raw HTML to insert at the cursor position.</p>
-            <textarea value={rawHtml} onChange={(e) => setRawHtml(e.target.value)} rows={8} className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-ring resize-y" placeholder="<p>Your HTML here…</p>" autoFocus />
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setHtmlDialogOpen(false)} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted transition-colors">Cancel</button>
-              <button type="button"
-                onClick={() => {
-                  if (rawHtml.trim()) editor.chain().focus().insertContent(rawHtml, { parseOptions: { preserveWhitespace: false } }).run();
-                  setHtmlDialogOpen(false);
-                }}
-                className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 transition-colors"
-              >Insert</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── DropPortal — renders dropdown to document.body via portal ────────────────
-// This prevents any parent overflow:hidden/auto from clipping the menu.
-function DropPortal({
-  open,
-  triggerRef,
-  children,
-  className,
-}: {
-  open: boolean;
-  triggerRef: React.RefObject<HTMLElement | null>;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  // Hidden until measured/positioned so it never flashes at the wrong spot.
-  const [style, setStyle] = useState<React.CSSProperties>({
-    position: "fixed",
-    top: 0,
-    left: 0,
-    visibility: "hidden",
+  // Without this the buttons would only follow typing, not a moved cursor.
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      undo: e.can().undo(), redo: e.can().redo(),
+      heading: [1, 2, 3, 4, 5, 6].find((level) => e.isActive("heading", { level })) ?? 0,
+      bold: e.isActive("bold"), italic: e.isActive("italic"), underline: e.isActive("underline"), strike: e.isActive("strike"), sub: e.isActive("subscript"), sup: e.isActive("superscript"),
+      code: e.isActive("code"), codeBlock: e.isActive("codeBlock"), quote: e.isActive("blockquote"), link: e.isActive("link"), mark: e.isActive("highlight"), table: e.isActive("table"),
+      bullet: e.isActive("bulletList"), ordered: e.isActive("orderedList"), task: e.isActive("taskList"),
+      align: ((["center", "right", "justify"] as const).find((a) => e.isActive({ textAlign: a })) ?? "left") as "left" | "center" | "right" | "justify",
+      color: (e.getAttributes("textStyle").color as string | undefined) ?? "", font: (e.getAttributes("textStyle").fontFamily as string | undefined) ?? "", size: (e.getAttributes("textStyle").fontSize as string | undefined) ?? "",
+    }),
   });
 
-  useEffect(() => {
-    if (!open || !triggerRef.current || !ref.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const margin = 8;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const dropW = ref.current.offsetWidth;
+  const run = () => editor.chain().focus();
+  const AlignIcon = ALIGN[s.align];
+  const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
-    // Right-align the menu to the trigger by default; fall back to left-align;
-    // then clamp fully inside the viewport so it can't be cut off on small screens.
-    let left = rect.right - dropW;
-    if (left < margin) left = rect.left;
-    left = Math.max(margin, Math.min(left, vw - dropW - margin));
+  const history = <><Btn label="Undo" keys={`${mod}Z`} disabled={!s.undo} onClick={() => run().undo().run()}><Undo2 className={icon} /></Btn><Btn label="Redo" keys={`${mod}Y`} disabled={!s.redo} onClick={() => run().redo().run()}><Redo2 className={icon} /></Btn></>;
 
-    const top = rect.bottom + 4;
-    setStyle({
-      position: "fixed",
-      top,
-      left,
-      // Never exceed the viewport — width wraps, height scrolls if needed.
-      maxWidth: vw - margin * 2,
-      maxHeight: vh - top - margin,
-      overflowY: "auto",
-      zIndex: 9999,
-      visibility: "visible",
-    });
-  }, [open, triggerRef]);
+  const style = (
+    <Menu label="Paragraph style" face={<span className={cn("text-left text-sm", phone ? "" : "min-w-16")}>{s.heading ? (phone ? `H${s.heading}` : `Heading ${s.heading}`) : phone ? "Text" : "Paragraph"}</span>}>
+      {(close) => (
+        <>
+          <Item active={!s.heading && !s.codeBlock} onClick={() => { run().setParagraph().run(); close(); }} keys={`${mod}Alt+0`}>Paragraph</Item>
+          {([2, 3, 4, 5, 6] as const).map((level) => (
+            <Item key={level} active={s.heading === level} onClick={() => { run().toggleHeading({ level }).run(); close(); }} keys={`${mod}Alt+${level}`}>
+              <span className="font-serif font-semibold" style={{ fontSize: `${[0, 0, 1.35, 1.2, 1.08, 1, 0.92][level]}rem` }}>Heading {level}</span>
+            </Item>
+          ))}
+        </>
+      )}
+    </Menu>
+  );
 
-  if (!open || typeof document === "undefined") return null;
+  const fontMenu = (
+    <Menu label="Font" face={<span className="max-w-20 truncate text-sm">{FONTS.find((f) => f.value && f.value === s.font)?.label ?? "Font"}</span>} active={Boolean(s.font)}>
+      {(close) => FONTS.map((f) => <Item key={f.label} active={s.font === f.value} onClick={() => { (f.value ? run().setFontFamily(f.value) : run().unsetFontFamily()).run(); close(); }}><span style={{ fontFamily: f.value || undefined }}>{f.label}</span></Item>)}
+    </Menu>
+  );
+  const sizeMenu = (
+    <Menu label="Font size" face={<span className="text-sm">{s.size ? s.size.replace("px", "") : "Size"}</span>} active={Boolean(s.size)}>
+      {(close) => SIZES.map((f) => <Item key={f.label} active={s.size === f.value} onClick={() => { (f.value ? run().setFontSize(f.value) : run().unsetFontSize()).run(); close(); }}>{f.label}</Item>)}
+    </Menu>
+  );
+  const fonts = <>{fontMenu}{sizeMenu}</>;
 
-  return ReactDOM.createPortal(
-    <div
-      ref={ref}
-      data-toolbar-portal=""
-      style={style}
-      className={cn("w-max min-w-40 rounded-xl border border-border bg-card py-1 shadow-xl", className)}
-    >
-      {children}
-    </div>,
-    document.body
+  const marks = (
+    <>
+      <Btn label="Bold" keys={`${mod}B`} active={s.bold} onClick={() => run().toggleBold().run()}><Bold className={icon} /></Btn>
+      <Btn label="Italic" keys={`${mod}I`} active={s.italic} onClick={() => run().toggleItalic().run()}><Italic className={icon} /></Btn>
+      <Btn label="Underline" keys={`${mod}U`} active={s.underline} onClick={() => run().toggleUnderline().run()}><Underline className={icon} /></Btn>
+      {(wide || phone) && <Btn label="Strikethrough" active={s.strike} onClick={() => run().toggleStrike().run()}><Strikethrough className={icon} /></Btn>}
+    </>
+  );
+  const colors = simple ? null : (
+    <>
+      <Menu label="Text colour" active={Boolean(s.color)} plain face={<Baseline className={icon} style={s.color ? { color: s.color } : undefined} />}>{(close) => <ColorPanel editor={editor} kind="text" close={close} />}</Menu>
+      <Menu label="Background colour" active={s.mark} plain face={<Highlighter className={icon} />}>{(close) => <ColorPanel editor={editor} kind="mark" close={close} />}</Menu>
+    </>
+  );
+  const align = simple ? null : (
+    <Menu label="Alignment" active={s.align !== "left"} face={<AlignIcon className={icon} />}>
+      {(close) => (Object.keys(ALIGN) as (keyof typeof ALIGN)[]).map((a) => {
+        const I = ALIGN[a];
+        return <Item key={a} icon={<I />} active={s.align === a} onClick={() => { (a === "left" ? run().unsetTextAlign() : run().setTextAlign(a)).run(); close(); }}>{{ left: "Left", center: "Centre", right: "Right", justify: "Justify" }[a]}</Item>;
+      })}
+    </Menu>
+  );
+  const lists = (
+    <>
+      <Btn label="Bulleted list" active={s.bullet} onClick={() => run().toggleBulletList().run()}><List className={icon} /></Btn>
+      <Btn label="Numbered list" active={s.ordered} onClick={() => run().toggleOrderedList().run()}><ListOrdered className={icon} /></Btn>
+      {(wide || phone) && <Btn label="Less indent" keys={`${mod}[`} onClick={() => run().outdent().run()}><IndentDecrease className={icon} /></Btn>}
+      {(wide || phone) && <Btn label="More indent" keys={`${mod}]`} onClick={() => run().indent().run()}><IndentIncrease className={icon} /></Btn>}
+    </>
+  );
+  const insert = (
+    <>
+      <Menu label="Link" active={s.link} plain face={<Link2 className={icon} />}>{(close) => <LinkPanel editor={editor} close={close} />}</Menu>
+      <Menu label="Picture" plain face={<ImageIcon className={icon} />}>
+        {(close) => (
+          <AddressPanel label="Picture address" placeholder="or paste an image address" close={close} onApply={(src) => { run().setImage({ src }).run(); }}>
+            <label className="flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-input text-sm font-medium hover:bg-muted focus-within:ring-2 focus-within:ring-ring">
+              <Upload className={icon} />Choose from this device
+              <input type="file" multiple accept={IMAGE_ACCEPT} className="sr-only" onChange={(e) => { const list = Array.from(e.target.files ?? []); close(); void insertImages(editor, list); }} />
+            </label>
+            <p className="text-xs leading-5 text-muted-foreground">PNG, JPEG, WebP, GIF or AVIF, up to 10 MB. You can also drop or paste a picture into the text.</p>
+          </AddressPanel>
+        )}
+      </Menu>
+      <Btn label="Table" disabled={s.table} onClick={() => run().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon className={icon} /></Btn>
+    </>
+  );
+  const blocks = (
+    <>
+      <Btn label="Quote" active={s.quote} onClick={() => run().toggleBlockquote().run()}><Quote className={icon} /></Btn>
+      {(wide || phone) && <Btn label="Inline code" keys={`${mod}E`} active={s.code} onClick={() => run().toggleCode().run()}><Code className={icon} /></Btn>}
+      <Btn label="Code block" active={s.codeBlock} onClick={() => run().toggleCodeBlock().run()}><CodeSquare className={icon} /></Btn>
+      {wide && <Btn label="Dividing line" onClick={() => run().setHorizontalRule().run()}><Minus className={icon} /></Btn>}
+    </>
+  );
+  const tidy = wide ? <><Btn label="Clear formatting" onClick={() => run().clearNodes().unsetAllMarks().run()}><RemoveFormatting className={icon} /></Btn><Btn label="Find and replace" keys={`${mod}F`} active={findOpen} onClick={() => setFindOpen(!findOpen)}><Search className={icon} /></Btn></> : null;
+
+  // Phones: what is needed most comes first, the rest is a swipe away. Nothing wraps or pushes the page wide.
+  const groups: [string, ReactNode][] = phone
+    ? [["history", history], ["style", style], ["marks", marks], ["lists", lists], ["insert", insert], ["blocks", blocks], ["colors", colors], ["align", align], ["fonts", simple ? null : fonts]]
+    : [["history", history], ["style", wide && !simple ? <>{style}{fonts}</> : style], ["marks", marks], ["colors", colors], ["align", align], ["lists", lists], ["insert", insert], ["blocks", blocks], ["tidy", tidy]];
+
+  const more = (
+    <Menu label="More tools" plain face={<Ellipsis className={icon} />} panelClass="w-64">
+      {(close) => {
+        const go = (f: () => void) => () => { f(); close(); };
+        return (
+          <>
+            {!wide && <Item icon={<Search />} keys={`${mod}F`} onClick={go(() => setFindOpen(true))}>Find and replace</Item>}
+            {!wide && <Item icon={<RemoveFormatting />} onClick={go(() => run().clearNodes().unsetAllMarks().run())}>Clear formatting</Item>}
+            {!wide && !phone && <Item icon={<Strikethrough />} active={s.strike} onClick={go(() => run().toggleStrike().run())}>Strikethrough</Item>}
+            {!wide && !phone && <Item icon={<Code />} active={s.code} onClick={go(() => run().toggleCode().run())}>Inline code</Item>}
+            <Item icon={<Subscript />} active={s.sub} onClick={go(() => run().toggleSubscript().run())}>Subscript</Item>
+            <Item icon={<Superscript />} active={s.sup} onClick={go(() => run().toggleSuperscript().run())}>Superscript</Item>
+            {!wide && !phone && <Item icon={<IndentIncrease />} keys={`${mod}]`} onClick={go(() => run().indent().run())}>More indent</Item>}
+            {!wide && !phone && <Item icon={<IndentDecrease />} keys={`${mod}[`} onClick={go(() => run().outdent().run())}>Less indent</Item>}
+            {!wide && !phone && !simple && <div className="flex items-center gap-1 px-1">{fonts}</div>}
+            <GroupLabel>Insert</GroupLabel>
+            {!wide && <Item icon={<Minus />} onClick={go(() => run().setHorizontalRule().run())}>Dividing line</Item>}
+            {!simple && <Item icon={<ListChecks />} active={s.task} onClick={go(() => run().toggleTaskList().run())}>Checklist</Item>}
+            {!simple && <Item icon={<ChevronsDownUp />} onClick={go(() => { (editor.chain().focus() as unknown as { insertDetails: () => { run: () => void } }).insertDetails().run(); })}>Fold-out section</Item>}
+            <Sub icon={<SmilePlus />} label="Emoji"><Characters groups={EMOJIS.map((g) => ({ group: g.group, chars: g.emojis }))} onPick={(c) => { run().insertContent(c).run(); close(); }} big /></Sub>
+            <Sub icon={<Omega />} label="Special characters"><Characters groups={SPECIAL_CHARS} onPick={(c) => { run().insertContent(c).run(); close(); }} /></Sub>
+            {!simple && <Sub icon={<Video />} label="YouTube video"><AddressPanel label="YouTube address" placeholder="youtube.com/watch?v=…" close={close} onApply={(src) => /(youtube(-nocookie)?\.com|youtu\.be)\//.test(src) && run().setYoutubeVideo({ src }).run()} /></Sub>}
+            {!simple && <Sub icon={<Music />} label="Audio"><AddressPanel label="Audio address" placeholder="example.com/sound.mp3" close={close} onApply={(src) => { run().insertAudio({ src }).run(); }} /></Sub>}
+            {!simple && <Item icon={<FileCode />} onClick={go(onToggleSource)}>Edit as HTML</Item>}
+            {!phone && <Sub icon={<Keyboard />} label="Keyboard shortcuts"><Shortcuts mod={mod} /></Sub>}
+          </>
+        );
+      }}
+    </Menu>
+  );
+
+  return (
+    <div ref={bar} role="toolbar" aria-label="Formatting" onKeyDown={arrowKeys}>
+      <div className="flex items-center">
+        {sourceMode ? (
+          <div className="flex flex-1 items-center gap-3 px-3 py-1.5"><FileCode className="size-4 text-muted-foreground" /><span className="flex-1 text-sm">HTML of this blog</span><button type="button" onClick={onToggleSource} className="h-9 rounded-md bg-primary px-3.5 text-sm font-medium text-primary-foreground">Back to the editor</button></div>
+        ) : (
+          <div className="scrollbar-none flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain px-1.5 py-1.5">
+            {groups.filter(([, g]) => g).map(([name, g], i) => <Fragment key={name}>{i > 0 && <Line />}{g}</Fragment>)}
+          </div>
+        )}
+        <div className="flex shrink-0 items-center border-l border-border px-1 py-1.5">{!sourceMode && more}{actions}</div>
+      </div>
+      {!sourceMode && s.table && <TableBar editor={editor} />}
+      {!sourceMode && findOpen && <FindBar editor={editor} close={() => setFindOpen(false)} />}
+    </div>
   );
 }
 
-// ─── Small components ─────────────────────────────────────────────────────────
-function Sep() {
-  return <div className="mx-1 h-5 w-px shrink-0 bg-border" />;
+/** Left and right move between the buttons, as in other toolbars. */
+function arrowKeys(e: React.KeyboardEvent<HTMLDivElement>) {
+  if ((e.key !== "ArrowRight" && e.key !== "ArrowLeft") || !(e.target instanceof HTMLButtonElement)) return;
+  const all = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+  const at = all.indexOf(e.target);
+  if (at === -1) return;
+  e.preventDefault();
+  all[(at + (e.key === "ArrowRight" ? 1 : -1) + all.length) % all.length].focus();
 }
 
-function Btn({ onClick, active, disabled, title, children }: {
-  onClick: () => void; active?: boolean; disabled?: boolean; title: string; children: React.ReactNode;
-}) {
+function Sub({ icon: i, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <>{<Item icon={i} active={open || undefined} onClick={() => setOpen(!open)}>{label}</Item>}{open && <div className="mb-1 rounded-lg bg-muted/50 [&>div]:w-full">{children}</div>}</>;
+}
+
+function Characters({ groups, onPick, big }: { groups: { group: string; chars: string[] }[]; onPick: (c: string) => void; big?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} title={title} aria-label={title}
-      className={cn("flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground", active && "bg-accent text-foreground", disabled && "pointer-events-none opacity-30")}
-    >{children}</button>
+    <div className="max-h-56 overflow-y-auto p-1.5">
+      {groups.map((g) => (
+        <div key={g.group}>
+          <GroupLabel>{g.group}</GroupLabel>
+          <div className="grid grid-cols-6">{g.chars.map((c, i) => <button key={i} type="button" aria-label={c} onClick={() => onPick(c)} className={cn("flex h-9 items-center justify-center rounded hover:bg-muted", big && "text-lg")}>{c}</button>)}</div>
+        </div>
+      ))}
+    </div>
   );
 }
 
-function DropBtn({ onClick, active, title, children }: {
-  onClick: () => void; active?: boolean; title: string; children: React.ReactNode;
-}) {
-  return (
-    <button type="button" onClick={onClick} title={title} aria-label={title}
-      className={cn("flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground", active && "bg-accent text-foreground")}
-    >{children}</button>
-  );
+function Shortcuts({ mod }: { mod: string }) {
+  const list = [["Save draft", `${mod}S`], ["Full screen", `${mod}Shift+F`], ["Bold, italic, underline", `${mod}B / I / U`], ["Undo, redo", `${mod}Z / Y`], ["Find and replace", `${mod}F`], ["Heading 2 to 6", `${mod}Alt+2 … 6`], ["Numbered, bulleted list", `${mod}Shift+7 / 8`], ["Quote", `${mod}Shift+B`]];
+  return <dl className="space-y-1.5 p-2.5 text-xs">{list.map(([what, keys]) => <div key={what} className="flex justify-between gap-3"><dt className="text-muted-foreground">{what}</dt><dd className="whitespace-nowrap font-medium">{keys}</dd></div>)}</dl>;
 }
 
-function DropItem({ onClick, active, children }: {
-  onClick: () => void; active?: boolean; children: React.ReactNode;
-}) {
-  return (
-    <button type="button" onClick={onClick}
-      className={cn("flex w-full items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground whitespace-nowrap", active && "bg-accent/50 text-foreground font-medium")}
-    >{children}</button>
-  );
+const small = "h-8 shrink-0 whitespace-nowrap rounded-md px-2.5 text-xs font-medium hover:bg-muted disabled:opacity-40 max-sm:h-10";
+
+function TableBar({ editor }: { editor: Editor }) {
+  const run = () => editor.chain().focus();
+  const list: [string, () => boolean, boolean?][] = [
+    ["Row above", () => run().addRowBefore().run()], ["Row below", () => run().addRowAfter().run()], ["Column left", () => run().addColumnBefore().run()], ["Column right", () => run().addColumnAfter().run()],
+    ["Merge cells", () => run().mergeCells().run()], ["Split cell", () => run().splitCell().run()], ["Heading row", () => run().toggleHeaderRow().run()],
+    ["Delete row", () => run().deleteRow().run(), true], ["Delete column", () => run().deleteColumn().run(), true], ["Delete table", () => run().deleteTable().run(), true],
+  ];
+  return <div role="group" aria-label="Table" className="scrollbar-none flex items-center gap-0.5 overflow-x-auto border-t border-border px-1.5 py-1">{list.map(([label, act, danger]) => <button key={label} type="button" onMouseDown={(e) => e.preventDefault()} onClick={act} className={cn(small, danger ? "text-destructive" : "text-muted-foreground hover:text-foreground")}>{label}</button>)}</div>;
 }
 
-function CtxBtn({ onClick, title, children, danger }: {
-  onClick: () => void; title: string; children: React.ReactNode; danger?: boolean;
-}) {
+function FindBar({ editor, close }: { editor: Editor; close: () => void }) {
+  const [term, setTerm] = useState(() => { const { from, to } = editor.state.selection; const t = editor.state.doc.textBetween(from, to, " "); return t.length < 60 ? t : ""; });
+  const [other, setOther] = useState("");
+  const [exact, setExact] = useState(false);
+  const found = useEditorState({ editor, selector: ({ editor: e }) => { const f = findState(e); return { n: f?.matches.length ?? 0, i: f?.index ?? 0 }; } });
+  useEffect(() => { setFind(editor, { term, exact, index: 0 }); }, [editor, term, exact]);
+  useEffect(() => () => { if (!editor.isDestroyed) setFind(editor, { term: "" }); }, [editor]);
+  const step = (by: number) => setFind(editor, { index: found.i + by });
+  const input = "h-9 min-w-0 flex-1 basis-36 rounded-md border border-input bg-background px-2.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm";
   return (
-    <button type="button" onClick={onClick} title={title}
-      className={cn("flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors", danger ? "text-destructive hover:bg-destructive/10" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
-    >{children}</button>
+    <div role="search" className="flex flex-wrap items-center gap-1.5 border-t border-border p-2" onKeyDown={(e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); editor.commands.focus(); }
+      if (e.key === "Enter" && e.target instanceof HTMLInputElement) { e.preventDefault(); e.stopPropagation(); step(e.shiftKey ? -1 : 1); }
+    }}>
+      <input autoFocus onFocus={(e) => e.target.select()} className={input} aria-label="Find" placeholder="Find" value={term} onChange={(e) => setTerm(e.target.value)} />
+      <input className={input} aria-label="Replace with" placeholder="Replace with" value={other} onChange={(e) => setOther(e.target.value)} />
+      <span aria-live="polite" className="min-w-14 text-center text-xs tabular-nums text-muted-foreground">{term ? (found.n ? `${found.i + 1} of ${found.n}` : "None") : ""}</span>
+      <Btn label="Previous match" disabled={!found.n} onClick={() => step(-1)}><ChevronUp className={icon} /></Btn>
+      <Btn label="Next match" disabled={!found.n} onClick={() => step(1)}><ChevronDown className={icon} /></Btn>
+      <Btn label="Match capital letters" active={exact} onClick={() => setExact(!exact)}><span className="text-sm">Aa</span></Btn>
+      <button type="button" className={small} disabled={!found.n} onClick={() => replaceMatches(editor, other, false)}>Replace</button>
+      <button type="button" className={small} disabled={!found.n} onClick={() => { const n = replaceMatches(editor, other, true); toast.success(`${n} ${n === 1 ? "place" : "places"} replaced.`); }}>Replace all</button>
+      <Btn label="Close find" onClick={() => { close(); editor.commands.focus(); }}><X className={icon} /></Btn>
+    </div>
   );
 }

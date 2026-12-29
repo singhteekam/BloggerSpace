@@ -52,7 +52,7 @@ export default function AdminSavedBlogsPage() {
           </div>
           <h2 className="font-serif text-xl font-semibold">Nothing saved yet</h2>
           <p className="max-w-xs text-sm text-muted-foreground">
-            Bookmark posts while reading and they&apos;ll appear here.
+            Bookmark blogs while reading and they&apos;ll appear here.
           </p>
           <Button asChild variant="outline">
             <Link href="/blogs">
@@ -78,7 +78,7 @@ export default function AdminSavedBlogsPage() {
                 {blog.available === false ? (
                   <>
                     <p className="font-medium text-muted-foreground line-clamp-1">{blog.title}</p>
-                    <p className="text-xs text-muted-foreground">This article is no longer available.</p>
+                    <p className="text-xs text-muted-foreground">This blog is no longer available.</p>
                   </>
                 ) : (
                   <Link

@@ -121,7 +121,7 @@ exports.authors = wrap("authors", async (_req, res) => {
 exports.author = wrap("author", async (req, res) => {
   const [rows, likes] = await Promise.all([loadRows(), engagement()]);
   const list = rows.filter((r) => authorKey(r) === req.params.id);
-  if (!list.length) return res.status(404).json({ error: "not_found", message: "This author has no articles." });
+  if (!list.length) return res.status(404).json({ error: "not_found", message: "This author has no blogs." });
   const user = mongoose.Types.ObjectId.isValid(req.params.id) ? await User.findById(req.params.id).select("fullName userName bio createdAt role status").lean() : null;
   const history = await BlogRevision.find({ blog: { $in: list.map((r) => new mongoose.Types.ObjectId(r._id)) } }).sort({ createdAt: -1 }).limit(30).select("blog version state source title createdAt").lean();
   const slim = (r) => ({ _id: r._id, slug: r.slug, title: r.title, statusGroup: r.statusGroup, editorial: r.editorial, draft: r.draft, views: r.views, createdAt: r.createdAt });
@@ -157,14 +157,14 @@ exports.siteHealth = wrap("siteHealth", async (_req, res) => {
   res.json({
     publicArticles: live.length,
     checks: [
-      { key: "links", label: "Links to articles that are not public", items: live.flatMap((r) => r.issues.filter((i) => i.code === "BROKEN_LINKS").map((i) => slim(r, i.detail))) },
-      { key: "slugs", label: "Two articles on one address", items: rows.filter((r) => slugs.get(r.slug) > 1).map((r) => slim(r, r.statusGroup === "PUBLISHED" ? "Public" : "Not public")) },
+      { key: "links", label: "Links to blogs that are not public", items: live.flatMap((r) => r.issues.filter((i) => i.code === "BROKEN_LINKS").map((i) => slim(r, i.detail))) },
+      { key: "slugs", label: "Two blogs on one address", items: rows.filter((r) => slugs.get(r.slug) > 1).map((r) => slim(r, r.statusGroup === "PUBLISHED" ? "Public" : "Not public")) },
       { key: "metadata", label: "Missing category or tags", items: live.filter((r) => !r.category || !r.tags.length).map((r) => slim(r, !r.category ? "No category" : "No tags")) },
       { key: "titles", label: "Titles longer than 70 characters", items: live.filter((r) => r.title.length > 70).map((r) => slim(r, `${r.title.length} characters. Search results may cut it.`)) },
-      { key: "orphans", label: "No other public article links here", items: live.filter((r) => !linkedTo.has(r.slug)).map((r) => slim(r)) },
+      { key: "orphans", label: "No other public blog links here", items: live.filter((r) => !linkedTo.has(r.slug)).map((r) => slim(r)) },
       { key: "images", label: "Images without a description", items: images.filter((i) => i.missing).map((i) => slim(i.b, `${i.missing} of ${i.total} images`)) },
-      { key: "quality", label: "Quality observations on public articles", items: live.filter((r) => r.issues.some((i) => i.severity !== "low" && i.code !== "BROKEN_LINKS")).map((r) => slim(r, r.issues.filter((i) => i.severity !== "low" && i.code !== "BROKEN_LINKS").map((i) => i.detail || i.code).join("; ").slice(0, 300))) },
-      { key: "redirects", label: "Redirects to an article that is not public", items: redirects.filter((r) => !r.ok).map((r) => ({ _id: r.from, slug: r.from, title: r.from, detail: `Leads to ${r.to}` })) },
+      { key: "quality", label: "Quality observations on public blogs", items: live.filter((r) => r.issues.some((i) => i.severity !== "low" && i.code !== "BROKEN_LINKS")).map((r) => slim(r, r.issues.filter((i) => i.severity !== "low" && i.code !== "BROKEN_LINKS").map((i) => i.detail || i.code).join("; ").slice(0, 300))) },
+      { key: "redirects", label: "Redirects to a blog that is not public", items: redirects.filter((r) => !r.ok).map((r) => ({ _id: r.from, slug: r.from, title: r.from, detail: `Leads to ${r.to}` })) },
     ],
     redirects: { total: redirects.length, working: redirects.filter((r) => r.ok).length, list: redirects },
     emptyCategories: [...allCategories.keys()].filter((c) => c && !openCategories.get(c)).sort(),
@@ -206,14 +206,14 @@ exports.liveChecks = wrap("liveChecks", async (_req, res) => {
     checkedAt: new Date(), site,
     checks: [
       check("Homepage answers", home.status === 200, `Status ${home.status}`),
-      check("Every public article opens", !down.length, down.length ? wrong(down) : `${pages.length} articles`),
-      check("Canonical address is the article itself", !canon.length, canon.length ? wrong(canon) : `${pages.length - down.length} articles`),
-      check("Search description present", !nodesc.length, nodesc.length ? wrong(nodesc) : "All articles"),
-      check("No public article is hidden from search", !hidden.length, hidden.length ? wrong(hidden) : "All articles"),
-      check("Sitemap lists exactly the public articles", sitemap.status === 200 && !extra.length && !absent.length, `${listed.size} listed, ${slugs.length} public${absent.length ? `, missing: ${absent.slice(0, 5).join(", ")}` : ""}`),
+      check("Every public blog opens", !down.length, down.length ? wrong(down) : `${pages.length} blogs`),
+      check("Canonical address is the blog itself", !canon.length, canon.length ? wrong(canon) : `${pages.length - down.length} blogs`),
+      check("Search description present", !nodesc.length, nodesc.length ? wrong(nodesc) : "All blogs"),
+      check("No public blog is hidden from search", !hidden.length, hidden.length ? wrong(hidden) : "All blogs"),
+      check("Sitemap lists exactly the public blogs", sitemap.status === 200 && !extra.length && !absent.length, `${listed.size} listed, ${slugs.length} public${absent.length ? `, missing: ${absent.slice(0, 5).join(", ")}` : ""}`),
       check("ads.txt available", ads.status === 200 && /google\.com,\s*pub-\d+/.test(ads.body), `Status ${ads.status}`),
       check("robots.txt available", robots.status === 200 && /sitemap:/i.test(robots.body), `Status ${robots.status}`),
-      check("An unknown article is a real 404", missing.status === 404, `Status ${missing.status}`),
+      check("An unknown blog is a real 404", missing.status === 404, `Status ${missing.status}`),
     ],
   });
 });

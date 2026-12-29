@@ -89,7 +89,7 @@ const KINDS = {
       for (const n of nodes) {
         if (!edges.some((e) => e.from === n.id || e.to === n.id)) bad(`"${n.label}" is not connected to anything.`);
         if (n.kind === "decision" && edges.filter((e) => e.from === n.id && e.label).length < 2) bad(`The decision "${n.label}" needs at least two labelled arrows.`);
-        if (!a.label(n.label) || !a.numbers(n.label)) bad(`The article does not mention the step "${n.label}".`);
+        if (!a.label(n.label) || !a.numbers(n.label)) bad(`The blog does not mention the step "${n.label}".`);
       }
       return { nodes, edges };
     },
@@ -155,9 +155,9 @@ const KINDS = {
         if (!at) { bad(`"${e.when}" is not a clear point in time. Use 2024-05, 09:30 or Day 3.`); continue; }
         if (before && (before[0] !== at[0] || before[1] > at[1])) bad(`"${e.when}" is not in the right order.`);
         before = at;
-        if (!e.label || !a.label(e.label) || !a.numbers(e.label)) bad(`The article does not mention "${e.label}".`);
+        if (!e.label || !a.label(e.label) || !a.numbers(e.label)) bad(`The blog does not mention "${e.label}".`);
         const year = e.when.match(/^\d{4}/);
-        if (year ? !a.number(Number(year[0])) : !a.numbers(e.when)) bad(`The article does not mention "${e.when}".`);
+        if (year ? !a.number(Number(year[0])) : !a.numbers(e.when)) bad(`The blog does not mention "${e.when}".`);
       }
       return { events };
     },
@@ -171,10 +171,10 @@ const KINDS = {
       if (stops.length < 2 || stops.length > 12) bad("A route needs 2 to 12 stops.");
       let last = -1;
       for (const s of stops) {
-        if (!s.label || !a.label(s.label)) bad(`The article does not mention the stop "${s.label}".`);
-        if (s.note && (!a.label(s.note) || !a.numbers(s.note))) bad(`The article does not support the note "${s.note}".`);
+        if (!s.label || !a.label(s.label)) bad(`The blog does not mention the stop "${s.label}".`);
+        if (s.note && (!a.label(s.note) || !a.numbers(s.note))) bad(`The blog does not support the note "${s.note}".`);
         const at = a.after(s.label, last);
-        if (at < 0) bad(`The article does not name the stops in this order: check "${s.label}".`);
+        if (at < 0) bad(`The blog does not name the stops in this order: check "${s.label}".`);
         else last = at;
       }
       return { stops };
@@ -188,7 +188,7 @@ const KINDS = {
     check(raw, a, bad) {
       const parts = list(raw.parts).map((e) => ({ label: clean(e?.label, 50), note: clean(e?.note, 90) }));
       if (parts.length < 2 || parts.length > 8) bad("A schematic needs 2 to 8 parts.");
-      for (const p of parts) if (!p.label || !a.label(p.label) || (p.note && (!a.label(p.note) || !a.numbers(p.note)))) bad(`The article does not support the part "${p.label}".`);
+      for (const p of parts) if (!p.label || !a.label(p.label) || (p.note && (!a.label(p.note) || !a.numbers(p.note)))) bad(`The blog does not support the part "${p.label}".`);
       return { parts };
     },
     fixedNote: "Simplified drawing, not to scale.",
@@ -216,8 +216,8 @@ const KINDS = {
       if (!clean(raw.source, 160)) bad("A chart needs the source of its numbers.");
       for (const i of items) {
         if (!Number.isFinite(i.value) || i.value < 0) { bad(`"${i.label}" has no usable value.`); continue; }
-        if (!i.label || !a.label(i.label) || !a.numbers(i.label)) bad(`The article does not mention "${i.label}".`);
-        if (!a.number(i.value)) bad(`The value ${i.value} for "${i.label}" does not appear in the article.`);
+        if (!i.label || !a.label(i.label) || !a.numbers(i.label)) bad(`The blog does not mention "${i.label}".`);
+        if (!a.number(i.value)) bad(`The value ${i.value} for "${i.label}" does not appear in the blog.`);
       }
       const total = raw.total === undefined || raw.total === null ? null : Number(raw.total);
       const sum = Math.round(items.reduce((n, i) => n + i.value, 0) * 1000) / 1000;

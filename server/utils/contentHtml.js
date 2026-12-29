@@ -41,6 +41,9 @@ const SANITIZE = {
     "*": {
       color: COLOR, "background-color": COLOR,
       "text-align": [/^(left|right|center|justify)$/],
+      // Only sizes a person can read: tiny text could hide words from readers.
+      "font-size": [/^(1[2-9]|2\d|3[0-6])px$/],
+      "font-family": [/^[\w\s,'"-]{1,80}$/],
       "font-style": [/^\w+$/], "font-weight": [/^\w+$/], "list-style-type": [/^[\w-]+$/],
       width: SIZE, height: SIZE, "min-width": SIZE, "max-width": SIZE,
       "margin-left": SIZE, "margin-top": SIZE, "margin-bottom": SIZE, padding: SIZE,

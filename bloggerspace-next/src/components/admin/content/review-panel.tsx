@@ -55,7 +55,7 @@ export function ReviewPanel({ data, onSaved }: { data: ArticleDetail; onSaved: (
           {label === "MERGE" && (
             <div className="space-y-1.5">
               <Label htmlFor="mergeInto">Slug of the blog that replaces it</Label>
-              <Input id="mergeInto" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} placeholder={signals.similar[0]?.slug ?? "article-slug"} />
+              <Input id="mergeInto" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} placeholder={signals.similar[0]?.slug ?? "blog-slug"} />
               <p className="text-xs text-muted-foreground">When this blog is archived in bulk, its address redirects there.</p>
             </div>
           )}
@@ -101,7 +101,7 @@ export function ReviewPanel({ data, onSaved }: { data: ArticleDetail; onSaved: (
         )}
         <section className="space-y-2">
           <h3 className="font-semibold">Notes</h3>
-          <Textarea aria-label="New note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Only admins see notes. They are included when you export the article." />
+          <Textarea aria-label="New note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Only admins see notes. They are included when you export the blog." />
           <Button size="sm" variant="outline" disabled={!note.trim() || save.isPending} onClick={() => save.mutate({ note })}>Add note</Button>
           <ul className="space-y-2">{review.notes.map((n, i) => <li key={i} className="whitespace-pre-wrap break-words rounded-xl bg-muted/50 p-3 text-xs">{n.text}<span className="mt-1 block text-muted-foreground">{n.byName} · {formatDate(n.at)}</span></li>)}</ul>
         </section>

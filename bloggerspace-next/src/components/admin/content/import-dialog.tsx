@@ -44,7 +44,7 @@ export function ImportDialog({ onClose, onPlan }: { onClose: () => void; onPlan:
         <DialogHeader>
           <DialogTitle>Import drafts or labels</DialogTitle>
           <DialogDescription>
-            Choose the JSON file you exported and edited, one or more Markdown files, a label file, or an archive plan. Files are checked first. Articles are saved as drafts and never published. A plan opens the archive preview.
+            Choose the JSON file you exported and edited, one or more Markdown files, a label file, or an archive plan. Files are checked first. Blogs are saved as drafts and never published. A plan opens the archive preview.
           </DialogDescription>
         </DialogHeader>
         {!saved && (

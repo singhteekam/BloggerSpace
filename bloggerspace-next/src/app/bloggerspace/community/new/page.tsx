@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Eye, Pencil, Clock, HardDrive, AlertTriangle } from "lucide-react";
+import { Eye, Pencil, Clock } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { communityApi } from "@/lib/api/community";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
+import { DraftRecovery } from "@/components/editor/draft-recovery";
+import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +27,12 @@ export default function NewCommunityPostPage() {
   const [submitting, setSubmitting] = useState(false);
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [otherCategory, setOtherCategory] = useState("");
+
+  const written = useMemo(() => ({ topic, category, otherCategory, content }), [topic, category, otherCategory, content]);
+  const guard = useDraftGuard({
+    userId: user?._id, scope: "post:new", value: written, ready: Boolean(user),
+    onRestore: (v) => { setTopic(v.topic); setCategory(v.category); setOtherCategory(v.otherCategory); setContent(v.content); },
+  });
 
   useEffect(() => {
     if (!isLoading && !user) router.replace("/login");
@@ -46,6 +54,7 @@ export default function NewCommunityPostPage() {
         communityPostCategory: effectiveCategory,
         communityPostContent: content.trim(),
       });
+      guard.saved(written);
       toast.success("Received. An admin reads it before others can see it.");
       router.push("/bloggerspace/submissions");
     } catch (err) {
@@ -65,12 +74,9 @@ export default function NewCommunityPostPage() {
     topic.trim() && effectiveCategoryDisplay && content.replace(/<[^>]+>/g, "").trim();
 
 
-  const contentBytes = new Blob([content]).size;
-  const contentKb = (contentBytes / 1024).toFixed(1);
-  const sizeWarning = contentBytes > 200 * 1024;
-
   return (
-    <main className="mx-auto max-w-3xl px-6 py-12">
+    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+      <DraftRecovery guard={guard} />
       <div className="mb-8 flex items-center justify-between gap-4">
         <h1 className="font-serif text-2xl font-semibold tracking-tight">
           Start a discussion
@@ -205,14 +211,11 @@ export default function NewCommunityPostPage() {
               onChange={setContent}
               placeholder="Describe your question, issue, or idea in detail…"
               minHeight="300px"
+              simple
+              title={topic}
+              onTitleChange={setTopic}
+              guard={guard}
             />
-            <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-1.5 pt-0.5 text-xs ${sizeWarning ? "text-amber-500" : "text-muted-foreground"}`}>
-              {sizeWarning ? <AlertTriangle className="size-3.5 shrink-0" /> : <HardDrive className="size-3.5 shrink-0" />}
-              <span className="shrink-0">{contentKb} KB</span>
-              {sizeWarning && (
-                <span className="wrap-break-word">— Large content (inline images inflate size). Consider linking images by URL instead of uploading.</span>
-              )}
-            </div>
           </div>
 
           <div className="flex gap-3">

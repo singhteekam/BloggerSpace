@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { UI } from "@/lib/constants/terms";
 import { notFound, permanentRedirect } from "next/navigation";
 import Link from "@/components/ui/link";
 import { Eye, Calendar, BadgeCheck, Clock } from "lucide-react";
@@ -12,6 +13,7 @@ import { LiveViewCount } from "@/components/blog/live-view-count";
 import { ShareButtons } from "@/components/blog/share-buttons";
 import { NewsletterCta } from "@/components/blog/newsletter-cta";
 import { BlogSidebar } from "@/components/blog/blog-sidebar";
+import { CodeCopy } from "@/components/blog/code-copy";
 import { AiDisclosure } from "@/components/blog/ai-disclosure";
 import { AdSenseScript } from "@/components/ads/adsense-script";
 import { FollowButton } from "@/components/user/follow-button";
@@ -19,7 +21,8 @@ import { LiveFollowerCount } from "@/components/user/live-follower-count";
 import { UserAvatar } from "@/components/user/user-avatar";
 import { lookupBlog, fetchRelatedBlogs, fetchTopBlogs, fetchBlogs } from "@/lib/api/blogs";
 import { fetchPublicProfile } from "@/lib/api/user";
-import { formatDate, htmlToText, readingTime, wrapTables } from "@/lib/utils/html";
+import { formatDate, htmlToText, readingTime } from "@/lib/utils/html";
+import { renderBlogHtml } from "@/lib/utils/blog-html";
 import { articleAuthorName, articleJsonLd, breadcrumbJsonLd } from "@/lib/utils/json-ld";
 import { siteConfig } from "@/lib/constants/site";
 
@@ -43,7 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const { blog } = await lookupBlog(slug);
   // No robots/canonical here: the page component answers with a real 404.
-  if (!blog) return { title: "Article not found" };
+  if (!blog) return { title: "Blog not found" };
   const description = htmlToText(blog.content, 160);
   const authorName = articleAuthorName(blog);
   const canonicalUrl = `${siteConfig.url}/blogs/${blog.slug}`;
@@ -184,8 +187,9 @@ export default async function BlogDetailPage({ params }: Props) {
             <article className="py-10">
               <div
                 className="blog-prose"
-                dangerouslySetInnerHTML={{ __html: wrapTables(blog.content) }}
+                dangerouslySetInnerHTML={{ __html: renderBlogHtml(blog.content) }}
               />
+              <CodeCopy />
               <AiDisclosure origin={blog.contentOrigin} />
             </article>
 
@@ -263,7 +267,7 @@ export default async function BlogDetailPage({ params }: Props) {
               <div className="py-8 lg:hidden space-y-6">
                 {topViewed.filter((b) => b.slug !== slug).slice(0, 5).length > 0 && (
                   <div className="rounded-xl border border-border bg-card p-4">
-                    <h3 className="mb-3 text-sm font-semibold">Trending</h3>
+                    <h3 className="mb-3 text-sm font-semibold">{UI.popular}</h3>
                     <div className="space-y-2">
                       {topViewed.filter((b) => b.slug !== slug).slice(0, 5).map((b, i) => (
                         <a key={b._id} href={`/blogs/${b.slug}`} className="flex gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -276,7 +280,7 @@ export default async function BlogDetailPage({ params }: Props) {
                 )}
                 {related.filter((b) => b.slug !== slug).slice(0, 4).length > 0 && (
                   <div className="rounded-xl border border-border bg-card p-4">
-                    <h3 className="mb-3 text-sm font-semibold">Related posts</h3>
+                    <h3 className="mb-3 text-sm font-semibold">{UI.related}</h3>
                     <div className="space-y-2">
                       {related.filter((b) => b.slug !== slug).slice(0, 4).map((b) => (
                         <a key={b._id} href={`/blogs/${b.slug}`} className="block text-sm text-muted-foreground hover:text-foreground transition-colors line-clamp-1">

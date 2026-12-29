@@ -35,7 +35,7 @@ const SECTIONS = [
   },
   {
     title: "6. Review, moderation, and AI tools",
-    body: `Articles submitted by users are reviewed before publication. We may approve, ask for changes to, or decline any article, and you may submit an improved version. We may later withdraw a published article from public view if it no longer meets our guidelines. Community posts, comments, replies, and website reviews, and any later change to them, are also read by an admin before other readers can see them, and we may hide or remove them later. If you used AI tools for an article, you must say how when you submit it. Our Editorial Guidelines, which include our AI policy, are part of these terms.`,
+    body: `Blogs submitted by users are reviewed before publication. We may approve, ask for changes to, or decline any blog, and you may submit an improved version. We may later withdraw a published blog from public view if it no longer meets our guidelines. Community posts, comments, replies, and website reviews, and any later change to them, are also read by an admin before other readers can see them, and we may hide or remove them later. If you used AI tools for a blog, you must say how when you submit it. Our Editorial Guidelines, which include our AI policy, are part of these terms.`,
   },
   {
     title: "7. Intellectual property",
@@ -43,7 +43,7 @@ const SECTIONS = [
   },
   {
     title: "8. Disclaimers",
-    body: `The Service is provided "as is" without warranty of any kind. We do not guarantee uninterrupted access, error-free operation, or that published content is accurate. Articles are general information, not professional, legal, financial, or medical advice. Opinions expressed in user-published posts are those of the authors and do not represent the views of ${siteConfig.name}. The Service may show third-party advertising; we do not endorse or control the advertised products or sites. Optional email and browser push notifications are provided on a best-effort basis; we do not guarantee their timely delivery, and you can disable them at any time from your settings.`,
+    body: `The Service is provided "as is" without warranty of any kind. We do not guarantee uninterrupted access, error-free operation, or that published content is accurate. Blogs are general information, not professional, legal, financial, or medical advice. Opinions expressed in user-published posts are those of the authors and do not represent the views of ${siteConfig.name}. The Service may show third-party advertising; we do not endorse or control the advertised products or sites. Optional email and browser push notifications are provided on a best-effort basis; we do not guarantee their timely delivery, and you can disable them at any time from your settings.`,
   },
   {
     title: "9. Limitation of liability",

@@ -153,7 +153,7 @@ export function NotificationSettings({ adminId }: { adminId: string }) {
               value={v.trendingBlogCount}
               onChange={(e) => set({ trendingBlogCount: Number(e.target.value) })}
             />
-            <p className="text-[11px] text-muted-foreground">Most-viewed recent posts not sent before (1–10).</p>
+            <p className="text-[11px] text-muted-foreground">Most-viewed recent blogs not sent before (1–10).</p>
           </div>
         </div>
 

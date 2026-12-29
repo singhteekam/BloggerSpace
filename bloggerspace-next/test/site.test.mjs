@@ -118,7 +118,9 @@ test("listing pages link to each other and to articles", async () => {
 
 test("the homepage is for readers; rewards have a page for members without ads", async () => {
   const main = (await html("/")).match(/<main>[\s\S]*<\/main>/)[0];
-  for (const heading of ["Latest", "Most read", "Topics"]) assert.match(main, new RegExp(`<h2[^>]*>${heading}</h2>`), heading);
+  for (const heading of ["Explore Categories", "Featured Blogs", "Latest Blogs"]) assert.match(main, new RegExp(`<h2[^>]*>${heading}</h2>`), heading);
+  const links = [...main.matchAll(/href="(\/blogs\/[^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(links).size, links.length, "no blog is shown twice");
   assert.doesNotMatch(main, /gems|gift card|apply-reviewer|Tech stack/i);
   const gems = await html("/gems");
   assert.match(gems, /name="robots" content="noindex/);
@@ -201,6 +203,14 @@ test("archive and restore reach every cached page", async () => {
   await revalidate();
   assert.equal(await status("/blogs/published-3"), 200);
   assert.deepEqual(await linked(), all(true));
+});
+
+test("readers see one word for a published text: blog", async () => {
+  for (const path of ["/", "/blogs", "/about", "/guidelines", "/contact", "/privacypolicy", "/termsandconditions", "/signup", "/login"]) {
+    const page = await html(path);
+    const words = page.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, " ") + [...page.matchAll(/(?:content|placeholder|aria-label|title)="([^"]*)"/g)].map((m) => m[1]).filter((v) => v !== "article").join(" ");
+    assert.doesNotMatch(words, /\barticles?\b/i, path);
+  }
 });
 
 test("the list of admin articles is gone while it is empty", async () => {

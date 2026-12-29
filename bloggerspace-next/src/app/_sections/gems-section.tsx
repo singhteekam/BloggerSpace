@@ -3,6 +3,7 @@ import {
   ShieldCheck, Pencil, MessageSquare,
   CheckCircle2, Gem, TrendingUp, Gift,
 } from "lucide-react";
+import { UI } from "@/lib/constants/terms";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -29,7 +30,7 @@ export function GemsSection() {
             How gems and scores work
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-balance text-muted-foreground">
-            Published articles and finished reviews earn gems. Your scores appear on your public profile. You can ask to exchange gems for a gift card.
+            Published blogs and finished reviews earn gems. Your scores appear on your public profile. You can ask to exchange gems for a gift card.
           </p>
         </ScrollReveal>
 
@@ -162,7 +163,7 @@ export function GemsSection() {
         {/* CTAs */}
         <ScrollReveal className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <AuthCtaButton
-            label="Start writing"
+            label={UI.write}
             size="lg"
             className="group"
             arrowClassName="size-4 transition-transform group-hover:translate-x-0.5"

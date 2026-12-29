@@ -72,7 +72,7 @@ export const SCORE_BREAKDOWN_CARDS: { icon: IconType; iconClassName: string; bg:
 
 // ── Contact ──────────────────────────────────────────────────────────────────
 export const CONTACT_LOOKING_FOR = [
-  "Corrections to an article",
+  "Corrections to a blog",
   "Bug reports",
   "Feature suggestions",
   "Writing collaborations",

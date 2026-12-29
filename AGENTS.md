@@ -67,6 +67,9 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
    is the real gate. Auth/OTP endpoints are **rate-limited** (Mongo-backed, `rateLimit.js`); public
    read endpoints are **not** (crawlers/SSR welcome). A `$`/`.`-key NoSQL sanitiser runs globally.
    No captcha/App Check (would block crawlers). See ARCHITECTURE.md §4.8.
+12. **Say "blog", never "article"**, in every text people read. Code, endpoints and schema.org keep their names. §5.7.
+13. **One editor, HTML in and out** (`components/editor/`). New formatting must also pass `server/utils/contentHtml.js`.
+   Typing never calls the server; unsaved text stays on the device. ARCHITECTURE.md §5.6.
 
 ## Auth (3 actors, JWT)
 `authenticate.js` (users, sets `req.userRole`/`req.query.userId`, gates DELETED/INACTIVE +

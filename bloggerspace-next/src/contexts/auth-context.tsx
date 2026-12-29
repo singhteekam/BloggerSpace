@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 import { authStorage } from "@/lib/api/auth-storage";
+import { deleteLocalDraftsOf } from "@/lib/drafts/local-drafts";
 import type { AuthUser } from "@/lib/api/auth";
 
 type AuthContextValue = {
@@ -45,6 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    // The next person at this device must not find unsaved texts. An expired session does not come
+    // through here: its texts are offered again after the next sign in.
+    if (user) void deleteLocalDraftsOf(user._id);
     authStorage.clear();
     setToken(null);
     setUser(null);

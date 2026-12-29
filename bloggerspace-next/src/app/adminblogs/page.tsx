@@ -5,12 +5,13 @@ import { Shield } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { InfiniteBlogGrid, adminPublishedUrl } from "@/components/blog/infinite-blog-grid";
 import { fetchAdminPublishedBlogs } from "@/lib/api/blogs";
+import { summarise } from "@/lib/blogs/summary";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "Published by BloggerSpace",
   description:
-    "Articles on technology, careers, and ideas published directly by the BloggerSpace admin.",
+    "Blogs on technology, careers, and ideas published directly by the BloggerSpace admin.",
   path: "/adminblogs",
 });
 
@@ -37,7 +38,7 @@ export default async function AdminBlogsPage() {
           Published by BloggerSpace
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Articles published directly by the site admin rather than by a community author. Some are
+          Blogs published directly by the site admin rather than by a community author. Some are
           drafted with AI tools; see our{" "}
           <Link href="/guidelines#ai-policy" className="text-primary underline-offset-4 hover:underline">
             AI policy
@@ -47,7 +48,7 @@ export default async function AdminBlogsPage() {
       </div>
 
       <InfiniteBlogGrid
-        initialBlogs={blogs}
+        initialBlogs={blogs.map((b) => summarise(b, { intro: 130 }))}
         initialHasMore={totalPages > 1}
         buildUrl={adminPublishedUrl}
       />

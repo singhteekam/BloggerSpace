@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/contexts/auth-context";
 import { useStored } from "@/hooks/use-stored";
+import { mayLeaveDrafts } from "@/lib/drafts/local-drafts";
 import { cn } from "@/lib/utils/cn";
 import { accountNav, adminNav, activeItem, breadcrumb } from "./nav";
 
@@ -37,7 +38,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/95 px-3 backdrop-blur sm:px-5">
+        <header data-site-header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/95 px-3 backdrop-blur sm:px-5">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild><Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu"><Menu className="size-5" /></Button></SheetTrigger>
             <SheetContent side="left" className="flex w-72 max-w-[85vw] flex-col p-0" aria-describedby={undefined}>
@@ -70,7 +71,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 {accountNav.map((i) => <DropdownMenuItem key={i.href} asChild><Link href={i.href} className="flex items-center gap-2"><i.icon className="size-3.5" />{i.label}</Link></DropdownMenuItem>)}
                 <DropdownMenuItem asChild className="sm:hidden"><a href="/" target="_blank" rel="noreferrer" className="flex items-center gap-2"><ExternalLink className="size-3.5" />Public site</a></DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => { logout(); router.push("/admin/login"); }}><LogOut className="size-3.5" />Sign out</DropdownMenuItem>
+                <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={async () => { if (!(await mayLeaveDrafts(user?._id))) return; logout(); router.push("/admin/login"); }}><LogOut className="size-3.5" />Sign out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}

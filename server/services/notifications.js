@@ -46,10 +46,10 @@ async function getTrendingUnsentBlogs(count, windowDays) {
 function buildDigestMessage(blogs) {
   const top = blogs[0];
   const extra = blogs.length - 1;
-  const title = "🔥 Trending on BloggerSpace";
+  const title = "🔥 Popular blogs on BloggerSpace";
   const body =
     extra > 0
-      ? `${top.title} & ${extra} more trending read${extra > 1 ? "s" : ""}`
+      ? `${top.title} & ${extra} more blog${extra > 1 ? "s" : ""}`
       : top.title;
   // Deep-link: a single-blog digest opens that post directly; a multi-blog digest
   // opens the blogs listing (one push can only have one click target).

@@ -45,12 +45,12 @@ async function readDraft(b, { blog = null, live = "", original = live, images = 
   const errors = [];
   const raw = typeof b.markdown === "string" && b.markdown.trim() ? await markdownToHtml(b.markdown) : typeof b.html === "string" ? b.html : "";
   if (!raw.trim()) return { errors: ["markdown is missing."] };
-  if (Buffer.byteLength(raw, "utf8") > MAX_HTML_BYTES) return { errors: ["The article is larger than 600 KB."] };
+  if (Buffer.byteLength(raw, "utf8") > MAX_HTML_BYTES) return { errors: ["The blog is larger than 600 KB."] };
   const { html: clean, removed } = sanitizeArticle(raw);
 
   const allowed = new Set([...images, ...[...live.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/gi)].map((m) => m[1].replace(/&amp;/g, "&"))]);
   const foreign = [...clean.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/gi)].map((m) => m[1].replace(/&amp;/g, "&")).filter((u) => !allowed.has(u));
-  if (foreign.length) errors.push(`Pictures that are not in the article and not approved by the owner: ${foreign[0].slice(0, 80)}. Use only the given ones, or describe a visual as data in \`visuals\`.`);
+  if (foreign.length) errors.push(`Pictures that are not in the blog and not approved by the owner: ${foreign[0].slice(0, 80)}. Use only the given ones, or describe a visual as data in \`visuals\`.`);
 
   const placed = placeVisuals(clean, b.visuals, options.visual);
   const faulty = placed.report.filter((v) => !v.shown);
@@ -60,7 +60,7 @@ async function readDraft(b, { blog = null, live = "", original = live, images = 
   const words = clean.replace(/\[\[visual:[^\]]*\]\]/gi, "");
   const check = shared.checkDraft(words, { removed, before: blog ? analyseArticle({ html: live }) : undefined });
   errors.push(...check.errors, ...checkStyle(words, original, action));
-  if (Buffer.byteLength(placed.html, "utf8") > MAX_HTML_BYTES) errors.push("The article is larger than 600 KB.");
+  if (Buffer.byteLength(placed.html, "utf8") > MAX_HTML_BYTES) errors.push("The blog is larger than 600 KB.");
   const title = text(b.title, 200) || blog?.title || "";
   if (!title) errors.push("title is missing.");
   const dup = title ? await checkBlogDuplicate(Blog, blog ? { title, excludeId: blog._id, original: blog } : { title }) : null;
@@ -69,7 +69,7 @@ async function readDraft(b, { blog = null, live = "", original = live, images = 
   if (lost.length) errors.push(`These tags were not escaped or are not allowed: ${lost.map((r) => `<${r.tag}>`).join(", ")}. Put sample markup inside code.`);
   const open = await publicSlugs();
   const dead = check.links.filter((l) => l !== blog?.slug && !open.has(l) && /-/.test(l));
-  if (dead.length) errors.push(`Links to articles that are not public: ${dead.slice(0, 5).join(", ")}. Use only slugs from publicArticles.`);
+  if (dead.length) errors.push(`Links to blogs that are not public: ${dead.slice(0, 5).join(", ")}. Use only slugs from publicArticles.`);
 
   const e = evidenceOf(b);
   const missingVisual = placed.missing && lastTry ? ["The picture you asked for is missing, because its data did not match the text."] : [];

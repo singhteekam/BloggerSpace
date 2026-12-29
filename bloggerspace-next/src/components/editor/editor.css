@@ -1,0 +1,56 @@
+/* The writing screen. Loaded with the editor only. */
+.bs-editor { position: relative; width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 0.875rem; background: var(--card); }
+.bs-editor [hidden] { display: none !important; }
+.bs-head { position: sticky; top: var(--bs-top, 64px); z-index: 20; border-bottom: 1px solid var(--border); border-radius: 0.875rem 0.875rem 0 0; background: var(--card); }
+.bs-scroll { min-height: 0; }
+.bs-page { margin-inline: auto; padding: 1rem 1rem 2rem; }
+.bs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; min-height: 2.25rem; padding: 0.375rem 1rem; border-top: 1px solid var(--border); font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+@media (width >= 40rem) { .bs-page { padding: 1.25rem 2rem 2.5rem; } }
+
+/* Full screen: the same element, laid over the page. */
+html.bs-writing { overflow: hidden; }
+html.bs-writing :is([data-site-header], [data-site-footer], [data-chat]) { visibility: hidden; }
+.bs-editor[data-full] { position: fixed; inset: var(--bs-vt, 0px) 0 auto 0; z-index: 70; display: flex; flex-direction: column; width: auto; height: var(--bs-vh, 100dvh); margin: 0; border: 0; border-radius: 0; background: var(--background); }
+.bs-editor[data-full] .bs-head { position: relative; top: 0; flex: none; border-radius: 0; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); padding-top: env(safe-area-inset-top); }
+.bs-editor[data-full] .bs-head [role="toolbar"] { max-width: 78rem; margin-inline: auto; }
+.bs-editor[data-full] .bs-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.bs-editor[data-full] .bs-page { max-width: 50rem; padding-block: 1.5rem 40vh; }
+.bs-editor[data-full][data-wide] .bs-page { max-width: 74rem; }
+.bs-editor[data-full] .bs-foot { flex: none; background: var(--card); padding-bottom: max(0.375rem, env(safe-area-inset-bottom)); }
+.bs-title { display: flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
+.bs-title > input, .bs-title > p { flex: 1; min-width: 0; }
+.bs-title > input { height: 2.5rem; padding-inline: 0.5rem; border-radius: 0.375rem; background: transparent; font-family: var(--font-serif); font-size: 1.25rem; font-weight: 600; outline: none; }
+.bs-title > input:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+
+/* Focus mode: only the paragraph in work stands out. */
+.bs-editor[data-focus] .tiptap > * { opacity: 0.35; transition: opacity 0.2s; }
+.bs-editor[data-focus] .tiptap > .has-focus { opacity: 1; }
+.bs-editor[data-focus] [role="toolbar"], .bs-editor[data-focus] .bs-foot { opacity: 0.35; transition: opacity 0.2s; }
+.bs-editor[data-focus] [role="toolbar"]:is(:hover, :focus-within), .bs-editor[data-focus] .bs-foot:hover { opacity: 1; }
+
+/* The site blocks selecting and dragging pictures. In the writer's own text both are needed. */
+.tiptap img { pointer-events: auto; -webkit-user-select: auto; user-select: auto; }
+.tiptap > :first-child { margin-top: 0.5em; }
+.tiptap .find-hit { border-radius: 2px; background: #fde68a; color: #1f2937; }
+.tiptap .find-now { background: #f59e0b; }
+.tiptap .kept-selection { background: color-mix(in oklab, var(--primary) 28%, transparent); }
+.tiptap .ProseMirror-selectednode:not(.react-renderer) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.tiptap pre { tab-size: 2; }
+
+.image-node { margin: 1.5em 0; }
+.image-node .blog-figure { position: relative; margin-block: 0; }
+.image-node .blog-figure img { margin: 0 auto; }
+.image-node .is-open img { outline: 2px solid var(--primary); outline-offset: 2px; }
+.image-busy { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 0.75rem; background: color-mix(in oklab, var(--background) 65%, transparent); }
+.image-grip { position: absolute; right: -9px; top: calc(50% - 22px); width: 18px; height: 44px; border: 2px solid var(--card); border-radius: 9px; background: var(--primary); cursor: ew-resize; touch-action: none; }
+.image-grip.is-left { right: auto; left: -9px; }
+.image-panel { display: grid; gap: 0.5rem; max-width: 34rem; margin: 0.75rem auto 0; padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--popover); font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.4; }
+.image-panel button { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.25rem; padding-inline: 0.55rem; border-radius: 0.375rem; }
+.image-panel button:hover { background: var(--muted); }
+.image-panel button[aria-pressed="true"] { background: color-mix(in oklab, var(--primary) 12%, transparent); color: var(--primary); }
+.image-panel label { display: grid; gap: 0.25rem; color: var(--muted-foreground); }
+.image-panel input:not([type="file"]) { height: 2.25rem; padding-inline: 0.6rem; border: 1px solid var(--input); border-radius: 0.375rem; background: var(--background); color: var(--foreground); font-size: 0.875rem; }
+@media (width < 40rem) { .image-panel input:not([type="file"]) { font-size: 1rem; } .image-panel button { min-height: 2.5rem; } }
+.upload-placeholder { margin: 1.25em 0; padding: 1.25rem; border: 1px dashed var(--input); border-radius: 0.75rem; background: var(--muted); font-size: 0.875rem; text-align: center; color: var(--muted-foreground); user-select: none; }
+.upload-placeholder i { display: block; height: 4px; max-width: 16rem; margin: 0.75rem auto 0; overflow: hidden; border-radius: 2px; background: var(--border); }
+.upload-placeholder b { display: block; width: 3%; height: 100%; background: var(--primary); transition: width 0.2s; }

@@ -12,9 +12,9 @@ export const metadata: Metadata = {
 };
 
 const LINKS = [
-  { href: "/blogs", title: "All articles", text: "Browse by category or tag", icon: Compass },
+  { href: "/blogs", title: "All Blogs", text: "Browse by category or tag", icon: Compass },
   { href: "/community", title: "Community", text: "Questions and discussions", icon: Users },
-  { href: "/guidelines", title: "Editorial guidelines", text: "How articles are reviewed", icon: BookOpen },
+  { href: "/guidelines", title: "Editorial guidelines", text: "How blogs are reviewed", icon: BookOpen },
   { href: "/about", title: "About BloggerSpace", text: "What this site is", icon: Info },
 ];
 
@@ -28,13 +28,13 @@ export default function NotFound() {
         We couldn&apos;t find that page
       </h1>
       <p className="max-w-md text-sm leading-6 text-muted-foreground">
-        The address may be mistyped, or the article may no longer be available. Search for it, or
+        The address may be mistyped, or the blog may no longer be available. Search for it, or
         pick up from one of the pages below.
       </p>
 
       {/* A plain GET form: works without JavaScript. */}
       <form action="/blogs" method="get" role="search" className="flex w-full max-w-md gap-2">
-        <Input name="q" type="search" required placeholder="Search articles…" aria-label="Search articles" />
+        <Input name="q" type="search" required placeholder="Search blogs…" aria-label="Search blogs" />
         <Button type="submit">
           <Search className="size-4" />
           Search

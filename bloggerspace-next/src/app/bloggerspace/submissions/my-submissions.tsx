@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,11 +13,11 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequireAuth } from "@/hooks/use-require-auth";
+import { TipTapEditor } from "@/components/editor/tiptap-editor";
 import { apiMessage } from "@/lib/api/content";
 import { KIND, submissionsApi, type MySubmission, type SubmissionStatus } from "@/lib/api/moderation";
 import { htmlToPlain, textToHtml } from "@/lib/utils/plain-html";
 
-const Editor = dynamic(() => import("@/components/editor/tiptap-editor").then((m) => m.TipTapEditor), { ssr: false, loading: () => <Skeleton className="h-60 w-full" /> });
 
 const STATUS: Record<SubmissionStatus, [string, NonNullable<BadgeProps["variant"]>]> = {
   PENDING_REVIEW: ["Waiting for review", "warning"], APPROVED: ["Public", "success"], REJECTED: ["Not accepted", "destructive"],
@@ -102,7 +101,7 @@ function Edit({ s, close }: { s: MySubmission; close: () => void }) {
       {s.kind === "review" && (
         <div className="space-y-1.5"><Label htmlFor={`r${s.id}`}>Rating</Label><select id={`r${s.id}`} value={rating} onChange={(e) => setRating(Number(e.target.value))} className="h-10 rounded-lg border border-input bg-card px-3 text-base sm:text-sm">{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} of 5</option>)}</select></div>
       )}
-      {s.kind === "post" ? <Editor content={content} onChange={setContent} minHeight="220px" /> : <Textarea aria-label="Text" rows={5} required value={content} onChange={(e) => setContent(e.target.value)} className="text-base sm:text-sm" />}
+      {s.kind === "post" ? <TipTapEditor simple content={content} onChange={setContent} minHeight="220px" /> : <Textarea aria-label="Text" rows={5} required value={content} onChange={(e) => setContent(e.target.value)} className="text-base sm:text-sm" />}
       <p className="text-xs text-muted-foreground">{s.isPublic ? "The approved text stays public until an admin accepts this change." : "An admin reads it again before others can see it."}</p>
       <div className="flex gap-2"><Button type="submit" className="h-10" disabled={save.isPending}>{save.isPending && <Loader2 className="animate-spin" />}Send for review</Button><Button type="button" variant="outline" className="h-10" onClick={close}>Cancel</Button></div>
     </form>

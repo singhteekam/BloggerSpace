@@ -6,14 +6,14 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 export const metadata: Metadata = pageMetadata({
   title: "Contact",
   description:
-    "Contact BloggerSpace: report an error in an article, ask for content to be removed, request your data, or send feedback to Teekam Singh.",
+    "Contact BloggerSpace: report an error in a blog, ask for content to be removed, request your data, or send feedback to Teekam Singh.",
   path: "/contact",
 });
 
 const REASONS = [
   {
-    title: "Something in an article is wrong",
-    body: "Send the article's address and what is incorrect. A source helps us fix it faster.",
+    title: "Something in a blog is wrong",
+    body: "Send the blog's address and what is incorrect. A source helps us fix it faster.",
   },
   {
     title: "Copyright or content removal",

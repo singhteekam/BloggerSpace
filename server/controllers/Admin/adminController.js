@@ -319,7 +319,7 @@ exports.saveEditedInReviewBlog = async (req, res) => {
     // rating and a note on what was checked. Nothing is filled in automatically.
     assertNotArchived(blog);
     if (!PUBLISHABLE_STATUSES.includes(blog.status)) {
-      return res.status(409).json({ error: "not_publishable", message: "This article has not been submitted for review." });
+      return res.status(409).json({ error: "not_publishable", message: "This blog has not been submitted for review." });
     }
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       return res.status(400).json({ error: "rating_required", message: "Give a rating from 1 to 5 before publishing." });
@@ -570,7 +570,7 @@ exports.updateReviewerAssignment = async (req, res) => {
     }
     assertNotArchived(blog);
     if (PUBLIC_STATUSES.includes(blog.status)) {
-      return res.status(409).json({ error: "already_published", message: "This article is already published." });
+      return res.status(409).json({ error: "already_published", message: "This blog is already published." });
     }
 
     // Update the assignedUser field of the blog
@@ -1200,7 +1200,7 @@ exports.deleteCommunityPost = async (req, res) => {
           </div>
           `;
 
-    res.json({ message: "post deleted by admin successfully" });
+    res.json({ message: "Community post deleted." });
     await sendEmail(receiver, subject, html);
   } catch (error) {
     console.log("Error when deleting post by admin");
@@ -1259,7 +1259,7 @@ exports.adminNewBlog = async (req, res) => {
     console.error("Error creating new post by admin:", error);
     res
       .status(500)
-      .json({ error: "An error occurred while creating the post by admin" });
+      .json({ error: "An error occurred while creating the blog" });
   }
 };
 
@@ -1299,7 +1299,7 @@ exports.adminSaveAsDraftBlog= async (req, res)=>{
         // The editor auto-saves through this route. Turning a live article back into a
         // draft must be a deliberate discard, never a side effect of typing.
         if (PUBLIC_STATUSES.includes(blog.status)) {
-          return res.status(409).json({ error: "already_published", message: "This article is live. Use Publish to save your changes." });
+          return res.status(409).json({ error: "already_published", message: "This blog is live. Use Publish to save your changes." });
         }
         blog.slug= slug;
         blog.title=title;
@@ -1333,7 +1333,7 @@ exports.adminSaveAsDraftBlog= async (req, res)=>{
     console.error("Error creating new post by admin:", error);
     res
       .status(500)
-      .json({ error: "An error occurred while creating the post by admin" });
+      .json({ error: "An error occurred while creating the blog" });
   }
 }
 
@@ -1508,7 +1508,7 @@ exports.adminSaveEditedBlog = async (req, res) => {
     // author submitted goes through the review route, which records rating + remarks.
     assertNotArchived(blog);
     if (!["ADMIN_DRAFT", "ADMIN_DISCARDED", ...PUBLIC_STATUSES].includes(blog.status)) {
-      return res.status(409).json({ error: "review_required", message: "Publish submitted articles from the review screen." });
+      return res.status(409).json({ error: "review_required", message: "Publish submitted blogs from the review screen." });
     }
     markAiAssisted(blog, aiAssisted);
     if (!PUBLIC_STATUSES.includes(blog.status)) await assertPublishingOpen();

@@ -40,9 +40,9 @@ export function AiApprovalFields({
         <span>
           <span className="flex items-center gap-1.5 font-medium">
             <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
-            AI tools were used for this article
+            AI tools were used for this blog
           </span>
-          <span className="text-xs text-muted-foreground">Readers see a short disclosure on the article.</span>
+          <span className="text-xs text-muted-foreground">Readers see a short disclosure on the blog.</span>
         </span>
       </label>
       {(aiUsed || recorded) && (
@@ -58,7 +58,7 @@ export function AiApprovalFields({
           <p className={cn("text-xs", missing > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
             {missing > 0
               ? `Required to publish: at least ${missing} more character${missing === 1 ? "" : "s"}.`
-              : "Stored with the article as the editorial approval. Not shown to readers."}
+              : "Stored with the blog as the editorial approval. Not shown to readers."}
           </p>
         </div>
       )}

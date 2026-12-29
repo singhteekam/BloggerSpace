@@ -13,7 +13,7 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 export const metadata: Metadata = pageMetadata({
   title: "About",
   description:
-    "What BloggerSpace is, who runs it, how articles are reviewed before they are published, how AI tools are used, and how the site pays its costs.",
+    "What BloggerSpace is, who runs it, how blogs are reviewed before they are published, how AI tools are used, and how the site pays its costs.",
   path: "/about",
 });
 
@@ -34,7 +34,7 @@ const STEPS = [
     number: "03",
     icon: BookMarked,
     title: "Get read",
-    body: "The approved version appears on the site, right away or on a date the admin picks. Readers can find it by topic, tag, or search.",
+    body: "The approved version appears on the site, right away or on a date the admin picks. Readers can find it by category, tag, or search.",
   },
 ] as const;
 
@@ -42,7 +42,7 @@ const VALUES = [
   {
     icon: ShieldCheck,
     title: "Quality over volume",
-    body: "We'd rather have ten useful articles than a thousand average ones, so we remove or rewrite older ones that fall short.",
+    body: "We'd rather have ten useful blogs than a thousand average ones, so we remove or rewrite older ones that fall short.",
   },
   {
     icon: UserCheck,
@@ -84,7 +84,7 @@ export default function AboutPage() {
         <FadeIn delay={0.2}>
           <p className="mx-auto mt-6 max-w-2xl text-balance text-base leading-7 text-muted-foreground sm:text-lg">
             Share what you&apos;ve learned, where you&apos;ve been, or how you solved a problem. Write
-            about any subject you know well. Some articles here are written by community authors, and
+            about any subject you know well. Some blogs here are written by community authors, and
             some are published by the site itself.
           </p>
         </FadeIn>
@@ -99,7 +99,7 @@ export default function AboutPage() {
             How it works
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-center text-sm leading-6 text-muted-foreground">
-            Three steps from draft to published post.
+            Three steps from draft to published blog.
           </p>
         </ScrollReveal>
 
@@ -159,10 +159,10 @@ export default function AboutPage() {
                 Teekam Singh
               </Link>
               , a full-stack developer. It is an independent site, not a company or a news
-              organisation. Community members write articles and some help as reviewers.
+              organisation. Community members write blogs and some help as reviewers.
             </p>
             <p>
-              Articles appear under their author&apos;s name. Many were prepared with help from AI
+              Blogs appear under their author&apos;s name. Many were prepared with help from AI
               tools, and those say so at the end. Our{" "}
               <Link href="/guidelines#ai-policy" className="text-primary underline-offset-4 hover:underline">
                 AI policy
@@ -199,17 +199,17 @@ export default function AboutPage() {
             Ready to write?
           </h2>
           <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-muted-foreground">
-            Create a free account, write your first article, and send it for review.
+            Create a free account, write your first blog, and send it for review.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button asChild size="lg" className="group">
               <Link href="/signup">
-                Start writing
+                Write a Blog
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline">
-              <Link href="/blogs">Browse posts</Link>
+              <Link href="/blogs">Explore Blogs</Link>
             </Button>
           </div>
         </ScrollReveal>

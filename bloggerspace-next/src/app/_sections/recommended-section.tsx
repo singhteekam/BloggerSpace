@@ -4,8 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/auth-context";
 import { fetchRecommendedBlogs } from "@/lib/api/blogs";
 import { BlogCard } from "@/components/blog/blog-card";
+import { plainSummary } from "@/lib/blogs/plain-summary";
 
-/** `shown`: articles that are on the page already. */
+/** `shown`: blogs that are on the page already. */
 export function RecommendedSection({ shown }: { shown: string[] }) {
   const { user } = useAuth();
 
@@ -13,7 +14,7 @@ export function RecommendedSection({ shown }: { shown: string[] }) {
     queryKey: ["recommended-blogs", user?._id ?? "anon"],
     queryFn: () => fetchRecommendedBlogs(user?._id),
     staleTime: 5 * 60 * 1000,
-    enabled: Boolean(user), // visitors already see the most read articles on the page
+    enabled: Boolean(user), // visitors already see the popular blogs on the page
   });
 
   const blogs = (data?.blogs ?? []).filter((b) => !shown.includes(b.slug));
@@ -23,11 +24,11 @@ export function RecommendedSection({ shown }: { shown: string[] }) {
   if (!personalized || blogs.length === 0) return null;
 
   return (
-    <section className="mx-auto max-w-6xl border-t border-border px-5 py-10 sm:px-6">
-      <h2 className="font-serif text-2xl font-semibold tracking-tight">Recommended for you</h2>
-      <p className="mt-1 text-sm text-muted-foreground">From the topics you read most.</p>
+    <section className="mx-auto max-w-6xl px-4 pt-12 sm:px-6 sm:pt-16">
+      <h2 className="font-serif text-[1.625rem] font-semibold leading-tight tracking-tight sm:text-3xl">Recommended for you</h2>
+      <p className="mt-1 text-sm text-muted-foreground">From the categories you read most.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {blogs.slice(0, 3).map((blog) => <BlogCard key={String(blog._id)} blog={blog} />)}
+        {blogs.slice(0, 3).map((blog) => <BlogCard key={String(blog._id)} blog={plainSummary(blog)} heading="h3" />)}
       </div>
     </section>
   );

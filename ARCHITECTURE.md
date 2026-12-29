@@ -418,7 +418,8 @@ When you add a backend endpoint: add a method here **and** update ROUTES.md.
 
 ### 5.4 Components (`src/components/`)
 - `ui/` — Radix + Tailwind primitives (shadcn-style): button, dialog, input, tabs, popover, etc.
-- `blog/` — `blog-card`, `comments-section`, `blog-actions` (like/save), `live-view-count`,
+- `blog/` — `blog-card` (every grid; takes a `BlogSummary`, not a blog), `blog-cover` + `category-tiles` (looks from `lib/blogs/look.ts`,
+  drawings in `public/brand/covers.svg`), `comments-section`, `blog-actions` (like/save), `live-view-count`,
   `category-combobox` + `tags-input` (**shared** searchable inputs with keyboard nav, used by every
   editor), `title-availability`, `blog-sidebar`, `reviewer-notes`.
 - `user/` — `follow-button`, `live-follower-count`, `user-avatar`, reading-history, redemption,
@@ -426,13 +427,13 @@ When you add a backend endpoint: add a method here **and** update ROUTES.md.
 - `admin/` — `shell/` (sidebar, top bar, breadcrumb of every admin page; menu in `nav.ts`), `kit.tsx` (page, figures, meter,
   bars, badges), `editorial/` (AI studio), `content/` (articles and review), gems/score dialogs, notification settings.
   The shell sets `data-admin`; `globals.css` gives the admin area its own teal colours through `:root:has([data-admin])`.
-- `editor/` — `tiptap-editor` + custom `extensions/` (raw-html, audio, details).
-- `layout/` (navbar/footer/mobile-nav/reading-progress/theme-toggle; `site-chrome` keeps them out of the admin area), `providers/` (React Query +
+- `editor/` — `tiptap-editor` (lazy wrapper) → `rich-editor`, its toolbar, panels and custom `extensions/`. See §5.6.
+- `layout/` (navbar/footer/reading-progress/theme-menu; `site-chrome` keeps them out of the admin area), `providers/` (React Query +
   theme), `analytics/`, `notifications/`, `chat/` (AI widget), `animated/`, `brand/`, `icons/`.
 
 ### 5.5 Hooks, contexts, lib
 - `contexts/auth-context.tsx` — current user/session; `hooks/use-require-{auth,admin,reviewer}.ts`
-  gate protected pages; `use-autosave`, `use-debounce`, `use-admin-config`.
+  gate protected pages; `use-draft-guard` (local drafts, §5.6), `use-debounce`, `use-admin-config`.
 - `lib/constants/` — `site`, `seo`, `nav`, `routes`, `theme`, `home`, **`revalidate`** (cache windows).
 - `lib/utils/` — `html` (`formatDate` w/ UTC, `htmlToText`, `wrapTables`, `readingTime`), `cn`,
   `json-ld`, `blogCategories` (reads `data/*.json`), `profile-pic`.
@@ -441,10 +442,20 @@ When you add a backend endpoint: add a method here **and** update ROUTES.md.
   are the single source for categories/tags.
 
 ### 5.6 Editor & content
-TipTap-based rich editor (`editor/tiptap-editor.tsx`) with tables, code blocks (lowlight), images,
-YouTube/audio embeds, and a raw-HTML block. Output HTML is what gets compressed and stored. Rendered
-back through the `.blog-prose` styles in `src/app/globals.css` (which also handle long-URL wrapping,
-table scroll, code blocks).
+One TipTap editor for every writing screen. Pages import `editor/tiptap-editor.tsx`, which loads
+`rich-editor.tsx` only when it is shown, so no public page carries editor code.
+- **HTML in, HTML out.** `editor-html.ts` prepares stored HTML for editing and cleans it on the way out and on paste.
+  Anything a new button can produce must also pass `server/utils/contentHtml.js` (`sanitizeArticle`), or it is lost on save.
+- **Full screen** only sets attributes on the same element. Never mount a second editor for it: undo history and selection would be lost.
+- **Pictures** (`image-upload.ts`): checked and shrunk in the browser, then `POST /api/upload/image` (members only, type read from the
+  bytes, one file per content hash).
+- **Drafts** (`hooks/use-draft-guard.ts`, `lib/drafts/local-drafts.ts`): unsaved text is kept in IndexedDB per member and per blog. It is
+  offered, never applied by itself, and cleared on save and sign-out. Typing sends nothing to the server; only Save does.
+- **Preview** (`blog-preview.tsx`) and the public page both use `renderBlogHtml()` and the `.blog-prose` styles in `globals.css`.
+
+### 5.7 Words
+A published text is a **blog** in everything people read. "Article" stays only in code, endpoints and schema.org data.
+Shared labels: `lib/constants/terms.ts`. `test/site.test.mjs` checks the public pages.
 
 ---
 

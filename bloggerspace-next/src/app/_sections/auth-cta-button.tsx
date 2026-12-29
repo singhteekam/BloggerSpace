@@ -8,9 +8,10 @@ import { useAuth } from "@/contexts/auth-context";
 interface AuthCtaButtonProps {
   label: string;
   size?: "sm" | "lg" | "default";
-  variant?: "default" | "outline";
+  variant?: "default" | "outline" | "ghost";
   className?: string;
   arrowClassName?: string;
+  arrow?: boolean;
 }
 
 export function AuthCtaButton({
@@ -19,6 +20,7 @@ export function AuthCtaButton({
   variant = "default",
   className,
   arrowClassName,
+  arrow = true,
 }: AuthCtaButtonProps) {
   const { user } = useAuth();
   const href = user ? "/bloggerspace/newblog" : "/signup";
@@ -27,7 +29,7 @@ export function AuthCtaButton({
     <Button asChild size={size} variant={variant} className={className}>
       <Link href={href}>
         {label}
-        <ArrowRight className={arrowClassName ?? "size-4"} />
+        {arrow && <ArrowRight className={arrowClassName ?? "size-4"} />}
       </Link>
     </Button>
   );

@@ -21,7 +21,7 @@ const isPublic = (row) => PUBLIC_STATUSES.includes(row.status);
 const DEFAULT_ACTION = {
   KEEP: "Leave public",
   IMPROVE: "Prepare an improved draft",
-  MERGE: "Merge into the stronger article, then archive",
+  MERGE: "Merge into the stronger blog, then archive",
   HOLD: "Archive",
   REVIEW: "Read it and decide",
 };
@@ -80,7 +80,7 @@ async function loadRows() {
     const issues = [...(s?.issues ?? [])];
     // Our own articles this one links to that visitors can no longer open.
     const dead = (s?.links ?? []).filter((slug) => statusOf.has(slug) && !PUBLIC_STATUSES.includes(statusOf.get(slug)));
-    if (dead.length) issues.push({ code: "BROKEN_LINKS", severity: "medium", count: dead.length, detail: `Links to articles that are not public: ${dead.slice(0, 3).join(", ")}` });
+    if (dead.length) issues.push({ code: "BROKEN_LINKS", severity: "medium", count: dead.length, detail: `Links to blogs that are not public: ${dead.slice(0, 3).join(", ")}` });
     const classification = r?.classification ?? "REVIEW";
     const similar = s?.similar ?? [];
     return {

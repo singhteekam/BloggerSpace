@@ -22,7 +22,7 @@ export function NewsletterCta() {
   const subscribe = useMutation({
     mutationFn: () => userApi.setNewsletterOptIn(true),
     onSuccess: () => {
-      toast.success("Subscribed! You'll get new posts in your inbox.");
+      toast.success("Subscribed! You'll get new blogs in your inbox.");
       qc.invalidateQueries({ queryKey: ["userinfo"] });
     },
     onError: () => toast.error("Couldn't subscribe. Try again."),
@@ -40,7 +40,7 @@ export function NewsletterCta() {
         <div>
           <p className="font-serif text-lg font-semibold">Enjoying the read?</p>
           <p className="text-sm text-muted-foreground">
-            Get new posts delivered straight to your inbox. No spam, opt out anytime.
+            Get new blogs delivered straight to your inbox. No spam, opt out anytime.
           </p>
         </div>
       </div>

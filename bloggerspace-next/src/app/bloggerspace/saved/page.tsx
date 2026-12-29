@@ -87,12 +87,12 @@ export default function SavedBlogsPage() {
           <p className="max-w-xs text-sm text-muted-foreground">
             {q
               ? `No saved blogs match "${q}".`
-              : "Bookmark posts while reading and they'll appear here."}
+              : "Bookmark blogs while reading and they'll appear here."}
           </p>
           {!q && (
             <Button asChild variant="outline">
               <Link href="/blogs">
-                Browse blogs
+                Explore Blogs
                 <ArrowRight className="size-4" />
               </Link>
             </Button>
@@ -101,7 +101,7 @@ export default function SavedBlogsPage() {
       ) : (
         <div className="space-y-3">
           <p className="mb-4 text-sm text-muted-foreground">
-            {total.toLocaleString()} saved {total === 1 ? "post" : "posts"}
+            {total.toLocaleString()} saved {total === 1 ? "blog" : "blogs"}
             {q && " matching"}
           </p>
           {saved.map((blog) => (
@@ -116,7 +116,7 @@ export default function SavedBlogsPage() {
                 {blog.available === false ? (
                   <>
                     <p className="font-medium text-muted-foreground line-clamp-1">{blog.title}</p>
-                    <p className="text-xs text-muted-foreground">This article is no longer available.</p>
+                    <p className="text-xs text-muted-foreground">This blog is no longer available.</p>
                   </>
                 ) : (
                   <Link

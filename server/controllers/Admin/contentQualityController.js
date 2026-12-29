@@ -291,7 +291,7 @@ function buildReport(rows, chosen, action) {
     emptyProfiles: authors.filter((a) => a.after === 0).map((a) => a.name),
     navigation: [
       { page: "/blogs", before: `${pagesFor(before.length)} pages`, after: `${pagesFor(after.length)} pages` },
-      { page: "/adminblogs", before: `${before.filter((r) => r.status === "ADMIN_PUBLISHED").length} articles`, after: `${after.filter((r) => (r.archive?.archivedFrom ?? r.status) === "ADMIN_PUBLISHED").length} articles` },
+      { page: "/adminblogs", before: `${before.filter((r) => r.status === "ADMIN_PUBLISHED").length} blogs`, after: `${after.filter((r) => (r.archive?.archivedFrom ?? r.status) === "ADMIN_PUBLISHED").length} blogs` },
     ],
     sitemap: { before: before.length, after: after.length },
     redirects: isArchive
