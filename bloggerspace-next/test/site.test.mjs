@@ -100,6 +100,13 @@ test("a merged blog's old addresses answer one Location, on the first request to
   assert.match(await html("/blogs/published-3"), /rel="canonical" href="https:\/\/www\.singhteekam\.in\/blogs\/published-3"/);
 });
 
+test("a blog page marks reviewed examples and lists its parts", async () => {
+  const page = await html("/blogs/published-3");
+  assert.equal([...page.matchAll(/class="code-block" data-run/g)].length, 1, "only the reviewed example may run");
+  assert.match(page, /In this blog/);
+  assert.match(page, /<h2 id="part-1">First part<\/h2>/);
+});
+
 test("a community post has one address", async () => {
   const res = await get("/community/999/a-question");
   assert.equal(res.status, 308);
@@ -131,7 +138,9 @@ test("listing pages link to each other and to articles", async () => {
 });
 
 test("the homepage is for readers; rewards have a page for members without ads", async () => {
-  const main = (await html("/")).match(/<main>[\s\S]*<\/main>/)[0];
+  const main = (await html("/")).match(/<main[\s>][\s\S]*<\/main>/)[0];
+  assert.doesNotMatch(main, /role="search"/, "the one search is in the header");
+  assert.equal([...main.matchAll(/>Write a Blog</g)].length, 1, "one way to start writing");
   for (const heading of ["Explore Categories", "Featured Blogs", "Latest Blogs"]) assert.match(main, new RegExp(`<h2[^>]*>${heading}</h2>`), heading);
   const links = [...main.matchAll(/href="(\/blogs\/[^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(links).size, links.length, "no blog is shown twice");

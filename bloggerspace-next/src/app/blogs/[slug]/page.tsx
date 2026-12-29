@@ -14,6 +14,8 @@ import { ShareButtons } from "@/components/blog/share-buttons";
 import { NewsletterCta } from "@/components/blog/newsletter-cta";
 import { BlogSidebar } from "@/components/blog/blog-sidebar";
 import { CodeCopy } from "@/components/blog/code-copy";
+import { ReaderTools } from "@/components/blog/reader-tools";
+import { isReviewedSnippet } from "@/lib/reader/runnable";
 import { AiDisclosure } from "@/components/blog/ai-disclosure";
 import { AdSenseScript } from "@/components/ads/adsense-script";
 import { FollowButton } from "@/components/user/follow-button";
@@ -22,7 +24,7 @@ import { UserAvatar } from "@/components/user/user-avatar";
 import { lookupBlog, fetchRelatedBlogs, fetchTopBlogs, fetchBlogs } from "@/lib/api/blogs";
 import { fetchPublicProfile } from "@/lib/api/user";
 import { formatDate, htmlToText, readingTime } from "@/lib/utils/html";
-import { renderBlogHtml } from "@/lib/utils/blog-html";
+import { outlineOf, renderBlogHtml } from "@/lib/utils/blog-html";
 import { articleAuthorName, articleJsonLd, breadcrumbJsonLd } from "@/lib/utils/json-ld";
 import { siteConfig } from "@/lib/constants/site";
 
@@ -98,6 +100,7 @@ export default async function BlogDetailPage({ params }: Props) {
     authorUserName ? fetchPublicProfile(authorUserName).catch(() => null) : Promise.resolve(null),
   ]);
 
+  const body = outlineOf(renderBlogHtml(blog.content, isReviewedSnippet));
   const ldArticle = articleJsonLd(blog);
   const ldBreadcrumb = breadcrumbJsonLd([
     { name: "Home", url: siteConfig.url },
@@ -185,11 +188,25 @@ export default async function BlogDetailPage({ params }: Props) {
 
             {/* Article content */}
             <article className="py-10">
+              {body.headings.length > 2 && (
+                <details className="mb-8 rounded-xl border border-border bg-muted/30 text-sm">
+                  <summary className="cursor-pointer select-none px-4 py-3 font-semibold">In this blog</summary>
+                  <ul className="max-h-80 space-y-0.5 overflow-y-auto border-t border-border px-4 py-3">
+                    {body.headings.map((h) => (
+                      <li key={h.id} className={h.level === 3 ? "pl-4" : undefined}>
+                        <a href={`#${h.id}`} className="block py-1.5 text-muted-foreground transition-colors hover:text-primary">{h.text}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               <div
+                id="blog-body"
                 className="blog-prose"
-                dangerouslySetInnerHTML={{ __html: renderBlogHtml(blog.content) }}
+                dangerouslySetInnerHTML={{ __html: body.html }}
               />
               <CodeCopy />
+              <ReaderTools target="blog-body" blog={blog.slug} />
               <AiDisclosure origin={blog.contentOrigin} />
             </article>
 

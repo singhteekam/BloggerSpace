@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { Monitor, Smartphone, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { renderBlogHtml } from "@/lib/utils/blog-html";
+import { mountReader } from "@/lib/reader/mount-reader";
+import "@/lib/reader/reader.css";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
@@ -16,10 +18,19 @@ export function BlogPreview({ title, category, author, html, onClose }: { title?
   const [phone, setPhone] = useState(() => innerWidth < 640);
   const small = typeof window !== "undefined" && innerWidth < 640;
   const closeRef = useRef<HTMLButtonElement>(null);
+  // The reader's tools, inside the preview. The writer may try their own JavaScript.
+  const unmount = useRef<(() => void) | null>(null);
+  const mount = (frame: HTMLIFrameElement) => {
+    unmount.current?.();
+    const body = frame.contentDocument?.querySelector<HTMLElement>(".blog-prose");
+    unmount.current = body ? mountReader(body, { canRun: () => true, copy: true }) : null;
+  };
+  useEffect(() => () => unmount.current?.(), []);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); onClose(); } };
+    // An open picture or code window takes Escape for itself.
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) { e.preventDefault(); e.stopImmediatePropagation(); onClose(); } };
     document.addEventListener("keydown", key, true);
     return () => { document.removeEventListener("keydown", key, true); before?.focus?.({ preventScroll: true }); };
   }, [onClose]);
@@ -41,7 +52,7 @@ export function BlogPreview({ title, category, author, html, onClose }: { title?
         <button ref={closeRef} type="button" onClick={onClose} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="size-4" />Close</button>
       </div>
       <div className={cn("flex min-h-0 flex-1 justify-center", phone && !small && "p-5")}>
-        <iframe title="Blog preview" sandbox="allow-same-origin" srcDoc={doc} className={cn("h-full bg-background", phone && !small ? "w-[390px] max-w-full rounded-2xl border border-border shadow-lg" : "w-full")} />
+        <iframe title="Blog preview" sandbox="allow-same-origin" srcDoc={doc} onLoad={(e) => mount(e.currentTarget)} className={cn("h-full bg-background", phone && !small ? "w-[390px] max-w-full rounded-2xl border border-border shadow-lg" : "w-full")} />
       </div>
     </div>,
     document.body,

@@ -371,6 +371,10 @@ Discussions, replies, comments, replies to comments and site reviews wait for an
   skeleton sends `200` before the page knows whether the content exists. Use `<LinkPending />`.
 - **`app/[slug]`** permanently redirects old `/:slug` article URLs to `/blogs/:slug`; anything else
   is a 404.
+- **A login that ran out never moves a reader.** `src/lib/auth/session-policy.ts` decides what a 401
+  means: public pages (listed there) drop to the guest view; every other page still goes to sign in.
+  Requests a page sends on its own are marked `background: true`. A new public route must be added to
+  the list.
 - **One `Location` per response.** Next.js 16.2 sends it twice on the first request of a cached page
   that redirects (a merged blog), and the joined value is a 404. `src/instrumentation.ts` prevents it
   (`lib/server/single-location.ts`); keep it until the redirect test passes without it.
@@ -457,6 +461,11 @@ One TipTap editor for every writing screen. Pages import `editor/tiptap-editor.t
 - **Drafts** (`hooks/use-draft-guard.ts`, `lib/drafts/local-drafts.ts`): unsaved text is kept in IndexedDB per member and per blog. It is
   offered, never applied by itself, and cleared on save and sign-out. Typing sends nothing to the server; only Save does.
 - **Preview** (`blog-preview.tsx`) and the public page both use `renderBlogHtml()` and the `.blog-prose` styles in `globals.css`.
+
+**Reading tools** (`src/lib/reader/`): picture zoom, code Expand and "Try code", added to rendered
+HTML only, never saved. "Try code" runs JavaScript in a sandboxed iframe + Worker in the reader's
+browser. The public page offers it only for examples listed in `runnable.ts` (fingerprint of the exact
+text); the writer's preview offers it for the writer's own JavaScript.
 
 ### 5.7 Words
 A published text is a **blog** in everything people read. "Article" stays only in code, endpoints and schema.org data.

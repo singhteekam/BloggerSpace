@@ -3,6 +3,9 @@ const USER_KEY = "bs.user";
 
 const isBrowser = () => typeof window !== "undefined";
 
+/** The login ran out while a public page was open. */
+export const SESSION_ENDED = "bs:session-ended";
+
 export const authStorage = {
   getToken(): string | null {
     if (!isBrowser()) return null;
@@ -28,6 +31,11 @@ export const authStorage = {
     } catch {
       // ignore
     }
+  },
+  endSession(): void {
+    if (!isBrowser()) return;
+    this.clear();
+    window.dispatchEvent(new Event(SESSION_ENDED));
   },
   getUserCache<T = unknown>(): T | null {
     if (!isBrowser()) return null;

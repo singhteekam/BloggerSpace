@@ -133,7 +133,7 @@ export const userApi = {
     api.post<{ message: string }>("/api/users/reviewer/revoke-request"),
 
   addReadingHistory: (data: { blogId?: number; slug: string; title: string; category: string }) =>
-    api.post<{ ok: boolean; deduped?: boolean }>("/api/users/reading-history", data),
+    api.post<{ ok: boolean; deduped?: boolean }>("/api/users/reading-history", data, { background: true }),
 
   getReadingHistory: () =>
     api.get<{ history: ReadingHistoryItem[]; enabled: boolean }>("/api/users/reading-history"),

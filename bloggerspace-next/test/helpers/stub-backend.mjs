@@ -33,7 +33,12 @@ export function createStub() {
     down: false,
     hits: [],
     articles: [
-      ...Array.from({ length: 7 }, (_, i) => article(i + 1)),
+      ...Array.from({ length: 7 }, (_, i) => article(i + 1, i === 2 ? {
+        // Headings, one example that was reviewed (by its exact text) and one that was not.
+        content: '<h2>First part</h2><p>Synthetic body of blog 3.</p><img src="/brand/logo128x128.png" alt="A synthetic picture"><h2>Second part</h2><h3>Detail</h3>'
+          + '<pre><code class="language-javascript">const none = [];\nconsole.log(none.every((x) =&gt; x &gt; 100), none.some((x) =&gt; x &gt; 100));</code></pre>'
+          + '<pre><code class="language-javascript">console.log("not reviewed");</code></pre>',
+      } : {})),
       article(8, { status: "ADMIN_PUBLISHED", contentOrigin: "AI_GENERATED" }),
       article(9, { slug: "archived-article", title: "Archived blog", status: "ARCHIVED" }),
     ],
@@ -54,11 +59,19 @@ export function createStub() {
     const url = new URL(req.url, STUB_URL);
     const path = decodeURIComponent(url.pathname);
     state.hits.push(path);
+    // A browser on the test site calls the stub from another port.
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Headers", "authorization, content-type");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE");
+    if (req.method === "OPTIONS") return res.writeHead(204).end();
     const send = (status, body) => {
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(body));
     };
     if (state.down) return send(503, { message: "down" });
+    // Member-only reads and writes, for a login that has run out.
+    if (req.headers.authorization === "Bearer expired" && /^\/api\/users\/(savedblogs|reading-history|userinfo)$/.test(path))
+      return send(401, { message: "Authentication required. Please sign in." });
 
     const page = Number(url.searchParams.get("page") ?? 1);
     const limit = Number(url.searchParams.get("limit") ?? 6);

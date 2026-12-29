@@ -6,7 +6,7 @@ import { EDITORS_PICKS, FEATURED } from "@/lib/constants/editors-picks";
 import { siteConfig } from "@/lib/constants/site";
 import type { Blog } from "@/types/blog";
 import { RecommendedSection } from "./_sections/recommended-section";
-import { CategoriesSection, FeaturedSection, HomeHero, LatestSection, PopularSection, WriteBand } from "./_sections/reader-home";
+import { CategoriesSection, FeaturedSection, HomeHero, LatestSection, PopularSection } from "./_sections/reader-home";
 
 // Rendered per request, from data that is cached for 5 minutes (REVALIDATE.CONTENT). A page
 // stored at build time would come back with old counts each time a new instance starts.
@@ -68,15 +68,14 @@ export default async function Home() {
   const categories = [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
 
   return (
-    <main>
+    <main className="pb-14 sm:pb-20">
       {blogs.length > 0 && <AdSenseScript />}
       <HomeHero />
-      <CategoriesSection categories={categories} />
       <FeaturedSection blogs={featured.map((b) => summarise(b, { note: notes.get(b.slug), intro: 160 }))} />
+      <CategoriesSection categories={categories} />
       <LatestSection blogs={latest.map((b) => summarise(b))} />
       <PopularSection popular={popular.map((b) => summarise(b))} picks={picks.map((b) => summarise(b))} />
       <RecommendedSection shown={[...shown]} />
-      <WriteBand />
     </main>
   );
 }

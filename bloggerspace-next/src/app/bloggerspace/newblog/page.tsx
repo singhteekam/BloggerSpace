@@ -278,11 +278,12 @@ function NewBlogForm() {
       <div className="space-y-6">
         {/* Title */}
         <div className="space-y-1.5">
-          <Label htmlFor="title">Title</Label>
-          <Input
+          <Label htmlFor="title" className="sr-only">Title</Label>
+          <input
             id="title"
             placeholder="Title of your blog"
-            className="text-lg"
+            autoComplete="off"
+            className="w-full border-0 border-b-2 border-border bg-transparent pb-2 font-serif text-3xl font-semibold leading-tight tracking-tight outline-none transition-colors placeholder:text-muted-foreground/60 focus-visible:border-primary sm:text-4xl"
             {...register("title")}
           />
           <div className="flex items-center justify-between gap-2">
@@ -341,7 +342,7 @@ function NewBlogForm() {
 
         {/* Editor */}
         <div className="space-y-1.5">
-          <Label>Content</Label>
+          <Label>Your blog</Label>
 
           <TipTapEditor
             content={content}

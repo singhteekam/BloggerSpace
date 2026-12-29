@@ -28,10 +28,11 @@ const toHtml = (n: Hast): string =>
 const CODE_BLOCK = /<pre\b[^>]*>\s*<code\b([^>]*)>([\s\S]*?)<\/code>\s*<\/pre>/gi;
 
 /** Adds the language name, a copy button and colours to code blocks. The code itself is never changed or run. */
-function dressCode(html: string): string {
+function dressCode(html: string, runnable?: (source: string) => boolean): string {
   return html.replace(CODE_BLOCK, (_all, attrs: string, inner: string) => {
     const lang = /language-([\w+#-]+)/.exec(attrs)?.[1]?.toLowerCase() ?? "plaintext";
     let body = inner;
+    const run = lang === "javascript" || lang === "js" ? !inner.includes("<") && runnable?.(decode(inner)) : false;
     // Text that already holds tags of its own is left as it is.
     if (!inner.includes("<") && lang !== "plaintext" && lowlight.registered(lang)) {
       try {
@@ -40,8 +41,24 @@ function dressCode(html: string): string {
         body = inner;
       }
     }
-    return `<div class="code-block"><div class="code-head"><span>${escape(codeLabel(lang))}</span><button type="button" data-copy-code>Copy</button></div><pre tabindex="0"><code class="language-${escape(lang)}">${body}</code></pre></div>`;
+    return `<div class="code-block"${run ? " data-run" : ""}><div class="code-head"><span>${escape(codeLabel(lang))}</span><button type="button" data-copy-code>Copy</button></div><pre tabindex="0"><code class="language-${escape(lang)}">${body}</code></pre></div>`;
   });
 }
 
-export const renderBlogHtml = (html: string) => (html ? dressCode(wrapTables(html)) : "");
+export const renderBlogHtml = (html: string, runnable?: (source: string) => boolean) => (html ? dressCode(wrapTables(html), runnable) : "");
+
+export type Heading = { id: string; text: string; level: 2 | 3 };
+
+/** Gives every H2 and H3 an address and lists them, for the "In this blog" box. */
+export function outlineOf(html: string): { html: string; headings: Heading[] } {
+  const headings: Heading[] = [];
+  const out = html.replace(/<h([23])\b([^>]*)>([\s\S]*?)<\/h\1>/gi, (all, level: string, attrs: string, inner: string) => {
+    const text = decode(inner.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+    if (!text) return all;
+    const own = /\sid="([^"]+)"/.exec(attrs)?.[1];
+    const id = own ?? `part-${headings.length + 1}`;
+    headings.push({ id, text, level: Number(level) as 2 | 3 });
+    return own ? all : `<h${level} id="${id}"${attrs}>${inner}</h${level}>`;
+  });
+  return { html: out, headings };
+}

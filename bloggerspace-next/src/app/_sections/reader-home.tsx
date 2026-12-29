@@ -1,9 +1,8 @@
 import Link from "@/components/ui/link";
-import { ArrowRight, Eye, Search } from "lucide-react";
+import { ArrowRight, Eye } from "lucide-react";
 import { BlogCard, Byline, cardFrame as card, cardLink, CategoryName, readTime as minutes } from "@/components/blog/blog-card";
 import { BlogCover } from "@/components/blog/blog-cover";
 import { CategoryTiles, type CategoryCount } from "@/components/blog/category-tiles";
-import { Button } from "@/components/ui/button";
 import { UI } from "@/lib/constants/terms";
 import type { BlogSummary } from "@/lib/blogs/plain-summary";
 import { cn } from "@/lib/utils/cn";
@@ -26,14 +25,9 @@ export function HomeHero() {
         <div>
           <h1 className="font-serif text-[clamp(1.9rem,9.8vw,2.5rem)] font-semibold leading-[1.04] tracking-tight sm:text-[3.25rem] md:text-[2.5rem] lg:text-[3.5rem] xl:text-[3.75rem]">Discover ideas.<br /><span className="text-primary">Share experiences.</span></h1>
           <p className="mt-4 max-w-[46ch] text-[1.0625rem] leading-7 text-muted-foreground sm:mt-5 sm:text-lg sm:leading-8">Practical guides, personal stories and fresh perspectives from people who have something worth sharing.</p>
-          <form action="/blogs" role="search" className="mt-6 flex max-w-xl items-center rounded-2xl border border-input bg-card p-1.5 shadow-sm focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40 sm:mt-7">
-            <Search aria-hidden="true" className="ml-3 size-5 shrink-0 text-muted-foreground" />
-            <input name="q" type="search" required maxLength={100} aria-label={UI.search} placeholder={UI.search} className="h-11 min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground" />
-            <Button type="submit" className="h-11 rounded-xl px-5">Search</Button>
-          </form>
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
-            <Button asChild className="h-11 rounded-xl max-sm:flex-1"><Link href="/blogs">{UI.explore}<ArrowRight className="size-4" /></Link></Button>
-            <AuthCtaButton label={UI.write} variant="ghost" className="h-11 rounded-xl border border-input bg-card max-sm:flex-1" arrow={false} />
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 sm:mt-7">
+            <AuthCtaButton label={UI.write} className="h-12 rounded-xl px-6 max-sm:w-full" />
+            <p className="text-sm leading-6 text-muted-foreground">An editor reads every blog before it goes online. <Link href="/guidelines" className="font-medium text-primary underline underline-offset-4">How it works</Link></p>
           </div>
         </div>
         <HomeArt className="hero-art mx-auto h-auto w-full max-w-[29rem] max-md:hidden" />
@@ -136,21 +130,6 @@ export function PopularSection({ popular, picks }: { popular: BlogSummary[]; pic
           </ul>
         </div>
       )}
-    </section>
-  );
-}
-
-export function WriteBand() {
-  return (
-    <section className={cn(wrap, "py-14 sm:py-20")}>
-      <div className="hero relative overflow-hidden rounded-3xl border border-border bg-card px-6 py-9 sm:px-12 sm:py-12">
-        <svg aria-hidden="true" viewBox="0 0 160 100" className="tone-indigo absolute -bottom-5 right-4 w-60 max-md:hidden"><use href="/brand/covers.svg#write" /></svg>
-        <div className="relative max-w-[34rem]">
-          <h2 className="font-serif text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-4xl">Have something worth sharing?</h2>
-          <p className="mt-3 leading-7 text-muted-foreground">Write about what you know, made, cooked, fixed or lived through. An editor reads every blog before it goes online. <Link href="/guidelines" className="font-medium text-primary underline underline-offset-4">How it works</Link></p>
-          <AuthCtaButton label={UI.write} className="mt-6 h-12 rounded-xl px-6" />
-        </div>
-      </div>
     </section>
   );
 }

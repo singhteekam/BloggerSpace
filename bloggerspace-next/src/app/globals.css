@@ -280,6 +280,10 @@ a img, button img, [role="button"] img {
     overflow-wrap: break-word;
     word-break: break-word;
 
+    @media (width >= 40rem) { font-size: 1.125rem; }
+    /* A jump from "In this blog" lands below the sticky header. */
+    h2, h3 { scroll-margin-top: 5rem; }
+
     p { margin: 1.25em 0; }
     h1, h2, h3, h4 {
       font-family: var(--font-serif), ui-serif, Georgia, serif;

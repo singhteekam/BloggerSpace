@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { formatDate } from "@/lib/utils/html";
 import { useAuth } from "@/contexts/auth-context";
 import { interactionsApi, type CommentItem, type CommentReply } from "@/lib/api/interactions";
+import { promptSignIn } from "@/lib/auth/sign-in-prompt";
 import { adminApi } from "@/lib/api/admin";
 import { moderationApi, submissionsApi, type Receipt, type Target } from "@/lib/api/moderation";
 import { ReasonDialog, type ReasonRequest } from "@/components/ui/reason-dialog";
@@ -40,7 +41,7 @@ export function CommentsSection({ slug, blogId, initialCount }: Props) {
   const act: Act = (what, t) => {
     const target = { ...t, container: blogId };
     if (what === "edit") return void editOwn(target);
-    if (!user) { toast.error("Sign in to report something."); return; }
+    if (!user) { promptSignIn("Sign in to report something."); return; }
     setAsk(what === "report"
       ? { title: "Report this comment", hint: "An admin will look at it. The author does not see who reported it.", action: "Report", done: "Thank you. An admin will look at it.", run: (reason) => submissionsApi.report(target, reason) }
       : { title: "Hide this comment", hint: "Readers no longer see it. The author gets your reason by email.", action: "Hide", danger: true, done: "Hidden.", run: async (reason) => { await moderationApi.hide(target, reason); loadComments(); } });
@@ -175,7 +176,10 @@ export function CommentsSection({ slug, blogId, initialCount }: Props) {
           }}
         />
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">An admin reads comments before they appear.</p>
+          <p className="text-xs text-muted-foreground">
+            An admin reads comments before they appear.
+            {!user && <> <button type="button" onClick={() => window.open("/login", "_blank", "noopener")} className="font-medium text-primary underline underline-offset-4">Sign in</button></>}
+          </p>
           <Button size="sm" onClick={submitComment} disabled={!user || submitting || !newComment.trim()}>
             {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
             Send comment
@@ -280,7 +284,7 @@ function CommentCard({
     : comment.userName ?? "Anonymous";
 
   const handleLike = async () => {
-    if (!userId) { toast.error("Sign in to like comments."); return; }
+    if (!userId) { promptSignIn("Sign in to like comments."); return; }
     if (liking) return;
     setLiking(true);
     const prev = liked;
@@ -431,7 +435,7 @@ function ReplyCard({
     : (reply.replyCommentUser?.userName ?? "Anonymous");
 
   const handleLike = async () => {
-    if (!userId) { toast.error("Sign in to like."); return; }
+    if (!userId) { promptSignIn("Sign in to like."); return; }
     if (liking) return;
     setLiking(true);
     const prev = liked;

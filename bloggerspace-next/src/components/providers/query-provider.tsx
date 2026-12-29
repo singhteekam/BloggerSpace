@@ -2,7 +2,8 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { SESSION_ENDED } from "@/lib/api/auth-storage";
 
 function makeQueryClient() {
   return new QueryClient({
@@ -22,6 +23,13 @@ function makeQueryClient() {
 
 export function QueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(makeQueryClient);
+
+  // Nothing fetched for the member stays behind when the login runs out.
+  useEffect(() => {
+    const forget = () => client.removeQueries();
+    window.addEventListener(SESSION_ENDED, forget);
+    return () => window.removeEventListener(SESSION_ENDED, forget);
+  }, [client]);
 
   return (
     <QueryClientProvider client={client}>

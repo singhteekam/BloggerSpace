@@ -217,7 +217,7 @@ function Characters({ groups, onPick, big }: { groups: { group: string; chars: s
 }
 
 function Shortcuts({ mod }: { mod: string }) {
-  const list = [["Save draft", `${mod}S`], ["Full screen", `${mod}Shift+F`], ["Bold, italic, underline", `${mod}B / I / U`], ["Undo, redo", `${mod}Z / Y`], ["Find and replace", `${mod}F`], ["Heading 2 to 6", `${mod}Alt+2 … 6`], ["Numbered, bulleted list", `${mod}Shift+7 / 8`], ["Quote", `${mod}Shift+B`]];
+  const list = [["Save draft", `${mod}S`], ["Full screen", `${mod}Shift+F`], ["Bold, italic, underline", `${mod}B / I / U`], ["Undo, redo", `${mod}Z / Y`], ["Find and replace", `${mod}F`], ["Heading 2 to 6", `${mod}Alt+2 … 6`], ["Code block", `${mod}Alt+C`], ["Numbered, bulleted list", `${mod}Shift+7 / 8`], ["Quote", `${mod}Shift+B`]];
   return <dl className="space-y-1.5 p-2.5 text-xs">{list.map(([what, keys]) => <div key={what} className="flex justify-between gap-3"><dt className="text-muted-foreground">{what}</dt><dd className="whitespace-nowrap font-medium">{keys}</dd></div>)}</dl>;
 }
 

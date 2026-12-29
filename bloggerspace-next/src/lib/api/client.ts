@@ -1,6 +1,17 @@
 import axios, { AxiosError, type AxiosInstance } from "axios";
 import { env } from "@/lib/env";
 import { authStorage } from "@/lib/api/auth-storage";
+import { sessionDecision } from "@/lib/auth/session-policy";
+import { promptSignIn } from "@/lib/auth/sign-in-prompt";
+
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** The page sends this on its own (not because somebody pressed something). */
+    background?: boolean;
+    /** The login this request was sent with. */
+    sentToken?: string;
+  }
+}
 
 function createApiClient(): AxiosInstance {
   const instance = axios.create({
@@ -15,6 +26,7 @@ function createApiClient(): AxiosInstance {
     const token = authStorage.getToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+      config.sentToken = token;
     }
     return config;
   });
@@ -24,30 +36,36 @@ function createApiClient(): AxiosInstance {
     (error: AxiosError<{ code?: string; message?: string }>) => {
       if (typeof window === "undefined") return Promise.reject(error);
 
-      // 401 — token rejected (expired or revoked). Clear auth and redirect to login.
-      if (error.response?.status === 401 && authStorage.getToken()) {
-        authStorage.clear();
-        const isAdminPath = window.location.pathname.startsWith("/admin");
-        const msg = error.response.data?.message ?? "";
-        const isDeactivated = msg === "Account deactivated. Please contact support.";
-        const loginBase = isAdminPath ? "/admin/login" : "/login";
-        window.location.href = isDeactivated ? `${loginBase}?reason=deactivated` : loginBase;
-        return Promise.reject(error);
-      }
+      const status = error.response?.status;
+      const reverify = status === 403 && error.response?.data?.code === "REVERIFICATION_REQUIRED";
+      if (status !== 401 && !reverify) return Promise.reject(error);
 
-      // 403 REVERIFICATION_REQUIRED — periodic re-verification is due.
-      // Clear the token so the user must go through re-verification before regaining access.
-      if (
-        error.response?.status === 403 &&
-        error.response.data?.code === "REVERIFICATION_REQUIRED" &&
-        authStorage.getToken()
-      ) {
-        const cached = authStorage.getUserCache<{ email?: string }>();
-        const email = cached?.email ?? "";
+      const what = sessionDecision({
+        sentToken: error.config?.sentToken,
+        currentToken: authStorage.getToken(),
+        page: window.location.pathname,
+        method: error.config?.method,
+        background: error.config?.background,
+      });
+      if (what === "ignore") return Promise.reject(error);
+
+      const msg = error.response?.data?.message ?? "";
+      const isDeactivated = msg === "Account deactivated. Please contact support.";
+      const email = reverify ? (authStorage.getUserCache<{ email?: string }>()?.email ?? "") : "";
+      const reverifyPage = `/reverify${email ? `?email=${encodeURIComponent(email)}` : ""}`;
+
+      if (what === "sign-in-page") {
+        // 401 — rejected (expired or revoked). 403 — periodic re-verification is due.
         authStorage.clear();
-        const params = email ? `?email=${encodeURIComponent(email)}` : "";
-        window.location.href = `/reverify${params}`;
-        return Promise.reject(error);
+        const loginBase = window.location.pathname.startsWith("/admin") ? "/admin/login" : "/login";
+        window.location.href = reverify ? reverifyPage : isDeactivated ? `${loginBase}?reason=deactivated` : loginBase;
+      } else if (reverify) {
+        // The login is still good for reading. Member pages will ask for the check.
+        if (what === "ask") promptSignIn("Please verify your account first.", reverifyPage);
+      } else {
+        // A public page stays where it is, as a guest.
+        authStorage.endSession();
+        if (what === "ask") promptSignIn(isDeactivated ? msg : "Your login has ended. Sign in, then try again.");
       }
 
       return Promise.reject(error);

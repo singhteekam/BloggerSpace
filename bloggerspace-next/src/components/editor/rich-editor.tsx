@@ -27,6 +27,7 @@ import { EditorToolbar } from "./editor-toolbar";
 import { Btn, Tooltips } from "./editor-ui";
 import { SelectionToolbar } from "./selection-toolbar";
 import { BlogPreview } from "./blog-preview";
+import { OutlineTools, scanDoc, type Outline } from "./outline";
 import { cleanPastedHtml, extractSpecialTags, formatHtml, postprocessHtmlFromEditor, preprocessHtmlForEditor } from "./editor-html";
 import { ImageUpload, uploadEmbeddedImages } from "./image-upload";
 import { BlogImage } from "./extensions/blog-image";
@@ -78,6 +79,7 @@ export default function RichEditor({
   const [focusMode, setFocusMode] = useState(false);
   const [wideText, setWideText] = useState(false);
   const [stats, setStats] = useState({ words: 0, chars: 0, bytes: 0 });
+  const [outline, setOutline] = useState<Outline>({ headings: [], noAlt: [] });
 
   const extraTags = useRef("");
   // The last text given to the parent. The same text coming back must not reset the cursor.
@@ -97,6 +99,7 @@ export default function RichEditor({
   const measure = useCallback((e: Editor, html: string) => {
     const text = e.state.doc.textBetween(0, e.state.doc.content.size, " ", " ");
     setStats({ words: countWords(text), chars: text.length, bytes: new Blob([html]).size });
+    setOutline(scanDoc(e.state.doc));
   }, []);
 
   const editor = useEditor({
@@ -224,8 +227,8 @@ export default function RichEditor({
 
   const actions = (
     <>
-      {!full && <Btn label="Preview" onClick={openPreview}><Eye className="size-4" /></Btn>}
-      <Btn label={full ? "Exit full screen" : "Full screen"} keys={full ? "Esc" : "Ctrl+Shift+F"} active={full || undefined} onClick={toggleFull}>{full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}</Btn>
+      {!full && <Btn label="Preview" onClick={openPreview}><Eye className="size-4" /><span className="text-sm max-lg:hidden">Preview</span></Btn>}
+      <Btn label={full ? "Exit full screen" : "Full screen"} keys={full ? "Esc" : "Ctrl+Shift+F"} active={full || undefined} onClick={toggleFull}>{full ? <Minimize2 className="size-4" /> : <><Maximize2 className="size-4" /><span className="text-sm max-lg:hidden">Full screen</span></>}</Btn>
     </>
   );
 
@@ -256,6 +259,7 @@ export default function RichEditor({
         <span>{stats.words.toLocaleString("en-IN")} {stats.words === 1 ? "word" : "words"}</span>
         <span className="max-sm:hidden">{stats.chars.toLocaleString("en-IN")} characters</span>
         {minutes > 0 && <span>{minutes} min read</span>}
+        {editor && !simple && source === null && <OutlineTools editor={editor} outline={outline} />}
         {stats.bytes > SIZE_WARNING && <span className="text-warning"><TriangleAlert className="inline size-3.5" /> {Math.round(stats.bytes / 1024)} KB, large. Pictures inside the text make a blog slow.</span>}
         <SaveState guard={guard} saving={saving} className="ml-auto" />
       </div>

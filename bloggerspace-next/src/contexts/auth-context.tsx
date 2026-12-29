@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
-import { authStorage } from "@/lib/api/auth-storage";
+import { authStorage, SESSION_ENDED } from "@/lib/api/auth-storage";
 import { deleteLocalDraftsOf } from "@/lib/drafts/local-drafts";
 import type { AuthUser } from "@/lib/api/auth";
 
@@ -36,6 +36,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authStorage.clear();
     }
     setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    const ended = () => { setToken(null); setUser(null); };
+    // A guest tab picks up a sign in made in another tab (the user is saved after the token).
+    const elsewhere = (e: StorageEvent) => {
+      if (e.key !== "bs.user" || !e.newValue) return;
+      const storedToken = authStorage.getToken();
+      const storedUser = authStorage.getUserCache<AuthUser>();
+      if (!storedToken || !storedUser) return;
+      setToken((now) => now ?? storedToken);
+      setUser((now) => now ?? storedUser);
+    };
+    window.addEventListener(SESSION_ENDED, ended);
+    window.addEventListener("storage", elsewhere);
+    return () => { window.removeEventListener(SESSION_ENDED, ended); window.removeEventListener("storage", elsewhere); };
   }, []);
 
   const login = (newToken: string, newUser: AuthUser) => {

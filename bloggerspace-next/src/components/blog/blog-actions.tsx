@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { interactionsApi } from "@/lib/api/interactions";
 import { adminApi } from "@/lib/api/admin";
 import { interactionCache } from "@/lib/api/interaction-cache";
+import { promptSignIn } from "@/lib/auth/sign-in-prompt";
 
 type Props = {
   blogId: string;
@@ -111,12 +112,12 @@ export function BlogActions({ blogId, blogSlug, blogTitle, blogCategory, blogTag
   const saveBusy = (!!uid && savedSlugs === undefined) || saveMutation.isPending;
 
   const onLike = () => {
-    if (!user) { toast.error("Sign in to like blogs."); return; }
+    if (!user) { promptSignIn("Sign in to like blogs."); return; }
     if (likeBusy) return;
     likeMutation.mutate();
   };
   const onSave = () => {
-    if (!user) { toast.error("Sign in to save blogs."); return; }
+    if (!user) { promptSignIn("Sign in to save blogs."); return; }
     if (saveBusy) return;
     saveMutation.mutate(saved);
   };
