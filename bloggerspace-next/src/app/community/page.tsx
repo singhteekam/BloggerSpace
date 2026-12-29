@@ -3,12 +3,11 @@
 import { useEffect, useRef } from "react";
 import Link from "@/components/ui/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { MessageSquare, Clock, ArrowRight, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { EmptyState, PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/contexts/auth-context";
 import { communityApi } from "@/lib/api/community";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/utils/html";
 import type { CommunityPost } from "@/lib/api/community";
@@ -22,6 +21,8 @@ export default function CommunityPage() {
     hasNextPage,
     isFetchingNextPage,
     isLoading,
+    isError,
+    refetch,
   } = useInfiniteQuery({
     queryKey: ["community-posts"],
     queryFn: ({ pageParam }) => communityApi.getPosts(pageParam).then((r) => r.data),
@@ -48,55 +49,39 @@ export default function CommunityPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-12">
-      {/* Header */}
-      <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight">Community</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Discussions, questions, and ideas from the BloggerSpace community.
-          </p>
-        </div>
-        {user ? (
-          <Button asChild size="sm">
-            <Link href="/bloggerspace/community/new">
-              New post
-              <ArrowRight className="size-3.5" />
-            </Link>
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <PageHeader
+        className="mb-8 sm:mb-10"
+        title="Community"
+        intro="Ask a question, share an idea or help somebody with an answer."
+        art="chat"
+        tint="coral"
+        action={
+          <Button asChild>
+            <Link href={user ? "/bloggerspace/community/new" : "/login"}>Start a discussion</Link>
           </Button>
-        ) : (
-          <Button asChild size="sm" variant="outline">
-            <Link href="/login">Sign in to post</Link>
-          </Button>
-        )}
-      </div>
-
-      <Separator className="mb-6" />
+        }
+      />
 
       {isLoading ? (
         <div className="space-y-4">
           {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-24 rounded-xl" />
+            <Skeleton key={i} className="h-20 rounded-lg" />
           ))}
         </div>
+      ) : isError && posts.length === 0 ? (
+        <EmptyState
+          art="plugs"
+          tint="sun"
+          title="Discussions could not load"
+          text="Check your connection and try again."
+          action={<Button variant="outline" onClick={() => refetch()}>Try again</Button>}
+        />
       ) : posts.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 py-24 text-center">
-          <div className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <MessageSquare className="size-6" />
-          </div>
-          <h2 className="font-serif text-xl font-semibold">No discussions yet</h2>
-          <p className="max-w-xs text-sm text-muted-foreground">
-            Be the first to start a conversation.
-          </p>
-          {user && (
-            <Button asChild>
-              <Link href="/bloggerspace/community/new">Start a discussion</Link>
-            </Button>
-          )}
-        </div>
+        <EmptyState art="notes" tint="plum" title="No discussions yet" text="Be the first to start a conversation." />
       ) : (
         <>
-          <div className="divide-y divide-border">
+          <div className="border-t border-border">
             {posts.map((post) => <PostRow key={post._id} post={post} />)}
           </div>
 
@@ -127,37 +112,16 @@ function PostRow({ post }: { post: CommunityPost }) {
   return (
     <Link
       href={`/community/${post.communityPostId}/${post.communityPostSlug}`}
-      className="group flex items-start gap-4 py-4 transition-colors hover:text-primary"
+      className="group flex items-start justify-between gap-6 border-b border-border py-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <MessageSquare className="size-4" />
-      </div>
-
-      <div className="min-w-0 flex-1">
-        <div className="mb-1 flex flex-wrap items-center gap-2">
-          {post.communityPostCategory && (
-            <Badge variant="secondary" className="text-xs">
-              {post.communityPostCategory}
-            </Badge>
-          )}
-        </div>
-        <p className="line-clamp-2 font-medium text-foreground transition-colors group-hover:text-primary">
+      <div className="min-w-0">
+        {post.communityPostCategory && <p className="text-[0.8125rem] font-semibold leading-5 text-primary">{post.communityPostCategory}</p>}
+        <h2 className="mt-0.5 text-pretty font-serif text-xl font-semibold leading-snug tracking-[-0.012em] decoration-primary/60 decoration-[0.07em] underline-offset-[0.16em] group-hover:underline">
           {post.communityPostTopic}
-        </p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>{authorName}</span>
-          {date && (
-            <span className="flex items-center gap-1">
-              <Clock className="size-3" />
-              {date}
-            </span>
-          )}
-          <span className="flex items-center gap-1">
-            <MessageSquare className="size-3" />
-            {replyCount} {replyCount === 1 ? "reply" : "replies"}
-          </span>
-        </div>
+        </h2>
+        <p className="mt-1.5 text-[0.8125rem] leading-5 text-muted-foreground"><span className="font-medium text-foreground">{authorName}</span>{date && ` · ${date}`}</p>
       </div>
+      <p className="shrink-0 pt-1 text-right text-[0.8125rem] leading-5 text-muted-foreground"><span className="block font-serif text-2xl font-semibold leading-7 text-foreground">{replyCount}</span>{replyCount === 1 ? "reply" : "replies"}</p>
     </Link>
   );
 }

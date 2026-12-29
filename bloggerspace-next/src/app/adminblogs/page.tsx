@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
-import { Shield } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/layout/page-header";
 import { InfiniteBlogGrid, adminPublishedUrl } from "@/components/blog/infinite-blog-grid";
 import { fetchAdminPublishedBlogs } from "@/lib/api/blogs";
 import { summarise } from "@/lib/blogs/summary";
@@ -25,27 +24,18 @@ export default async function AdminBlogsPage() {
   if (blogs.length === 0) notFound();
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
-      {/* Header */}
-      <div className="mb-8">
-        <div className="mb-3 flex items-center gap-2">
-          <Badge variant="secondary" className="gap-1.5 px-3 py-1 text-sm">
-            <Shield className="size-3.5 text-primary" />
-            From the admin
-          </Badge>
-        </div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
-          Published by BloggerSpace
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Blogs published directly by the site admin rather than by a community author. Some are
-          drafted with AI tools; see our{" "}
-          <Link href="/guidelines#ai-policy" className="text-primary underline-offset-4 hover:underline">
-            AI policy
-          </Link>
-          .
-        </p>
-      </div>
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <PageHeader
+        className="mb-10"
+        title="Published by BloggerSpace"
+        intro={
+          <>
+            Blogs published directly by the site admin rather than by a community author. Some are
+            drafted with AI tools; see our{" "}
+            <Link href="/guidelines#ai-policy" className="text-primary underline underline-offset-4">AI policy</Link>.
+          </>
+        }
+      />
 
       <InfiniteBlogGrid
         initialBlogs={blogs.map((b) => summarise(b, { intro: 130 }))}

@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/ui/link";
 import { ArrowRight, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { ScrollReveal } from "@/components/animated/scroll-reveal";
-import { FadeIn } from "@/components/animated/fade-in";
+import { PageHeader } from "@/components/layout/page-header";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
@@ -64,44 +62,31 @@ const SECTIONS = [
   },
 ] as const;
 
+const ROW = "border-b border-border py-8 lg:grid lg:grid-cols-[18rem_minmax(0,42rem)] lg:gap-16";
+const ROW_TITLE = "mb-4 text-balance font-serif text-2xl font-semibold leading-snug tracking-[-0.015em] lg:mb-0";
+
 export default function GuidelinesPage() {
   return (
-    <main>
-      {/* Hero */}
-      <section className="mx-auto max-w-4xl px-6 py-16 text-center sm:py-24">
-        <FadeIn>
-          <p className="mb-4 font-mono text-xs uppercase tracking-[0.25em] text-primary">
-            Editorial
-          </p>
-        </FadeIn>
-        <FadeIn delay={0.1} duration={0.7}>
-          <h1 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
-            Editorial guidelines
-          </h1>
-        </FadeIn>
-        <FadeIn delay={0.2}>
-          <p className="mx-auto mt-5 max-w-xl text-balance text-base leading-7 text-muted-foreground sm:text-lg">
-            What we publish, how a blog gets approved, and how AI tools may be used. Read this
-            before you submit.
-          </p>
-        </FadeIn>
-      </section>
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <PageHeader
+        title="Editorial guidelines"
+        intro="What we publish, how a blog gets approved, and how AI tools may be used. Read this before you submit."
+        art="scissors"
+        tint="sage"
+      />
 
-      <Separator />
-
-      {/* Guidelines */}
-      <section className="mx-auto max-w-3xl px-6 py-16 sm:py-20">
-        <div className="space-y-14">
-          {SECTIONS.map(({ title, rules }, i) => (
-            <ScrollReveal key={title} delay={i * 0.05}>
-              <h2 className="mb-5 font-serif text-2xl font-semibold tracking-tight">{title}</h2>
+      <section className="mt-10 border-t border-border sm:mt-12">
+        <div>
+          {SECTIONS.map(({ title, rules }) => (
+            <div key={title} className={ROW}>
+              <h2 className={ROW_TITLE}>{title}</h2>
               <ul className="space-y-2.5">
                 {rules.map(({ ok, text }) => (
-                  <li key={text} className="flex items-start gap-3 text-sm leading-6">
+                  <li key={text} className="flex items-start gap-3 text-base leading-7">
                     {ok ? (
-                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+                      <CheckCircle2 className="mt-1.5 size-4 shrink-0 text-success" />
                     ) : (
-                      <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                      <XCircle className="mt-1.5 size-4 shrink-0 text-destructive" />
                     )}
                     <span className={ok ? "text-foreground" : "text-muted-foreground"}>
                       {text}
@@ -109,18 +94,16 @@ export default function GuidelinesPage() {
                   </li>
                 ))}
               </ul>
-            </ScrollReveal>
+            </div>
           ))}
         </div>
       </section>
 
-      <Separator />
-
       {/* AI policy, corrections, moderation */}
-      <section className="mx-auto max-w-3xl space-y-12 px-6 py-16 sm:py-20">
-        <div id="ai-policy" className="scroll-mt-24">
-          <h2 className="font-serif text-2xl font-semibold tracking-tight">AI policy</h2>
-          <div className="mt-4 space-y-4 text-sm leading-7 text-muted-foreground">
+      <section>
+        <div id="ai-policy" className={`${ROW} scroll-mt-20`}>
+          <h2 className={ROW_TITLE}>AI policy</h2>
+          <div className="space-y-4 text-base leading-7 text-foreground/85">
             <p>
               <strong className="text-foreground">AI may help with your own material.</strong> You can
               use a tool to correct grammar, translate, put a draft in order, research a subject, have
@@ -165,9 +148,9 @@ export default function GuidelinesPage() {
           </div>
         </div>
 
-        <div id="corrections" className="scroll-mt-24">
-          <h2 className="font-serif text-2xl font-semibold tracking-tight">Corrections</h2>
-          <p className="mt-4 text-sm leading-7 text-muted-foreground">
+        <div id="corrections" className={`${ROW} scroll-mt-20`}>
+          <h2 className={ROW_TITLE}>Corrections</h2>
+          <p className="text-base leading-7 text-foreground/85">
             If something is wrong or out of date,{" "}
             <Link href="/contact" className="text-primary underline-offset-4 hover:underline">
               contact us
@@ -177,11 +160,12 @@ export default function GuidelinesPage() {
           </p>
         </div>
 
-        <div id="moderation" className="scroll-mt-24">
-          <h2 className="font-serif text-2xl font-semibold tracking-tight">
+        <div id="moderation" className={`${ROW} scroll-mt-20`}>
+          <h2 className={ROW_TITLE}>
             Comments and community posts
           </h2>
-          <p className="mt-4 text-sm leading-7 text-muted-foreground">
+          <div className="space-y-4">
+          <p className="text-base leading-7 text-foreground/85">
             An admin reviews community posts, comments, replies, website reviews, and edits before
             readers can see them. While an edit is waiting, the last approved version stays visible.
             You can see the decision under{" "}
@@ -190,7 +174,7 @@ export default function GuidelinesPage() {
             </Link>{" "}
             in your account. We are a small site, so we can&apos;t promise how fast this happens.
           </p>
-          <p className="mt-4 text-sm leading-7 text-muted-foreground">
+          <p className="text-base leading-7 text-foreground/85">
             Spam, advertising, abuse, and links that hide where they lead are declined. The admin can
             also hide something later and can suspend the account behind it. Signed-in readers can use
             the Report button on a comment or post. Everyone else can use the{" "}
@@ -199,31 +183,25 @@ export default function GuidelinesPage() {
             </Link>
             .
           </p>
+          </div>
         </div>
       </section>
 
-      <Separator />
-
-      {/* Review process note */}
-      <section className="mx-auto max-w-3xl px-6 py-14">
-        <ScrollReveal>
-          <div className="rounded-2xl border border-border bg-muted/30 p-6 sm:p-8">
-            <h2 className="font-serif text-xl font-semibold">The review process</h2>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">
+      <section className="mt-10 rounded-lg bg-muted p-6 sm:p-10">
+        <h2 className="font-serif text-2xl font-semibold tracking-[-0.015em]">The review process</h2>
+            <p className="mt-3 max-w-3xl text-base leading-7 text-foreground/85">
               A submitted blog waits in a queue until a reviewer or the admin picks it up. They
               can approve it, ask for changes, or decline it. If changes are needed you get written
               feedback and can submit again. An admin makes the final decision and gives the
               approval. We are a small site, so we can&apos;t promise how long this takes. You are
               told by email when the status changes.
             </p>
-            <Button asChild className="mt-5 group" size="sm">
+            <Button asChild className="mt-5 group">
               <Link href="/signup">
                 Write a Blog
                 <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
               </Link>
             </Button>
-          </div>
-        </ScrollReveal>
       </section>
     </main>
   );

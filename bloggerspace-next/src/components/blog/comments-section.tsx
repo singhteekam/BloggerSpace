@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "@/components/ui/link";
-import { MessageSquare, Send, CornerDownRight, Loader2, Heart, ChevronDown, ChevronUp, EyeOff, Flag, Pencil, Trash2 } from "lucide-react";
+import { Send, CornerDownRight, Loader2, Heart, ChevronDown, ChevronUp, EyeOff, Flag, Pencil, Trash2 } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils/html";
@@ -153,9 +153,8 @@ export function CommentsSection({ slug, blogId, initialCount }: Props) {
   );
 
   return (
-    <section className="mx-auto max-w-3xl px-6 py-10">
-      <h2 className="mb-6 flex items-center gap-2 font-serif text-xl font-semibold tracking-tight">
-        <MessageSquare className="size-5 text-muted-foreground" />
+    <section className="border-t border-border pt-8">
+      <h2 className="mb-6 flex items-center gap-2 font-serif text-2xl font-semibold tracking-[-0.012em]">
         Comments
         <span className="ml-1 text-sm font-normal text-muted-foreground">
           ({loading ? initialCount : totalCommentCount})

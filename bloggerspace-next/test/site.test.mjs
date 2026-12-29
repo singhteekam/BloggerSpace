@@ -178,7 +178,7 @@ test("the ad script loads once on content pages and nowhere else", async () => {
 test("AI use is disclosed where it was recorded", async () => {
   const page = await html("/blogs/published-8");
   const note = page.search(/drafted with an AI tool|AI tools assisted/);
-  assert.ok(note > page.indexOf("blog-prose") && note < page.indexOf("BloggerSpace author"), "between the text and the author section");
+  assert.ok(note > page.indexOf("blog-prose") && note < page.indexOf(`aria-label="About the author"`), "between the text and the author section");
   assert.match(page, /href="\/guidelines#ai-policy"/);
   assert.doesNotMatch(await html("/blogs/published-1"), /drafted with an AI tool|AI tools assisted/);
 });

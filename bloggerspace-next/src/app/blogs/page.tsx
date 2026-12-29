@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pageMetadata } from "@/lib/seo/page-metadata";
-import { FileText, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import Link from "@/components/ui/link";
+import { Button } from "@/components/ui/button";
+import { EmptyState, PageHeader } from "@/components/layout/page-header";
 import { BlogCard } from "@/components/blog/blog-card";
 import { BlogSearch } from "@/components/blog/blog-search";
-import { CategoryTiles } from "@/components/blog/category-tiles";
+import { CategoryIndex } from "@/components/blog/category-tiles";
 import { CategoryTabs } from "@/components/blog/category-tabs";
 import { Pagination } from "@/components/blog/pagination";
 import { summarise } from "@/lib/blogs/summary";
@@ -90,22 +93,16 @@ export default async function BlogsPage({ searchParams }: Props) {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-9 sm:px-6 sm:py-12">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
-          Browse Blogs
-        </h1>
-        <p className="mt-2 text-muted-foreground">Guides, stories and ideas by Teekam Singh and community writers.</p>
-      </div>
+      <PageHeader title="Blogs" intro="Guides, stories and ideas by Teekam Singh and community writers." />
 
       {categories.length > 0 && (
-        <section id="categories" aria-label="Categories" className="mb-8 scroll-mt-24">
-          <CategoryTiles categories={categories.map((name) => ({ name }))} active={selectedCategories} />
+        <section id="categories" aria-label="Categories" className="mt-5 scroll-mt-24 border-t border-border pt-3 sm:mt-7 sm:pt-4">
+          <CategoryIndex small categories={categories.map((name) => ({ name }))} active={selectedCategories} />
         </section>
       )}
 
       {/* Filters */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-7 mt-4 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <BlogSearch
           initialValue={q ?? ""}
           preservedParams={new URLSearchParams({ ...(category && { category }), ...(tag && { tag }) }).toString()}
@@ -121,7 +118,7 @@ export default async function BlogsPage({ searchParams }: Props) {
 
       {/* Active filter banner */}
       {q && (total > 0 || blogs.length > 0) && (
-        <div className="mb-5 flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-4 py-3">
+        <div className="mb-6 flex items-center gap-2">
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">
             <span className="font-medium text-foreground">{total}</span>{" "}
@@ -154,14 +151,14 @@ export default async function BlogsPage({ searchParams }: Props) {
       {/* Results */}
       {blogs.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-7 gap-y-5 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
             {blogs.map((blog) => (
-              <BlogCard key={String(blog._id)} blog={summarise(blog, { intro: 130 })} views />
+              <BlogCard key={String(blog._id)} blog={summarise(blog, { intro: 130 })} views compact />
             ))}
           </div>
 
           {totalPages > 1 && (
-            <div className="mt-10">
+            <div className="mt-12">
               <Pagination
                 page={page}
                 totalPages={totalPages}
@@ -172,13 +169,13 @@ export default async function BlogsPage({ searchParams }: Props) {
           )}
         </>
       ) : (
-        <EmptyState query={q} categories={selectedCategories} tags={selectedTags} />
+        <NoBlogs query={q} categories={selectedCategories} tags={selectedTags} />
       )}
     </main>
   );
 }
 
-function EmptyState({
+function NoBlogs({
   query,
   categories,
   tags,
@@ -188,20 +185,19 @@ function EmptyState({
   tags: string[];
 }) {
   return (
-    <div className="flex flex-col items-center gap-4 py-24 text-center">
-      <div className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <FileText className="size-6" />
-      </div>
-      <h2 className="font-serif text-xl font-semibold">No blogs found</h2>
-      <p className="max-w-sm text-sm text-muted-foreground">
-        {query
+    <EmptyState
+      art="shelf"
+      title="No blogs found"
+      text={
+        query
           ? `No results for "${query}". Try a different search term.`
           : tags.length
             ? `No published blogs tagged ${tags.map((t) => `"#${t}"`).join(", ")} yet.`
             : categories.length
               ? `No published blogs in ${categories.map((c) => `"${c}"`).join(", ")} yet.`
-              : "No published blogs yet. Be the first to write one!"}
-      </p>
-    </div>
+              : "No published blogs yet. Be the first to write one!"
+      }
+      action={<Button asChild variant="outline"><Link href="/blogs">View All Blogs</Link></Button>}
+    />
   );
 }

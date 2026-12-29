@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
-import { ContactSection } from "@/app/_sections/contact-section";
+import { PageHeader } from "@/components/layout/page-header";
+import { ContactForm } from "@/app/_sections/contact-form";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
@@ -29,28 +30,44 @@ const REASONS = [
   },
 ] as const;
 
+const LINK = "font-medium underline decoration-primary/40 underline-offset-4 transition-colors hover:text-primary";
+
 export default function ContactPage() {
   return (
-    <main>
-      <ContactSection asPage />
-      <section className="mx-auto max-w-5xl px-6 py-16">
-        <h2 className="font-serif text-2xl font-semibold tracking-tight">What to include</h2>
-        <dl className="mt-6 grid gap-6 sm:grid-cols-2">
-          {REASONS.map(({ title, body }) => (
-            <div key={title}>
-              <dt className="text-sm font-semibold text-foreground">{title}</dt>
-              <dd className="mt-1 text-sm leading-6 text-muted-foreground">{body}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-8 text-sm text-muted-foreground">
-          How we use what you send is explained in the{" "}
-          <Link href="/privacypolicy" className="text-primary underline-offset-4 hover:underline">
-            Privacy Policy
-          </Link>
-          .
-        </p>
-      </section>
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <PageHeader
+        title="Contact"
+        intro="Found a mistake or a bug? Have an idea? Your message goes straight to Teekam Singh, who runs this site."
+        art="phone"
+        tint="sky"
+      />
+
+      <div className="mt-8 grid gap-10 border-t border-border pt-8 sm:mt-12 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-20">
+        <section>
+          <h2 className="mb-5 font-serif text-2xl font-semibold tracking-[-0.015em]">Send a message</h2>
+          <ContactForm />
+          <p className="mt-5 text-sm leading-6 text-muted-foreground">
+            How we use what you send is explained in the{" "}
+            <Link href="/privacypolicy" className="text-primary underline underline-offset-4">Privacy Policy</Link>.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="font-serif text-2xl font-semibold tracking-[-0.015em]">What to include</h2>
+          <dl className="mt-4">
+            {REASONS.map(({ title, body }) => (
+              <div key={title} className="border-b border-border py-4 first:pt-0">
+                <dt className="text-base font-semibold">{title}</dt>
+                <dd className="mt-1 text-[0.9375rem] leading-6 text-muted-foreground">{body}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-5 text-[0.9375rem] leading-7">
+            Or write to <a href="mailto:singhteekam.in@gmail.com" className={LINK}>singhteekam.in@gmail.com</a>.
+            Teekam is also on <a href="https://github.com/singhteekam" target="_blank" rel="noopener noreferrer" className={LINK}>GitHub</a>.
+          </p>
+        </section>
+      </div>
     </main>
   );
 }

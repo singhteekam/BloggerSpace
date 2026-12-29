@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import Link from "@/components/ui/link";
-import { AlertTriangle, RotateCw, Home } from "lucide-react";
+import { RotateCw, Home } from "lucide-react";
+import { Art } from "@/components/blog/blog-cover";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/lib/constants/site";
 
@@ -19,12 +20,10 @@ export default function Error({
   }, [error]);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col items-center justify-center gap-6 px-6 py-16 text-center">
-      <div className="inline-flex size-14 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-        <AlertTriangle className="size-6" aria-hidden="true" />
-      </div>
+    <main className="mx-auto flex max-w-2xl flex-col items-center gap-5 px-4 py-14 text-center">
+      <Art art="pipes" tint="plum" className="w-64 rounded-lg" />
       <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
-        Something broke on our end.
+        Something broke on our side.
       </h1>
       <p className="max-w-md text-sm text-muted-foreground">
         {siteConfig.name} hit an unexpected error rendering this page. Try again, or head home and

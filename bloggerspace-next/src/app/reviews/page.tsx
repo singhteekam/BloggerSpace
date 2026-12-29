@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo/page-metadata";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/layout/page-header";
 import { WriteReviewButton } from "@/app/_sections/write-review-button";
 import { fetchApprovedReviews } from "@/lib/api/reviews";
 import { AllReviewsList } from "./_list";
@@ -20,20 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function AllReviewsPage() {
   return (
-    <main className="mx-auto max-w-6xl px-6 py-16">
-      {/* Header */}
-      <div className="mb-10 flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <Badge variant="secondary" className="mb-3">Reviews</Badge>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
-            What our users say
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Real feedback from writers and reviewers who call BloggerSpace home.
-          </p>
-        </div>
-        <WriteReviewButton />
-      </div>
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <PageHeader className="mb-10" title="Reviews" intro="What writers and reviewers say about BloggerSpace." action={<WriteReviewButton />} art="chat" tint="sun" />
 
       <AllReviewsList />
     </main>

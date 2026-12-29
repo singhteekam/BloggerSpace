@@ -1,14 +1,11 @@
 import Link from "@/components/ui/link";
 import {
   ShieldCheck, Pencil, MessageSquare,
-  CheckCircle2, Gem, TrendingUp, Gift,
+  CheckCircle2, TrendingUp, Gift,
 } from "lucide-react";
 import { UI } from "@/lib/constants/terms";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Spotlight } from "@/components/animated/spotlight";
-import { ScrollReveal } from "@/components/animated/scroll-reveal";
 import {
   WRITER_BULLETS, REVIEWER_BULLETS, SCORE_BREAKDOWN_CARDS,
 } from "@/lib/constants/home";
@@ -17,30 +14,26 @@ import { AuthCtaButton } from "./auth-cta-button";
 
 export function GemsSection() {
   return (
-    <section className="py-20">
-      <div className="mx-auto max-w-6xl px-6">
+    <section className="py-10 sm:py-14">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
 
         {/* Header */}
-        <ScrollReveal className="mb-12 text-center">
-          <Badge variant="secondary" className="mb-4 gap-1.5">
-            <Gem className="size-3.5 text-primary" />
-            Gems &amp; Rewards
-          </Badge>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+        <div className="mb-10 max-w-2xl">
+          <h1 className="font-serif text-[2rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.75rem]">
             How gems and scores work
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-balance text-muted-foreground">
+          <p className="mt-3 text-[1.0625rem] leading-7 text-muted-foreground">
             Published blogs and finished reviews earn gems. Your scores appear on your public profile. You can ask to exchange gems for a gift card.
           </p>
-        </ScrollReveal>
+        </div>
 
         {/* ── Row 1: Writer path | Reviewer path | Profile mockup ── */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-6">
 
           {/* Writer path */}
-          <ScrollReveal delay={0} className="h-full">
-            <Spotlight className="h-full rounded-2xl">
-              <Card className="flex h-full flex-col p-6 transition-colors hover:bg-card/80">
+          <div className="h-full">
+            <div className="h-full rounded-lg">
+              <Card className="flex h-full flex-col p-6 transition-colors ">
                 <div className="mb-4 flex items-center gap-3">
                   <div className="inline-flex size-10 items-center justify-center rounded-xl bg-primary/10">
                     <Pencil className="size-5 text-primary" />
@@ -71,16 +64,16 @@ export function GemsSection() {
                   </p>
                 </div>
               </Card>
-            </Spotlight>
-          </ScrollReveal>
+            </div>
+          </div>
 
           {/* Reviewer path */}
-          <ScrollReveal delay={0.1} className="h-full">
-            <Spotlight className="h-full rounded-2xl">
-              <Card className="flex h-full flex-col p-6 transition-colors hover:bg-card/80">
+          <div className="h-full">
+            <div className="h-full rounded-lg">
+              <Card className="flex h-full flex-col p-6 transition-colors ">
                 <div className="mb-4 flex items-center gap-3">
-                  <div className="inline-flex size-10 items-center justify-center rounded-xl bg-sky-500/10">
-                    <ShieldCheck className="size-5 text-sky-500" />
+                  <div className="inline-flex size-10 items-center justify-center rounded-xl bg-primary/10">
+                    <ShieldCheck className="size-5 text-primary" />
                   </div>
                   <div>
                     <h3 className="font-serif text-lg font-semibold">As a Reviewer</h3>
@@ -91,7 +84,7 @@ export function GemsSection() {
                 <ul className="mb-5 flex-1 space-y-2.5 text-sm text-muted-foreground">
                   {REVIEWER_BULLETS.map((item) => (
                     <li key={item} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-sky-500" />
+                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-primary" />
                       {item}
                     </li>
                   ))}
@@ -108,19 +101,19 @@ export function GemsSection() {
                   </p>
                 </div>
               </Card>
-            </Spotlight>
-          </ScrollReveal>
+            </div>
+          </div>
 
           {/* Profile card — real data when logged in, earnings showcase otherwise */}
-          <ScrollReveal delay={0.2} className="h-full">
-            <Spotlight className="h-full rounded-2xl">
+          <div className="h-full">
+            <div className="h-full rounded-lg">
               <GemsProfileCard />
-            </Spotlight>
-          </ScrollReveal>
+            </div>
+          </div>
         </div>
 
         {/* ── Row 2: Score breakdown strip ── */}
-        <ScrollReveal>
+        <div>
           <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
             {SCORE_BREAKDOWN_CARDS.map(({ icon: Icon, iconClassName, bg, title, body }) => (
               <div key={title} className="flex gap-4 rounded-xl border border-border bg-card p-4">
@@ -134,12 +127,12 @@ export function GemsSection() {
               </div>
             ))}
           </div>
-        </ScrollReveal>
+        </div>
 
         {/* ── Row 3: Redemption banner ── */}
-        <ScrollReveal>
-          <div className="mb-10 flex flex-col items-center gap-5 rounded-2xl border border-success/30 bg-success/10 p-6 sm:flex-row">
-            <div className="inline-flex size-14 shrink-0 items-center justify-center rounded-2xl bg-success/15">
+        <div>
+          <div className="mb-10 flex flex-col items-center gap-5 rounded-lg border border-success/30 bg-success/10 p-6 sm:flex-row">
+            <div className="inline-flex size-14 shrink-0 items-center justify-center rounded-lg bg-success/15">
               <Gift className="size-7 text-success" />
             </div>
             <div className="flex-1 text-center sm:text-left">
@@ -158,10 +151,10 @@ export function GemsSection() {
               arrowClassName="size-3.5"
             />
           </div>
-        </ScrollReveal>
+        </div>
 
         {/* CTAs */}
-        <ScrollReveal className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+        <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <AuthCtaButton
             label={UI.write}
             size="lg"
@@ -174,7 +167,7 @@ export function GemsSection() {
               Apply as reviewer
             </Link>
           </Button>
-        </ScrollReveal>
+        </div>
 
       </div>
     </section>

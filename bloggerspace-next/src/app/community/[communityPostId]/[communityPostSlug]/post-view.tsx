@@ -4,7 +4,7 @@ import { useState, useRef } from "react";
 import Link from "@/components/ui/link";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { MessageSquare, Clock, Send, Loader2, ArrowLeft, EyeOff, Flag, Pencil } from "lucide-react";
+import { Clock, Send, Loader2, ArrowLeft, EyeOff, Flag, Pencil } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { communityApi, type CommunityPost, type CommunityReply } from "@/lib/api/community";
 import { moderationApi, submissionsApi, type Target } from "@/lib/api/moderation";
@@ -13,7 +13,6 @@ import { ReasonDialog, type ReasonRequest } from "@/components/ui/reason-dialog"
 import { textToHtml } from "@/lib/utils/plain-html";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { formatDate, wrapTables } from "@/lib/utils/html";
 
@@ -78,11 +77,11 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
     "Anonymous";
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-12">
+    <main className="mx-auto max-w-[46rem] px-4 py-8 sm:px-6 sm:py-10">
       {/* Back link */}
       <Link
         href="/community"
-        className="mb-8 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors w-fit"
+        className="mb-5 flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-primary"
       >
         <ArrowLeft className="size-4" />
         Community
@@ -90,14 +89,12 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
 
       {/* Post header */}
       {post.communityPostCategory && (
-        <div className="mb-3">
-          <Badge variant="secondary">{post.communityPostCategory}</Badge>
-        </div>
+        <p className="text-sm font-semibold text-primary">{post.communityPostCategory}</p>
       )}
-      <h1 className="mb-4 font-serif text-2xl font-semibold leading-snug tracking-tight">
+      <h1 className="mb-3 mt-1 text-balance font-serif text-[1.875rem] font-semibold leading-[1.14] tracking-[-0.02em] sm:text-[2.375rem]">
         {post.communityPostTopic}
       </h1>
-      <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+      <div className="mb-7 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span>
           By{" "}
           {post.communityPostAuthor?.userName ? (
@@ -122,7 +119,7 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
 
       {/* Post content */}
       <article
-        className="prose prose-sm max-w-none dark:prose-invert mb-10"
+        className="blog-prose mb-10"
         dangerouslySetInnerHTML={{ __html: wrapTables(post.communityPostContent ?? "") }}
       />
 
@@ -130,8 +127,7 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
 
       {/* Replies list */}
       <section className="mb-10">
-        <h2 className="mb-6 flex items-center gap-2 font-serif text-lg font-semibold">
-          <MessageSquare className="size-4 text-muted-foreground" />
+        <h2 className="mb-6 flex items-center gap-2 font-serif text-2xl font-semibold tracking-[-0.015em]">
           Replies
           <span className="ml-1 text-sm font-normal text-muted-foreground">
             ({post.communityPostComments?.length ?? 0})
@@ -139,8 +135,8 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
         </h2>
 
         {!post.communityPostComments?.length ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            No replies yet. Be the first to respond!
+          <p className="py-2 text-[0.9375rem] text-muted-foreground">
+            No replies yet. Yours can be the first.
           </p>
         ) : (
           <div className="space-y-6">
@@ -210,7 +206,7 @@ function ReplyCard({ reply, actions }: { reply: CommunityReply; actions: React.R
 
   return (
     <div className="flex gap-3">
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-primary">
         {initials}
       </div>
       <div className="flex-1 min-w-0">

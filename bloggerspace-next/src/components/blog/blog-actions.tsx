@@ -123,15 +123,15 @@ export function BlogActions({ blogId, blogSlug, blogTitle, blogCategory, blogTag
   };
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2">
       <button
         onClick={onLike}
         disabled={likeBusy}
         className={cn(
-          "flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-60",
+          "inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
           liked
-            ? "bg-rose-500/10 text-rose-500 hover:bg-rose-500/20"
-            : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+            ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+            : "border-input hover:border-primary hover:text-primary"
         )}
         aria-label={liked ? "Unlike" : "Like"}
         aria-busy={likeBusy}
@@ -148,10 +148,10 @@ export function BlogActions({ blogId, blogSlug, blogTitle, blogCategory, blogTag
         onClick={onSave}
         disabled={saveBusy}
         className={cn(
-          "flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-60",
+          "inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
           saved
-            ? "bg-primary/10 text-primary hover:bg-primary/20"
-            : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+            ? "border-primary/30 bg-primary/10 text-primary"
+            : "border-input hover:border-primary hover:text-primary"
         )}
         aria-label={saved ? "Unsave" : "Save"}
         aria-busy={saveBusy}

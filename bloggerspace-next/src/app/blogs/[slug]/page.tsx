@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import { UI } from "@/lib/constants/terms";
 import { notFound, permanentRedirect } from "next/navigation";
 import Link from "@/components/ui/link";
-import { Eye, Calendar, BadgeCheck, Clock } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { BadgeCheck } from "lucide-react";
 import { BackToBlogs } from "@/components/blog/back-to-blogs";
 import { BlogActions } from "@/components/blog/blog-actions";
 import { CommentsSection } from "@/components/blog/comments-section";
@@ -12,7 +10,11 @@ import { BlogViewTracker } from "@/components/blog/blog-view-tracker";
 import { LiveViewCount } from "@/components/blog/live-view-count";
 import { ShareButtons } from "@/components/blog/share-buttons";
 import { NewsletterCta } from "@/components/blog/newsletter-cta";
-import { BlogSidebar } from "@/components/blog/blog-sidebar";
+import { BlogCard } from "@/components/blog/blog-card";
+import { BlogCover } from "@/components/blog/blog-cover";
+import { BlogSidebar, Outline } from "@/components/blog/blog-sidebar";
+import { plainSummary } from "@/lib/blogs/plain-summary";
+import { summarise } from "@/lib/blogs/summary";
 import { CodeCopy } from "@/components/blog/code-copy";
 import { ReaderTools } from "@/components/blog/reader-tools";
 import { isReviewedSnippet } from "@/lib/reader/runnable";
@@ -21,7 +23,7 @@ import { AdSenseScript } from "@/components/ads/adsense-script";
 import { FollowButton } from "@/components/user/follow-button";
 import { LiveFollowerCount } from "@/components/user/live-follower-count";
 import { UserAvatar } from "@/components/user/user-avatar";
-import { lookupBlog, fetchRelatedBlogs, fetchTopBlogs, fetchBlogs } from "@/lib/api/blogs";
+import { lookupBlog, fetchRelatedBlogs, fetchTopBlogs } from "@/lib/api/blogs";
 import { fetchPublicProfile } from "@/lib/api/user";
 import { formatDate, htmlToText, readingTime } from "@/lib/utils/html";
 import { outlineOf, renderBlogHtml } from "@/lib/utils/blog-html";
@@ -101,6 +103,10 @@ export default async function BlogDetailPage({ params }: Props) {
   ]);
 
   const body = outlineOf(renderBlogHtml(blog.content, isReviewedSnippet));
+  const hasOutline = body.headings.length > 2;
+  const minutes = readingTime(blog.content);
+  const more = related.filter((b) => b.slug !== blog.slug).slice(0, 3);
+  const popular = topViewed.filter((b) => b.slug !== blog.slug && !more.some((m) => m.slug === b.slug)).slice(0, 5).map(plainSummary);
   const ldArticle = articleJsonLd(blog);
   const ldBreadcrumb = breadcrumbJsonLd([
     { name: "Home", url: siteConfig.url },
@@ -121,210 +127,99 @@ export default async function BlogDetailPage({ params }: Props) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(ldBreadcrumb) }}
       />
 
-      <div className="mx-auto max-w-6xl px-6 pt-10">
-        <div className="flex gap-10">
-
-          {/* ── Main column ── */}
-          <div className="min-w-0 flex-1">
-
-            {/* Article header */}
-            <header className="pb-8">
+      <div className="mx-auto max-w-6xl justify-between gap-12 px-4 pt-5 sm:px-6 sm:pt-8 lg:grid lg:grid-cols-[minmax(0,43rem)_17.5rem]">
+        <div className="min-w-0 max-lg:mx-auto max-lg:max-w-[43rem]">
+          <header>
+            <div className="flex flex-wrap items-center gap-x-5">
               <BackToBlogs />
-
-              {blog.category && (
-                <Badge variant="secondary" className="mx-3">
-                  {blog.category}
-                </Badge>
-              )}
-
-              <h1 className="font-serif text-3xl font-semibold leading-tight tracking-tight sm:text-4xl md:text-5xl">
-                {blog.title}
-              </h1>
-
-              {/* Meta row */}
-              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
-                {authorUserName ? (
-                  <Link href={`/user/${authorUserName}`} className="font-medium text-foreground hover:text-primary transition-colors">
-                    {authorName}
-                  </Link>
-                ) : (
-                  <span className="font-medium text-foreground">{authorName}</span>
-                )}
-                {date && (
-                  <span className="flex items-center gap-1">
-                    <Calendar className="size-3.5" />
-                    {date}
-                  </span>
-                )}
-                <span className="flex items-center gap-1">
-                  <Eye className="size-3.5" />
-                  <LiveViewCount slug={blog.slug} initial={blog.blogViews ?? 0} />
-                </span>
-                {readingTime(blog.content) && (
-                  <span className="flex items-center gap-1">
-                    <Clock className="size-3.5" />
-                    {readingTime(blog.content)}
-                  </span>
-                )}
-              </div>
-
-              {/* Tags */}
-              {blog.tags?.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {blog.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-            </header>
-
-            <Separator />
-
-            {/* Article content */}
-            <article className="py-10">
-              {body.headings.length > 2 && (
-                <details className="mb-8 rounded-xl border border-border bg-muted/30 text-sm">
-                  <summary className="cursor-pointer select-none px-4 py-3 font-semibold">In this blog</summary>
-                  <ul className="max-h-80 space-y-0.5 overflow-y-auto border-t border-border px-4 py-3">
-                    {body.headings.map((h) => (
-                      <li key={h.id} className={h.level === 3 ? "pl-4" : undefined}>
-                        <a href={`#${h.id}`} className="block py-1.5 text-muted-foreground transition-colors hover:text-primary">{h.text}</a>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              <div
-                id="blog-body"
-                className="blog-prose"
-                dangerouslySetInnerHTML={{ __html: body.html }}
-              />
-              <CodeCopy />
-              <ReaderTools target="blog-body" blog={blog.slug} />
-              <AiDisclosure origin={blog.contentOrigin} />
-            </article>
-
-            {/* Like + Save actions */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-8">
-              <BlogActions
-                blogId={blog._id}
-                blogSlug={blog.slug}
-                blogTitle={blog.title}
-                blogCategory={blog.category}
-                blogTags={blog.tags ?? []}
-                initialLikes={blog.blogLikes ?? []}
-              />
-              <ShareButtons url={shareUrl} title={blog.title} />
+              {blog.category && <Link href={`/blogs?category=${encodeURIComponent(blog.category)}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline">{blog.category}</Link>}
             </div>
+            <h1 className="mt-1 text-pretty font-serif text-[2rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.75rem] lg:text-[3rem]">{blog.title}</h1>
 
-            <Separator />
-
-            {/* Author card */}
-            <section className="py-8">
-              <div className="rounded-2xl border border-border bg-muted/30 p-5">
-                <div className="flex items-start gap-4">
-                  {/* Avatar */}
-                  <UserAvatar
-                    src={authorProfile?.profilePicture}
-                    name={authorName}
-                    size="md"
-                  />
-
-                  <div className="flex-1 min-w-0">
-                    {/* Name — link to public profile */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      {authorUserName ? (
-                        <Link
-                          href={`/user/${authorUserName}`}
-                          className="font-semibold text-foreground hover:text-primary transition-colors"
-                        >
-                          {authorName}
-                        </Link>
-                      ) : (
-                        <span className="font-semibold text-foreground">{authorName}</span>
-                      )}
-                      {authorProfile?.isVerified && (
-                        <BadgeCheck className="size-4 text-primary" />
-                      )}
-                    </div>
-
-                    <p className="text-sm text-muted-foreground">
-                      BloggerSpace author
-                      {authorProfile && (
-                        <> · <LiveFollowerCount targetId={authorProfile._id} initialCount={authorProfile.followersCount} /></>
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Follow button — below the author details; full-width on mobile */}
-                {authorProfile && (
-                  <FollowButton
-                    targetId={authorProfile._id}
-                    initialFollowing={authorProfile.isFollowing}
-                    className="mt-4 w-full justify-center sm:w-auto"
-                  />
-                )}
+            <div className="mt-5 flex items-center gap-3">
+              <UserAvatar src={authorProfile?.profilePicture} name={authorName} size="md" />
+              <div className="min-w-0 text-sm leading-6">
+                {authorUserName
+                  ? <Link href={`/user/${authorUserName}`} className="font-semibold underline-offset-4 hover:text-primary hover:underline">{authorName}</Link>
+                  : <span className="font-semibold">{authorName}</span>}
+                <p className="flex flex-wrap items-center gap-x-1.5 text-muted-foreground">
+                  {date && <><span>{date}</span><span aria-hidden="true">·</span></>}
+                  {minutes && <><span>{minutes}</span><span aria-hidden="true">·</span></>}
+                  <LiveViewCount slug={blog.slug} initial={blog.blogViews ?? 0} />
+                </p>
               </div>
-            </section>
+            </div>
+            <BlogCover blog={blog} whole className="mt-6 aspect-[2/1] rounded-xl sm:aspect-[12/5]" />
+          </header>
 
-            {/* Newsletter CTA */}
-            <NewsletterCta />
-
-            <Separator />
-
-            {/* Mobile sidebar — shown below author on small screens */}
-            {(topViewed.length > 0 || related.length > 0) && (
-              <div className="py-8 lg:hidden space-y-6">
-                {topViewed.filter((b) => b.slug !== slug).slice(0, 5).length > 0 && (
-                  <div className="rounded-xl border border-border bg-card p-4">
-                    <h3 className="mb-3 text-sm font-semibold">{UI.popular}</h3>
-                    <div className="space-y-2">
-                      {topViewed.filter((b) => b.slug !== slug).slice(0, 5).map((b, i) => (
-                        <a key={b._id} href={`/blogs/${b.slug}`} className="flex gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
-                          <span className="shrink-0 font-bold text-primary">{i + 1}.</span>
-                          <span className="line-clamp-1">{b.title}</span>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {related.filter((b) => b.slug !== slug).slice(0, 4).length > 0 && (
-                  <div className="rounded-xl border border-border bg-card p-4">
-                    <h3 className="mb-3 text-sm font-semibold">{UI.related}</h3>
-                    <div className="space-y-2">
-                      {related.filter((b) => b.slug !== slug).slice(0, 4).map((b) => (
-                        <a key={b._id} href={`/blogs/${b.slug}`} className="block text-sm text-muted-foreground hover:text-foreground transition-colors line-clamp-1">
-                          {b.title}
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+          <article className="pt-7 sm:pt-9">
+            {hasOutline && (
+              <details className="mb-7 rounded-lg border border-border text-[0.9375rem] lg:hidden">
+                <summary className="cursor-pointer select-none px-4 py-3 font-semibold">In this blog</summary>
+                <Outline headings={body.headings} className="max-h-80 overflow-y-auto border-t border-border px-4 py-2" />
+              </details>
             )}
+            <div id="blog-body" className="blog-prose" dangerouslySetInnerHTML={{ __html: body.html }} />
+            <CodeCopy />
+            <ReaderTools target="blog-body" blog={blog.slug} />
+            <AiDisclosure origin={blog.contentOrigin} />
+          </article>
 
-            <Separator />
+          {blog.tags?.length > 0 && (
+            <ul aria-label="Tags" className="mt-8 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              {blog.tags.map((tag) => <li key={tag}>#{tag}</li>)}
+            </ul>
+          )}
 
-            {/* Comments */}
-            <CommentsSection
-              slug={blog.slug}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-y border-border py-3.5">
+            <BlogActions
               blogId={blog._id}
-              initialCount={(blog.comments ?? []).reduce(
-                (n, c) => n + 1 + (c.commentReplies?.length ?? 0),
-                0,
-              )}
+              blogSlug={blog.slug}
+              blogTitle={blog.title}
+              blogCategory={blog.category}
+              blogTags={blog.tags ?? []}
+              initialLikes={blog.blogLikes ?? []}
             />
+            <ShareButtons url={shareUrl} title={blog.title} />
           </div>
 
-          {/* ── Sidebar ── */}
-          <BlogSidebar related={related} topViewed={topViewed} currentSlug={slug} />
+          <section aria-label="About the author" className="flex flex-wrap items-center gap-x-4 gap-y-3 py-7">
+            <UserAvatar src={authorProfile?.profilePicture} name={authorName} size="lg" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-muted-foreground">Written by</p>
+              <p className="flex items-center gap-1.5 font-serif text-xl font-semibold leading-tight tracking-[-0.01em]">
+                {authorUserName ? <Link href={`/user/${authorUserName}`} className="underline-offset-4 hover:text-primary hover:underline">{authorName}</Link> : authorName}
+                {authorProfile?.isVerified && <BadgeCheck className="size-4 text-primary" aria-label="Verified" />}
+              </p>
+              {authorProfile && <p className="mt-0.5 text-sm text-muted-foreground"><LiveFollowerCount targetId={authorProfile._id} initialCount={authorProfile.followersCount} /></p>}
+            </div>
+            {authorProfile && <FollowButton targetId={authorProfile._id} initialFollowing={authorProfile.isFollowing} className="max-sm:w-full" />}
+          </section>
+
+          <CommentsSection
+            slug={blog.slug}
+            blogId={blog._id}
+            initialCount={(blog.comments ?? []).reduce(
+              (n, c) => n + 1 + (c.commentReplies?.length ?? 0),
+              0,
+            )}
+          />
+        </div>
+
+        <BlogSidebar headings={hasOutline ? body.headings : []} popular={popular} />
+      </div>
+
+      <div className="mt-12 border-t border-border bg-muted sm:mt-16">
+        <div className="mx-auto max-w-6xl px-4 pb-4 pt-9 sm:px-6 sm:pt-12">
+          {more.length > 0 && (
+            <section aria-labelledby="related">
+              <h2 id="related" className="font-serif text-[1.625rem] font-semibold leading-tight tracking-[-0.015em] sm:text-[1.875rem]">{UI.related}</h2>
+              <div className="mt-5 grid gap-x-7 gap-y-5 sm:grid-cols-3 sm:gap-y-10">
+                {more.map((b) => <BlogCard key={String(b._id)} blog={summarise(b)} heading="h3" compact />)}
+              </div>
+            </section>
+          )}
+          <NewsletterCta />
         </div>
       </div>
     </main>

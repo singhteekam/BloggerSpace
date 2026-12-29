@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { UI } from "@/lib/constants/terms";
 
-const button = "inline-flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const button = "inline-flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:w-52 lg:justify-start lg:gap-2.5 lg:border lg:border-input lg:px-3 lg:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Opens a search field under the header. A plain form, so it also works while the page is still loading. */
 export function NavSearch() {
@@ -22,12 +22,12 @@ export function NavSearch() {
   }, [open]);
   return (
     <>
-      <button type="button" className={button} aria-label={UI.search} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X className="size-5" /> : <Search className="size-5" />}</button>
+      <button type="button" className={button} aria-label={UI.search} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X className="size-5 lg:size-4" /> : <Search className="size-5 lg:size-4" />}<span className="max-lg:hidden">{UI.search}</span></button>
       {open && (
-        <div className="absolute inset-x-0 top-full border-b border-border bg-background px-4 py-3 shadow-lg sm:px-6">
+        <div className="absolute inset-x-0 top-full border-b border-border bg-background px-4 py-4 shadow-lg shadow-black/5 sm:px-6">
           <form action="/blogs" role="search" className="mx-auto flex max-w-2xl gap-2">
-            <input ref={input} name="q" type="search" required maxLength={100} aria-label={UI.search} placeholder={UI.search} className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-card px-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-            <button type="submit" className="h-11 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground">Search</button>
+            <input ref={input} name="q" type="search" required maxLength={100} aria-label={UI.search} placeholder={UI.search} className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-card px-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            <button type="submit" className="h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground">Search</button>
           </form>
         </div>
       )}

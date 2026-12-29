@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BlogCover } from "@/components/blog/blog-cover";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { TagsInput } from "@/components/blog/tags-input";
 import { EMPTY_NOTES, notesProblem, SubmissionNotesFields } from "@/components/blog/submission-notes";
@@ -113,6 +114,15 @@ function NewBlogForm() {
       setContent(v.content);
     },
   });
+
+  // The title field grows with its text, so a long title stays readable on a phone.
+  useEffect(() => {
+    const field = document.getElementById("title");
+    const fit = () => { if (field) { field.style.height = "auto"; field.style.height = `${field.scrollHeight}px`; } };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [titleValue, authLoading, loadingEdit]);
 
   // Slug
   useEffect(() => {
@@ -256,18 +266,15 @@ function NewBlogForm() {
   return (
     <>
     <DraftRecovery guard={guard} />
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
       {/* Header */}
-      <div className="mb-8 flex items-center gap-4 flex-wrap">
-        <Button asChild variant="ghost" size="sm" className="gap-1.5">
-          <Link href="/bloggerspace/myblogs">
-            <ArrowLeft className="size-4" />
-            My Blogs
-          </Link>
-        </Button>
-        <h1 className="font-serif text-2xl font-semibold tracking-tight">
-          {editId ? "Edit blog" : "Write a Blog"}
-        </h1>
+      <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 sm:mb-8">
+        <Link href="/bloggerspace/myblogs" className="-ml-1 flex min-h-10 items-center gap-1.5 rounded px-1 text-sm text-muted-foreground transition-colors hover:text-primary">
+          <ArrowLeft className="size-4" />
+          My Blogs
+        </Link>
+        <h1 className="sr-only">{editId ? "Edit blog" : "Write a Blog"}</h1>
+        <StatusLabel status={editId ? (blogStatus ?? "DRAFT") : null} />
         {editAuthorName && (
           <span className="ml-auto text-sm text-muted-foreground">
             Author: <span className="font-medium text-foreground">{editAuthorName}</span>
@@ -275,16 +282,19 @@ function NewBlogForm() {
         )}
       </div>
 
-      <div className="space-y-6">
-        {/* Title */}
+      <div className="space-y-7">
+        {/* Title, with the cover that readers will see */}
+        <div className="grid items-end gap-5 sm:grid-cols-[minmax(0,1fr)_13rem] sm:gap-8">
         <div className="space-y-1.5">
           <Label htmlFor="title" className="sr-only">Title</Label>
-          <input
+          <textarea
             id="title"
+            rows={1}
             placeholder="Title of your blog"
             autoComplete="off"
-            className="w-full border-0 border-b-2 border-border bg-transparent pb-2 font-serif text-3xl font-semibold leading-tight tracking-tight outline-none transition-colors placeholder:text-muted-foreground/60 focus-visible:border-primary sm:text-4xl"
-            {...register("title")}
+            className="block w-full resize-none overflow-hidden rounded-none border-0 border-b-2 border-border bg-transparent pb-3 font-serif text-[2rem] font-semibold leading-tight tracking-[-0.02em] outline-none transition-colors placeholder:text-muted-foreground/60 focus-visible:border-primary sm:text-[2.75rem]"
+            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+            {...register("title", { setValueAs: (v: string) => v.replace(/\s*\n\s*/g, " ") })}
           />
           <div className="flex items-center justify-between gap-2">
             {slug ? (
@@ -299,6 +309,11 @@ function NewBlogForm() {
           {errors.title && (
             <p className="text-xs text-destructive">{errors.title.message}</p>
           )}
+        </div>
+          <figure className="max-sm:hidden">
+            <BlogCover blog={{ slug: slug || "new", title: titleValue ?? "", category: categoryValue === "Other" ? otherCategory : categoryValue }} className="rounded-lg" />
+            <figcaption className="mt-2 text-xs leading-4 text-muted-foreground">The cover follows your title and category.</figcaption>
+          </figure>
         </div>
 
         {/* Category + Tags row */}
@@ -329,20 +344,18 @@ function NewBlogForm() {
           <div className="space-y-1.5">
             <Label htmlFor="tagInput">
               Tags{" "}
-              <span className="text-xs font-normal text-muted-foreground">
-                (optional · press Enter or comma · custom tags allowed)
-              </span>
+              <span className="text-xs font-normal text-muted-foreground">(optional)</span>
             </Label>
             <TagsInput tags={tags} setTags={setTags} />
             <p className="text-xs text-muted-foreground">
-              {tags.length}/10 tags · Type anything to search suggestions, or enter a custom tag
+              {tags.length} of 10. Type a word and press Enter.
             </p>
           </div>
         </div>
 
         {/* Editor */}
         <div className="space-y-1.5">
-          <Label>Your blog</Label>
+          <Label className="sr-only">Your blog</Label>
 
           <TipTapEditor
             content={content}
@@ -363,7 +376,7 @@ function NewBlogForm() {
 
         {/* Read-only notice when blog is past the author's edit window */}
         {editId && !isEditable && (
-          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/30 dark:bg-amber-900/10">
+          <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/30 dark:bg-amber-900/10">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />
             <div>
               <p className="text-sm font-medium text-foreground">Already submitted for review</p>
@@ -375,7 +388,7 @@ function NewBlogForm() {
         )}
 
         {/* Action bar */}
-        <div className="flex items-center justify-between border-t border-border pt-6 gap-4 flex-wrap">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
           <div className="flex items-center gap-3">
             <Button
               type="button"
@@ -413,6 +426,28 @@ function NewBlogForm() {
   );
 }
 
+const STATUS: Record<string, [string, string]> = {
+  DRAFT: ["Draft", "Only you can see it."],
+  PENDING_REVIEW: ["Waiting for review", "A reviewer will read it."],
+  UNDER_REVIEW: ["In review", "A reviewer is reading it."],
+  AWAITING_AUTHOR: ["Changes requested", "Edit it and submit it again."],
+  PUBLISHED: ["Published", "Everyone can read it."],
+  ADMIN_PUBLISHED: ["Published", "Everyone can read it."],
+};
+
+/** Where the blog stands, in words. Null: nothing is saved on the server yet. */
+function StatusLabel({ status }: { status: string | null }) {
+  const [label, note] = status ? (STATUS[status] ?? [status.toLowerCase().replaceAll("_", " "), ""]) : ["New blog", "Not saved yet."];
+  const dot = !status ? "bg-muted-foreground/50" : status.includes("PUBLISHED") ? "bg-success" : status === "DRAFT" ? "bg-muted-foreground" : "bg-accent";
+  return (
+    <p className="flex items-center gap-2 border-l border-border pl-3 text-sm">
+      <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
+      <span className="font-semibold">{label}</span>
+      {note && <span className="text-muted-foreground max-sm:hidden">{note}</span>}
+    </p>
+  );
+}
+
 function TitleStatus({ status }: { status: "idle" | "checking" | "available" | "taken" }) {
   if (status === "idle") return null;
   if (status === "checking")
@@ -436,7 +471,7 @@ function TitleStatus({ status }: { status: "idle" | "checking" | "available" | "
 
 function EditorSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10 space-y-6">
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 space-y-6">
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-11 w-full rounded-md" />
       <div className="grid gap-4 sm:grid-cols-2">

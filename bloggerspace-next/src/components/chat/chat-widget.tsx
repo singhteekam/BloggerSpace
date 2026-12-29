@@ -39,7 +39,7 @@ export function ChatWidget() {
         aria-expanded={open}
         title={open ? undefined : `Ask ${CHAT_BOT_NAME}`}
         className={cn(
-          "fixed bottom-5 right-5 z-50 flex size-12 items-center justify-center rounded-full border border-border bg-card text-primary shadow-lg transition-[transform,opacity,background-color] duration-300 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "fixed bottom-5 right-5 z-50 flex size-12 max-sm:bottom-3 max-sm:right-3 max-sm:size-11 items-center justify-center rounded-full border border-border bg-card text-primary shadow-md transition-[transform,opacity,background-color] duration-300 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           hidden && !open && "pointer-events-none translate-y-24 opacity-0",
         )}
       >

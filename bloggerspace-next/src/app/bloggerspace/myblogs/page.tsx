@@ -3,13 +3,15 @@
 import Link from "@/components/ui/link";
 import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye, Pencil, Trash2, Loader2, FileText, Search, X, Gem } from "lucide-react";
+import { Eye, Pencil, Trash2, Loader2, Search, X, Gem } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useDebounce } from "@/hooks/use-debounce";
 import { myBlogsApi, type MyBlogsResponse, type MyBlogsParams } from "@/lib/api/user";
+import { EmptyState } from "@/components/layout/page-header";
+import { BlogCover } from "@/components/blog/blog-cover";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +23,7 @@ const STATUS_BADGE: Record<string, { label: string; variant: "default" | "second
   DRAFT:            { label: "Draft",           variant: "outline" },
   PENDING_REVIEW:   { label: "Pending review",  variant: "secondary" },
   UNDER_REVIEW:     { label: "Under review",    variant: "secondary" },
-  AWAITING_AUTHOR:  { label: "Needs revision",  variant: "default" },
+  AWAITING_AUTHOR:  { label: "Changes requested",  variant: "default" },
   PUBLISHED:        { label: "Published",       variant: "default" },
   ADMIN_PUBLISHED:  { label: "Published",       variant: "default" },
 };
@@ -29,10 +31,12 @@ const STATUS_BADGE: Record<string, { label: string; variant: "default" | "second
 const TABS = [
   { value: "published",   label: "Published",      fetcher: myBlogsApi.getPublished },
   { value: "draft",       label: "Drafts",         fetcher: myBlogsApi.getDrafts },
-  { value: "pending",     label: "Pending",        fetcher: myBlogsApi.getPending },
+  { value: "pending",     label: "Waiting for review", fetcher: myBlogsApi.getPending },
   { value: "underreview", label: "Under review",   fetcher: myBlogsApi.getUnderReview },
-  { value: "awaiting",    label: "Needs revision", fetcher: myBlogsApi.getAwaitingAuthor },
+  { value: "awaiting",    label: "Changes requested", fetcher: myBlogsApi.getAwaitingAuthor },
 ] as const;
+
+const EMPTY: Record<string, string> = { published: "Nothing published yet", draft: "No drafts", pending: "Nothing waiting", underreview: "Nothing in review", awaiting: "No changes asked for" };
 
 export default function MyBlogsPage() {
   const { user, isLoading: authLoading } = useRequireAuth();
@@ -43,23 +47,17 @@ export default function MyBlogsPage() {
   if (!user) return null;
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-12">
-      <div className="mb-8 flex items-center justify-between">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">My blogs</h1>
+    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-serif text-[2rem] font-semibold leading-tight tracking-[-0.022em] sm:text-[2.75rem]">My Blogs</h1>
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={() => qc.invalidateQueries({ queryKey: ["myblogs"] })} />
-          <Button asChild size="sm">
-            <Link href="/bloggerspace/newblog">
-              <Pencil className="size-3.5" />
-              Write new
-            </Link>
-          </Button>
         </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <div className="overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
-          <TabsList className="flex w-max gap-1 rounded-full">
+          <TabsList className="flex w-max gap-1">
             {TABS.map(({ value, label }) => (
               <TabsTrigger key={value} value={value}>
                 {label}
@@ -139,7 +137,7 @@ function BlogTab({
   if (isLoading) {
     return (
       <div className="space-y-3 pt-4">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
       </div>
     );
   }
@@ -149,13 +147,13 @@ function BlogTab({
   return (
     <div className="pt-4">
       {showSearch && (
-        <div className="relative mb-4">
+        <div className="relative mb-3 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by title or category…"
-            className="w-full rounded-lg border border-border bg-card pl-9 pr-9 py-2 text-sm outline-none focus:ring-2 focus:ring-ring focus:border-transparent placeholder:text-muted-foreground"
+            className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-9 py-2 text-sm outline-none focus:ring-2 focus:ring-ring focus:border-transparent placeholder:text-muted-foreground"
           />
           {search && (
             <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
@@ -166,24 +164,22 @@ function BlogTab({
       )}
 
       {blogs.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 py-20 text-center">
-          <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <FileText className="size-5" />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {q ? `No results for "${q}".` : "No blogs here yet."}
-          </p>
-        </div>
+        <EmptyState
+          title={q ? "No matching blogs" : EMPTY[tabKey] ?? "No blogs here yet"}
+          text={q ? `Nothing matches "${q}".` : undefined}
+          action={!q && (tabKey === "published" || tabKey === "draft") && <Button asChild variant="outline"><Link href="/bloggerspace/newblog">Write a Blog</Link></Button>}
+        />
       ) : (
         <>
-          <div className="space-y-3">
+          <div className="border-t border-border">
             {blogs.map((blog) => {
               const badge = STATUS_BADGE[blog.status] ?? { label: blog.status, variant: "outline" as const };
               return (
                 <div
                   key={blog._id}
-                  className="flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-4"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border py-4 sm:flex-nowrap sm:gap-x-5"
                 >
+                  <BlogCover blog={blog} className="aspect-square w-20 shrink-0 rounded-lg sm:aspect-[16/10] sm:w-32" />
                   <div className="min-w-0 flex-1">
                     <div className="mb-1 flex items-center gap-2 flex-wrap">
                       <Badge variant={badge.variant} className="text-xs">
@@ -198,14 +194,14 @@ function BlogTab({
                         </span>
                       )}
                     </div>
-                    <p className="font-medium text-foreground line-clamp-1">{blog.title}</p>
+                    <p className="font-serif text-lg font-semibold leading-snug tracking-[-0.01em] line-clamp-2">{blog.title}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {formatDate(blog.createdAt || blog.lastUpdatedAt)}
                       {blog.blogViews ? ` · ${blog.blogViews} views` : ""}
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:pl-24">
                     {showView && (
                       <Button asChild variant="outline" size="sm">
                         <Link href={`/blogs/${blog.slug}`}>
@@ -299,12 +295,12 @@ function DiscardConfirmButton({
 
 function PageSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl px-6 py-12">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
       <Skeleton className="mb-8 h-9 w-36" />
       <Skeleton className="mb-4 h-10 w-96 rounded-full" />
       <Skeleton className="mb-4 h-10 w-full rounded-lg" />
       <div className="space-y-3">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
       </div>
     </div>
   );

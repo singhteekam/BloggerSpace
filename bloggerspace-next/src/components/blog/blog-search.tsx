@@ -40,7 +40,7 @@ export function BlogSearch({ initialValue = "", preservedParams = "" }: Props) {
   };
 
   return (
-    <div className="relative w-full max-w-sm">
+    <div className="relative w-full sm:max-w-sm">
       <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         type="search"

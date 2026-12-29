@@ -75,9 +75,9 @@ export function InfiniteBlogGrid({
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-7 gap-y-5 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
         {blogs.map((blog) => (
-          <BlogCard key={blog.id} blog={blog} views />
+          <BlogCard key={blog.id} blog={blog} views compact />
         ))}
       </div>
 

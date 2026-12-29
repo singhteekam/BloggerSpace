@@ -19,68 +19,64 @@ a img, button img, [role="button"] img {
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * BloggerSpace — Palette A "Editorial Indigo"
+ * BloggerSpace: one teal, white paper, and the amber of the dot in the logo.
  * All semantic tokens are CSS variables so the entire palette can be swapped
  * by editing this file. Component code only references token names.
  */
 
 :root {
-  /* Surfaces */
-  --background: #faf9f7;
-  --foreground: #0b0f19;
+  --background: #ffffff;
+  --foreground: #10211f;
   --card: #ffffff;
-  --card-foreground: #0b0f19;
+  --card-foreground: #10211f;
   --popover: #ffffff;
-  --popover-foreground: #0b0f19;
+  --popover-foreground: #10211f;
 
-  /* Borders & inputs */
-  --border: #e7e5e4;
-  --input: #e7e5e4;
-  --ring: #4f46e5;
+  --border: #dce6e3;
+  --input: #c6d4d1;
+  --ring: #0b6e6a;
 
-  /* Muted */
-  --muted: #f5f4f1;
-  --muted-foreground: #6b7280;
+  --muted: #f1f6f4;
+  --muted-foreground: #566865;
 
-  /* Brand */
-  --primary: #4f46e5;
+  --primary: #0b6e6a;
   --primary-foreground: #ffffff;
-  --accent: #f59e0b;
-  --accent-foreground: #0b0f19;
+  --accent: #f3b440;
+  --accent-foreground: #10211f;
 
-  /* Semantic */
-  --destructive: #dc2626;
+  --destructive: #c8321f;
   --destructive-foreground: #ffffff;
-  --success: #059669;
+  --success: #047857;
   --success-foreground: #ffffff;
-  --warning: #d97706;
+  --warning: #a65407;
   --warning-foreground: #ffffff;
-  --info: #2563eb;
+  --info: #1d5fbf;
   --info-foreground: #ffffff;
 
-  /* Misc */
-  --radius: 0.625rem;
+  /* The dark band at the end of every page. */
+  --ink: #0d2b2b;
+  --radius: 0.5rem;
 }
 
 .dark {
-  --background: #0a0a0f;
-  --foreground: #e4e4e7;
-  --card: #131318;
-  --card-foreground: #e4e4e7;
-  --popover: #131318;
-  --popover-foreground: #e4e4e7;
+  --background: #0d1515;
+  --foreground: #e6eeec;
+  --card: #141e1e;
+  --card-foreground: #e6eeec;
+  --popover: #172222;
+  --popover-foreground: #e6eeec;
 
-  --border: #27272a;
-  --input: #27272a;
-  --ring: #818cf8;
+  --border: #263534;
+  --input: #354746;
+  --ring: #66c9c1;
 
-  --muted: #1c1c22;
-  --muted-foreground: #a1a1aa;
+  --muted: #182424;
+  --muted-foreground: #a1b3b0;
 
-  --primary: #818cf8;
-  --primary-foreground: #0a0a0f;
-  --accent: #fbbf24;
-  --accent-foreground: #0a0a0f;
+  --primary: #66c9c1;
+  --primary-foreground: #06201f;
+  --accent: #f3b440;
+  --accent-foreground: #10211f;
 
   --destructive: #f87171;
   --destructive-foreground: #0a0a0f;
@@ -88,8 +84,9 @@ a img, button img, [role="button"] img {
   --success-foreground: #0a0a0f;
   --warning: #fbbf24;
   --warning-foreground: #0a0a0f;
-  --info: #60a5fa;
+  --info: #7ab0f5;
   --info-foreground: #0a0a0f;
+  --ink: #081010;
 }
 
 /* The admin area: teal, calmer surfaces. :has() on the root also reaches dialogs and
@@ -127,7 +124,7 @@ a img, button img, [role="button"] img {
 .diff-added [data-changed] { background: color-mix(in oklab, var(--success) 13%, transparent); }
 /* Colours saved inside old article texts were picked for white paper only. */
 .dark:root:has([data-admin]) .blog-prose [style*="color"] { color: inherit !important; background-color: transparent !important; }
-#admin-main .font-serif { font-family: var(--font-geist-sans), system-ui, sans-serif; }
+#admin-main .font-serif { font-family: var(--font-ui), system-ui, sans-serif; }
 /* Phones: admin dialogs are sheets at the bottom, fields do not make the browser zoom in,
    and messages appear under the header, where they cover no button. */
 @media (width < 40rem) {
@@ -147,14 +144,6 @@ a img, button img, [role="button"] img {
 @media (width < 64rem) {
   :root:has([data-admin]) [data-sonner-toaster] { top: 8.5rem !important; bottom: auto !important; }
 }
-:root:has([data-admin]) .btn-gradient-border {
-  border: 1px solid var(--input);
-  background-image: none;
-  background-color: var(--card);
-  animation: none;
-}
-:root:has([data-admin]) .btn-gradient-border:hover { background-color: var(--muted); }
-
 @theme inline {
   --color-chart: var(--chart);
   --color-background: var(--background);
@@ -185,43 +174,20 @@ a img, button img, [role="button"] img {
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
 
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-ui);
   --font-mono: var(--font-geist-mono);
-  --font-serif: var(--font-crimson-pro), ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-serif: var(--font-text), "Noto Serif Devanagari", "Nirmala UI", Georgia, Cambria, "Times New Roman", serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 4px);
+  --radius-3xl: calc(var(--radius) + 6px);
 }
 
-@property --outline-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes outline-spin {
-  to { --outline-angle: 360deg; }
-}
-
-/* Unlayered — overrides all @layer rules including Tailwind utilities */
-.btn-gradient-border {
-  border: 1.5px solid transparent;
-  background-image:
-    linear-gradient(var(--card), var(--card)),
-    conic-gradient(from var(--outline-angle), var(--primary), var(--success), var(--primary));
-  background-origin: padding-box, border-box;
-  background-clip: padding-box, border-box;
-  animation: outline-spin 3s linear infinite;
-}
-.btn-gradient-border:hover {
-  background-image:
-    linear-gradient(var(--muted), var(--muted)),
-    conic-gradient(from var(--outline-angle), var(--primary), var(--success), var(--primary));
-  background-origin: padding-box, border-box;
-  background-clip: padding-box, border-box;
-}
+.btn-gradient-border { border: 1px solid var(--input); background-color: var(--card); }
+.btn-gradient-border:hover { border-color: var(--primary); background-color: var(--muted); }
 
 @layer base {
   * {
@@ -250,27 +216,16 @@ a img, button img, [role="button"] img {
 }
 
 @layer utilities {
-  /* Soft brand gradient used in hero/marketing surfaces. */
-  .bg-brand-gradient {
-    background-image:
-      radial-gradient(at 20% 0%, color-mix(in oklab, var(--primary) 22%, transparent) 0px, transparent 50%),
-      radial-gradient(at 80% 0%, color-mix(in oklab, var(--accent) 18%, transparent) 0px, transparent 50%),
-      radial-gradient(at 50% 100%, color-mix(in oklab, var(--primary) 14%, transparent) 0px, transparent 60%);
-    background-size: 200% 200%;
-    animation: gradient-drift 18s ease-in-out infinite;
-  }
-
-  @keyframes gradient-drift {
-    0%, 100% { background-position: 0% 0%; }
-    50% { background-position: 100% 100%; }
-  }
+  .bg-brand-gradient { background-color: var(--muted); }
 }
 
 /* ─── Blog prose ─────────────────────────────────────────────────────────── */
 @layer components {
+  /* The text of a blog: public page, preview and editor. About 75 letters on a line. */
   .blog-prose {
-    font-size: 1.0625rem;
-    line-height: 1.8;
+    font-family: var(--font-serif);
+    font-size: 1.1875rem;
+    line-height: 1.65;
     color: var(--foreground);
     /* Long unbroken strings (pasted URLs, hashes) must wrap instead of forcing the
        content box wider than the viewport — otherwise the whole page scrolls
@@ -280,51 +235,54 @@ a img, button img, [role="button"] img {
     overflow-wrap: break-word;
     word-break: break-word;
 
-    @media (width >= 40rem) { font-size: 1.125rem; }
+    @media (width >= 40rem) { font-size: 1.25rem; line-height: 1.68; }
     /* A jump from "In this blog" lands below the sticky header. */
     h2, h3 { scroll-margin-top: 5rem; }
+    > :first-child { margin-top: 0; }
 
-    p { margin: 1.25em 0; }
+    p { margin: 1.15em 0; }
     h1, h2, h3, h4 {
-      font-family: var(--font-serif), ui-serif, Georgia, serif;
       font-weight: 600;
-      line-height: 1.25;
-      margin: 1.75em 0 0.6em;
-      color: var(--foreground);
+      line-height: 1.2;
+      letter-spacing: -0.014em;
+      text-wrap: pretty;
     }
-    h1 { font-size: 2em; }
-    h2 { font-size: 1.5em; }
-    h3 { font-size: 1.25em; }
-    h4 { font-size: 1.1em; }
+    h1 { font-size: 1.7em; margin: 1.6em 0 0.5em; }
+    h2 { font-size: 1.5em; margin: 1.7em 0 0.55em; }
+    h3 { font-size: 1.22em; margin: 1.6em 0 0.5em; }
+    h4 { font-size: 1.05em; margin: 1.5em 0 0.4em; }
+    :is(h2, h3) + :is(h3, .code-block) { margin-top: 0.7em; }
 
-    ul, ol { margin: 1em 0; padding-left: 1.6em; }
-    li { margin: 0.4em 0; }
+    ul, ol { margin: 1.1em 0; padding-left: 1.45em; }
+    li { margin: 0.45em 0; padding-left: 0.2em; }
+    li > p { margin: 0.45em 0; }
     ul > li { list-style-type: disc; }
     ol > li { list-style-type: decimal; }
+    li::marker { color: var(--primary); font-feature-settings: "tnum"; }
 
     blockquote {
-      margin: 1.5em 0;
-      padding: 0.75em 1.25em;
-      border-left: 3px solid var(--primary);
-      background: color-mix(in oklab, var(--primary) 6%, transparent);
-      border-radius: 0 0.5rem 0.5rem 0;
+      margin: 1.6em 0;
+      padding: 0.1em 0 0.1em 1.2em;
+      border-left: 3px solid var(--accent);
+      font-size: 1.1em;
+      line-height: 1.5;
       font-style: italic;
-      color: var(--muted-foreground);
     }
 
     code {
       font-family: var(--font-mono), monospace;
-      font-size: 0.875em;
+      font-size: 0.8em;
       background: var(--muted);
-      padding: 0.15em 0.4em;
-      border-radius: 0.25rem;
+      padding: 0.16em 0.38em;
+      border-radius: 0.3rem;
     }
 
     pre {
       margin: 1.5em 0;
-      padding: 1em 1.25em;
-      border-radius: 0.75rem;
+      padding: 1.1em 1.25em;
+      border-radius: 0.625rem;
       background: var(--muted);
+      font-size: 1rem;
       overflow-x: auto;
       code { background: none; padding: 0; font-size: 0.875em; }
     }
@@ -332,28 +290,29 @@ a img, button img, [role="button"] img {
     a {
       color: var(--primary);
       text-decoration: underline;
+      text-decoration-thickness: 1px;
       text-underline-offset: 3px;
       /* A pasted long URL as link text has no break opportunities; allow it to
          break anywhere so it can't push the layout past the viewport width. */
       overflow-wrap: anywhere;
       word-break: break-word;
     }
-    a:hover { opacity: 0.8; }
+    a:hover { text-decoration-thickness: 2px; }
 
     img {
       max-width: 100%;
-      border-radius: 0.75rem;
-      margin: 1.5em auto;
+      border-radius: 0.625rem;
+      margin: 1.6em auto;
       display: block;
     }
 
     hr {
       border: none;
       border-top: 1px solid var(--border);
-      margin: 2em 0;
+      margin: 2.4em 0;
     }
 
-    strong { font-weight: 600; }
+    strong { font-weight: 650; }
     em { font-style: italic; }
   }
 }
@@ -375,8 +334,9 @@ a img, button img, [role="button"] img {
     border-collapse: collapse;
     width: 100%;
     margin: 1.5em 0;
-    overflow: hidden;
-    border-radius: 0.5rem;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 0.9375rem;
+    line-height: 1.55;
   }
   /* Published view: tables are wrapped (see wrapTables) in a horizontal-scroll
      container so wide multi-column tables scroll within the content width
@@ -395,7 +355,7 @@ a img, button img, [role="button"] img {
   .blog-prose table td,
   .blog-prose table th {
     border: 1px solid var(--border);
-    padding: 0.5em 0.75em;
+    padding: 0.7em 0.9em;
     vertical-align: top;
     position: relative;
     box-sizing: border-box;
@@ -452,10 +412,11 @@ a img, button img, [role="button"] img {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 2.25rem;
-    padding: 0 0.5rem 0 1rem;
+    min-height: 2.5rem;
+    padding: 0 0.5rem 0 1.1rem;
     border-bottom: 1px solid var(--border);
-    font-size: 0.75rem;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 0.8125rem;
     line-height: 1;
     color: var(--muted-foreground);
   }
@@ -487,7 +448,7 @@ a img, button img, [role="button"] img {
   .blog-prose .blog-figure:not([style*="width"]) { width: fit-content; }
   .blog-prose .blog-figure.fig-left { margin-left: 0; }
   .blog-prose .blog-figure.fig-right { margin-right: 0; }
-  .blog-prose :is(figcaption, .figcaption) { margin: 0.6em 0 0; font-size: 0.875rem; line-height: 1.5; text-align: center; color: var(--muted-foreground); }
+  .blog-prose :is(figcaption, .figcaption) { margin: 0.6em 0 0; font-family: var(--font-sans), system-ui, sans-serif; font-size: 0.875rem; line-height: 1.5; text-align: center; color: var(--muted-foreground); }
   @media (width < 30rem) { .blog-prose .blog-figure { width: 100% !important; } .blog-prose [style*="margin-left"] { margin-left: 1em !important; } }
 
   /* Subscript / superscript */
@@ -555,13 +516,15 @@ a img, button img, [role="button"] img {
 @layer components {
   .blog-prose details {
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: 0.625rem;
     margin: 1.25em 0;
     overflow: hidden;
   }
   .blog-prose details summary {
-    padding: 0.6em 1em;
+    padding: 0.75em 1.1em;
     background: var(--muted);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 1rem;
     cursor: pointer;
     font-weight: 600;
     user-select: none;
@@ -622,7 +585,7 @@ a img, button img, [role="button"] img {
 /* ─── H5 / H6 in blog prose ─────────────────────────────────────────────── */
 @layer components {
   .blog-prose h5 {
-    font-family: var(--font-serif), ui-serif, Georgia, serif;
+    font-family: var(--font-serif);
     font-weight: 600;
     line-height: 1.25;
     margin: 1.75em 0 0.6em;
@@ -630,7 +593,7 @@ a img, button img, [role="button"] img {
     font-size: 1em;
   }
   .blog-prose h6 {
-    font-family: var(--font-serif), ui-serif, Georgia, serif;
+    font-family: var(--font-serif);
     font-weight: 600;
     line-height: 1.25;
     margin: 1.75em 0 0.6em;
@@ -703,47 +666,23 @@ a img, button img, [role="button"] img {
   }
 }
 
-/* ─── Categories: colours and pictures (src/lib/blogs/look.ts) ─────────────── */
+/* ─── Covers (src/lib/blogs/look.ts, public/brand/covers-2.svg) ─────────────── */
 @layer components {
-  .tone-indigo { --c0: #ffffff; --c1: #4f46e5; --c2: #f59e0b; --from: #e0e7ff; --to: #ede9fe; --ink: #4338ca; }
-  .dark .tone-indigo { --c0: #f3f1ec; --from: #2a2a5c; --to: #1e1b3a; --ink: #a5b4fc; }
-  .tone-sky { --c0: #ffffff; --c1: #0284c7; --c2: #f59e0b; --from: #d9f0fe; --to: #e0e7ff; --ink: #0369a1; }
-  .dark .tone-sky { --c0: #f3f1ec; --from: #123a52; --to: #172044; --ink: #7dd3fc; }
-  .tone-teal { --c0: #ffffff; --c1: #0f8b8d; --c2: #f0803c; --from: #d3f3f0; --to: #e3f4e4; --ink: #0f6f70; }
-  .dark .tone-teal { --c0: #f3f1ec; --from: #11403f; --to: #132c2c; --ink: #6fd6cf; }
-  .tone-green { --c0: #ffffff; --c1: #2f8f4e; --c2: #f2b134; --from: #dcf4e2; --to: #eef6d6; --ink: #247540; }
-  .dark .tone-green { --c0: #f3f1ec; --from: #17402a; --to: #1d301c; --ink: #86dba0; }
-  .tone-amber { --c0: #ffffff; --c1: #c77a06; --c2: #5b52e8; --from: #fdebc4; --to: #fff3dc; --ink: #945604; }
-  .dark .tone-amber { --c0: #f3f1ec; --from: #4a350f; --to: #322a18; --ink: #f6c866; }
-  .tone-coral { --c0: #ffffff; --c1: #d9552f; --c2: #2a8c8e; --from: #fee0d4; --to: #fdecd2; --ink: #b03f1d; }
-  .dark .tone-coral { --c0: #f3f1ec; --from: #4d2618; --to: #33241a; --ink: #fba98c; }
-  .tone-rose { --c0: #ffffff; --c1: #d13d75; --c2: #5b52e8; --from: #fcdfea; --to: #f6e4fb; --ink: #ab2a5b; }
-  .dark .tone-rose { --c0: #f3f1ec; --from: #4b1d32; --to: #34203a; --ink: #f6a1c1; }
-  .tone-violet { --c0: #ffffff; --c1: #7c4be0; --c2: #e87a2e; --from: #e9e0fd; --to: #f7e2f6; --ink: #6535c4; }
-  .dark .tone-violet { --c0: #f3f1ec; --from: #35255e; --to: #38203f; --ink: #c7b0fb; }
-  .tone-ink { color: var(--ink); }
-  .tone-fill { background-image: linear-gradient(135deg, var(--from), var(--to)); color: var(--ink); }
+  /* --bg the paper, --p light shapes, --a accent, --d dark shapes, --m middle, --t text on --bg */
+  .tint-teal { --bg: #0e6b67; --p: #fff6e6; --a: #f4b23f; --d: #073f3e; --m: #4fa79f; --t: #fff6e6; }
+  .tint-sun { --bg: #f3b440; --p: #fffaf0; --a: #dd5f3e; --d: #0c3d3c; --m: #dc9423; --t: #0c3d3c; }
+  .tint-coral { --bg: #e9775a; --p: #fff4ea; --a: #ffcf73; --d: #5a1f16; --m: #f3a48b; --t: #43140d; }
+  .tint-sky { --bg: #a7d3e4; --p: #ffffff; --a: #e8694a; --d: #124457; --m: #76b4cd; --t: #0f3a4b; }
+  .tint-sage { --bg: #b7d5bd; --p: #fdfff9; --a: #ee9c35; --d: #1c4b3a; --m: #85b592; --t: #173f31; }
+  .tint-sand { --bg: #ecdec3; --p: #fffdf8; --a: #e06c4c; --d: #0d5350; --m: #cfb98d; --t: #0b4543; }
+  .tint-plum { --bg: #5b4263; --p: #fdf2f5; --a: #f3b440; --d: #2c1d33; --m: #94759d; --t: #fdf2f5; }
+  .tint-ink { --bg: #12383a; --p: #f0f6f2; --a: #f3b440; --d: #061d1f; --m: #3a7573; --t: #f0f6f2; }
 
-  .cover { position: relative; display: grid; place-items: center; overflow: hidden; aspect-ratio: 16 / 9; background-image: linear-gradient(135deg, var(--from), var(--to)); }
-  .cover::before { content: ""; position: absolute; inset: 0; opacity: 0.2; color: var(--c1); }
-  .cover-0::before { background-image: radial-gradient(currentcolor 1.5px, transparent 1.6px); background-size: 18px 18px; mask-image: linear-gradient(to left, #000, transparent 65%); }
-  .cover-1::before { background-image: repeating-radial-gradient(circle at 100% 0%, transparent 0 26px, currentcolor 27px 28.5px); }
-  .cover-2::before { background-image: repeating-linear-gradient(120deg, transparent 0 20px, currentcolor 21px 22px); mask-image: linear-gradient(to right, #000, transparent 60%); }
-  .cover-3::before { background-image: repeating-radial-gradient(circle at 0% 100%, transparent 0 32px, currentcolor 33px 34.5px); }
-  .cover-art { position: relative; width: var(--art, 58%); max-width: 21rem; height: auto; filter: drop-shadow(0 6px 10px rgb(20 20 50 / 0.1)); transition: transform 0.35s ease; }
-  .cover-narrow { --art: 88%; }
-  .group:hover .cover-art { transform: translateY(-3px) scale(1.03); }
-  @media (prefers-reduced-motion: reduce) { .cover-art { transition: none; } .group:hover .cover-art { transform: none; } }
-
-  /* First screen of the homepage: the brand colours as a soft light, no moving parts. */
-  .hero {
-    background-image:
-      radial-gradient(60rem 28rem at 88% -10%, color-mix(in oklab, var(--primary) 20%, transparent), transparent 70%),
-      radial-gradient(38rem 22rem at 62% 115%, color-mix(in oklab, var(--accent) 20%, transparent), transparent 70%),
-      radial-gradient(40rem 24rem at -5% 20%, color-mix(in oklab, var(--primary) 9%, transparent), transparent 70%);
-  }
-  .hero-art { --paper: #ffffff; --edge: #d8d5f3; --deep: #312e81; --main: #4f46e5; --soft: #c7d2fe; --warm: #f59e0b; --blush: #fb8a6b; --leaf: #2f9e78; }
-  .dark .hero-art { --paper: #efedf8; --edge: #b9b5e3; --deep: #1e1b4b; --main: #818cf8; --soft: #4a4a92; --warm: #fbbf24; --blush: #fb9a80; --leaf: #4fc79c; }
+  .cover { position: relative; overflow: hidden; aspect-ratio: 16 / 10; background-color: var(--bg); color: var(--t); }
+  .cover > svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .group:hover .cover > svg { transform: scale(1.035); }
+  .dark .cover { filter: brightness(0.93); }
+  @media (prefers-reduced-motion: reduce) { .cover > svg { transition: none; } .group:hover .cover > svg { transform: none; } }
 }
 
 /* Fade between pages (app/template.tsx). No fill after the end, so the wrapper is left without a

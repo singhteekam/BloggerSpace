@@ -1,34 +1,14 @@
+import type { Tint } from "@/lib/blogs/look";
 import type { ComponentType } from "react";
-import { ShieldCheck, Users, Pencil, MessageSquare, Star, TrendingUp } from "lucide-react";
+import { MessageSquare, Star, TrendingUp } from "lucide-react";
 
 type IconType = ComponentType<{ size?: number; className?: string }>;
 
 // ── What you can do ──────────────────────────────────────────────────────────
-export const ACTION_CARDS: { icon: IconType; title: string; body: string; href: string; cta: string; authRequired: boolean }[] = [
-  {
-    icon: Pencil,
-    title: "Write blogs",
-    body: "Anyone can sign up and start writing. Pick any subject you know well, write your draft, and submit it for review.",
-    href: "/bloggerspace/newblog",
-    cta: "Start writing",
-    authRequired: true,
-  },
-  {
-    icon: Users,
-    title: "Post in community",
-    body: "Share questions, ideas, and discussions with the BloggerSpace community. Engage with fellow writers and readers.",
-    href: "/community",
-    cta: "Browse community",
-    authRequired: false,
-  },
-  {
-    icon: ShieldCheck,
-    title: "Become a reviewer",
-    body: "Apply to join the reviewer team. Read drafts, leave constructive feedback, and help raise the quality bar for every post.",
-    href: "/bloggerspace/apply-reviewer",
-    cta: "Apply now",
-    authRequired: false,
-  },
+export const ACTION_CARDS: { art: string; tint: Tint; title: string; body: string; href: string }[] = [
+  { art: "keys", tint: "sun", title: "Write a blog", body: "Pick any subject you know well, write your draft, and send it for review.", href: "/bloggerspace/newblog" },
+  { art: "chat", tint: "coral", title: "Join a discussion", body: "Ask a question, share an idea, or help another reader with an answer.", href: "/community" },
+  { art: "scissors", tint: "sage", title: "Become a reviewer", body: "Read drafts, leave useful feedback, and help every blog get better.", href: "/bloggerspace/apply-reviewer" },
 ];
 
 // ── Gems section ─────────────────────────────────────────────────────────────
@@ -68,14 +48,5 @@ export const SCORE_BREAKDOWN_CARDS: { icon: IconType; iconClassName: string; bg:
     title: "Reviewer Score",
     body: "Your average review rating across all scored reviews. A high score signals trustworthy, constructive feedback.",
   },
-];
-
-// ── Contact ──────────────────────────────────────────────────────────────────
-export const CONTACT_LOOKING_FOR = [
-  "Corrections to a blog",
-  "Bug reports",
-  "Feature suggestions",
-  "Writing collaborations",
-  "Reviewer applications",
 ];
 

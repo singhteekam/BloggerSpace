@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, KeyRound, CheckCircle2, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Logo } from "@/components/brand/logo";
+import { AuthShell } from "@/components/layout/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -93,13 +93,10 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <main className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-6 py-16">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
-          <Logo />
-        </div>
+    <AuthShell>
+      <>
 
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
+        <div>
 
           {/* Step: done */}
           {step === "done" && (
@@ -125,8 +122,8 @@ export default function ForgotPasswordPage() {
               <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 mb-3">
                 <KeyRound className="size-5 text-primary" />
               </div>
-              <h1 className="font-serif text-2xl font-semibold tracking-tight">Set new password</h1>
-              <p className="mt-1 text-sm text-muted-foreground">Choose a strong password for your account.</p>
+              <h1 className="font-serif text-[2rem] font-semibold leading-tight tracking-[-0.02em]">Set new password</h1>
+              <p className="mt-1.5 text-[0.9375rem] leading-6 text-muted-foreground">Choose a strong password for your account.</p>
               <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="mt-6 space-y-4" noValidate>
                 <div className="space-y-1.5">
                   <Label htmlFor="newPassword">New password</Label>
@@ -182,8 +179,8 @@ export default function ForgotPasswordPage() {
                 className="mb-4 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="size-3" />Back
               </button>
-              <h1 className="font-serif text-2xl font-semibold tracking-tight">Enter reset code</h1>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <h1 className="font-serif text-[2rem] font-semibold leading-tight tracking-[-0.02em]">Enter reset code</h1>
+              <p className="mt-1.5 text-[0.9375rem] leading-6 text-muted-foreground">
                 We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>.
               </p>
               <form onSubmit={otpForm.handleSubmit(onOtpSubmit)} className="mt-6 space-y-4" noValidate>
@@ -218,8 +215,8 @@ export default function ForgotPasswordPage() {
           {/* Step: enter email */}
           {step === "email" && (
             <>
-              <h1 className="font-serif text-2xl font-semibold tracking-tight">Forgot password?</h1>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <h1 className="font-serif text-[2rem] font-semibold leading-tight tracking-[-0.02em]">Forgot password?</h1>
+              <p className="mt-1.5 text-[0.9375rem] leading-6 text-muted-foreground">
                 Enter your email and we&apos;ll send you a reset code.
               </p>
               <form onSubmit={emailForm.handleSubmit(onEmailSubmit)} className="mt-6 space-y-4" noValidate>
@@ -252,7 +249,7 @@ export default function ForgotPasswordPage() {
             <Link href="/login" className="font-medium text-primary hover:underline">Sign in</Link>
           </p>
         )}
-      </div>
-    </main>
+      </>
+    </AuthShell>
   );
 }

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { Separator } from "@/components/ui/separator";
-import { FadeIn } from "@/components/animated/fade-in";
+import { PageHeader } from "@/components/layout/page-header";
 import { siteConfig } from "@/lib/constants/site";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
@@ -78,30 +77,18 @@ function linkify(text: string) {
 
 export default function PrivacyPolicyPage() {
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16 sm:py-20">
-      <FadeIn>
-        <p className="mb-3 font-mono text-xs uppercase tracking-[0.25em] text-primary">Legal</p>
-        <h1 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
-          Privacy Policy
-        </h1>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: {LAST_UPDATED}</p>
-      </FadeIn>
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <PageHeader title="Privacy Policy" intro={<>What {siteConfig.name} collects, why, who else receives it, and what you can turn off.</>} />
+      <p className="mt-4 text-sm text-muted-foreground">Last updated: {LAST_UPDATED}</p>
 
-      <FadeIn delay={0.1}>
-        <p className="mt-6 text-base leading-7 text-muted-foreground">
-          What {siteConfig.name} collects, why, who else receives it, and what you can turn off.
-        </p>
-      </FadeIn>
 
-      <Separator className="my-10" />
-
-      <div className="space-y-10">
+      <div className="mt-10 space-y-8 border-t border-border pt-8 sm:space-y-0 sm:pt-0">
         {SECTIONS.map(({ title, body }) => (
-          <section key={title}>
-            <h2 className="font-serif text-xl font-semibold tracking-tight">{title}</h2>
-            <div className="mt-3 space-y-3">
+          <section key={title} className="sm:grid sm:grid-cols-[14rem_minmax(0,42rem)] sm:gap-10 sm:border-b sm:border-border sm:py-8 lg:grid-cols-[18rem_minmax(0,42rem)] lg:gap-16">
+            <h2 className="text-balance font-serif text-xl font-semibold leading-snug tracking-[-0.012em]">{title}</h2>
+            <div className="mt-3 space-y-3 sm:mt-0">
               {body.split("\n\n").map((para, i) => (
-                <p key={i} className="text-sm leading-7 text-muted-foreground">{linkify(para)}</p>
+                <p key={i} className="text-base leading-7 text-foreground/85">{linkify(para)}</p>
               ))}
             </div>
           </section>

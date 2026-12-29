@@ -24,10 +24,10 @@ export function RecommendedSection({ shown }: { shown: string[] }) {
   if (!personalized || blogs.length === 0) return null;
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-12 sm:px-6 sm:pt-16">
-      <h2 className="font-serif text-[1.625rem] font-semibold leading-tight tracking-tight sm:text-3xl">Recommended for you</h2>
+    <section className="mx-auto max-w-6xl px-4 pt-11 sm:px-6 sm:pt-16">
+      <h2 className="font-serif text-[1.625rem] font-semibold leading-tight tracking-[-0.015em] sm:text-[1.875rem]">Recommended for you</h2>
       <p className="mt-1 text-sm text-muted-foreground">From the categories you read most.</p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-6 grid gap-x-7 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
         {blogs.slice(0, 3).map((blog) => <BlogCard key={String(blog._id)} blog={plainSummary(blog)} heading="h3" />)}
       </div>
     </section>

@@ -18,7 +18,7 @@ export function BackToBlogs() {
   return (
     <button
       onClick={handleBack}
-      className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+      className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
     >
       <ArrowLeft className="size-4" />
       Back to blogs

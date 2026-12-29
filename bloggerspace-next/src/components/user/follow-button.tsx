@@ -79,7 +79,7 @@ export function FollowButton({ targetId, initialFollowing, onCountChange, classN
       disabled={busy}
       aria-busy={busy}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex items-center gap-1.5 min-h-10 rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
         following
           ? "border border-border bg-muted text-foreground hover:border-destructive hover:text-destructive"
           : "bg-primary text-primary-foreground hover:bg-primary/90",

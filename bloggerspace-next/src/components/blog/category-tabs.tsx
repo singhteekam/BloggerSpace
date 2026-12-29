@@ -40,22 +40,21 @@ function MultiSelect({
         : `${selected.length} ${plural(label)}`;
 
   return (
-    <div className="flex min-w-40 flex-1 flex-col gap-1.5 sm:max-w-55">
-      <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        {icon}
-        {label}
-      </label>
-      <Popover onOpenChange={(open) => { if (!open) onClose(); }}>
+    <div className="min-w-36 flex-1 sm:w-48 sm:flex-none">
+            <Popover onOpenChange={(open) => { if (!open) onClose(); }}>
         <PopoverTrigger asChild>
           <button
-            className={`flex h-9 w-full items-center justify-between rounded-md border px-3 text-sm transition-colors hover:bg-muted ${
+            type="button"
+            aria-label={`${label}: ${displayLabel}`}
+            className={`flex h-10 w-full items-center gap-2 rounded-lg border px-3 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               selected.length > 0
                 ? "border-primary/60 bg-primary/5 text-foreground"
                 : "border-input bg-background text-muted-foreground"
             }`}
           >
+            {icon}
             <span className="truncate">{displayLabel}</span>
-            <ChevronDown className="ml-2 size-4 shrink-0 opacity-50" />
+            <ChevronDown className="ml-auto size-4 shrink-0 opacity-50" />
           </button>
         </PopoverTrigger>
         <PopoverContent className="max-h-64 w-52 overflow-y-auto p-1" align="start">
@@ -148,7 +147,7 @@ export function CategoryTabs({
     <div className="flex flex-wrap gap-3">
       <MultiSelect
         label="Category"
-        icon={<LayoutGrid className="size-3" />}
+        icon={<LayoutGrid className="size-4 shrink-0 opacity-70" />}
         options={categories}
         selected={localCategories}
         onToggle={toggleCategory}
@@ -159,7 +158,7 @@ export function CategoryTabs({
       {tags.length > 0 && (
         <MultiSelect
           label="Tag"
-          icon={<Tag className="size-3" />}
+          icon={<Tag className="size-4 shrink-0 opacity-70" />}
           options={tags}
           selected={localTags}
           onToggle={toggleTag}

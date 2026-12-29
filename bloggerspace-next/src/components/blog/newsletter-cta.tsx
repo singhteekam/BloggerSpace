@@ -32,14 +32,11 @@ export function NewsletterCta() {
   if (user && profile?.newsletterOptIn) return null;
 
   return (
-    <div className="my-10 flex flex-col items-start gap-4 rounded-2xl border border-border bg-muted/30 p-6 sm:flex-row sm:items-center sm:justify-between">
+    <div className="my-8 flex flex-col items-start gap-4 border-t border-border pt-8 sm:my-10 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Mail className="size-5" />
-        </span>
         <div>
-          <p className="font-serif text-lg font-semibold">Enjoying the read?</p>
-          <p className="text-sm text-muted-foreground">
+          <p className="font-serif text-xl font-semibold tracking-[-0.01em]">Enjoying the read?</p>
+          <p className="text-[0.9375rem] text-muted-foreground">
             Get new blogs delivered straight to your inbox. No spam, opt out anytime.
           </p>
         </div>

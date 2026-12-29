@@ -63,11 +63,11 @@ export function ShareButtons({ url, title }: Props) {
   };
 
   const btn =
-    "flex size-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
+    "flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-0.5">
+      <span className="mr-1 flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
         <Share2 className="size-3.5" />
         Share
       </span>

@@ -10,7 +10,7 @@ import { Eye, EyeOff, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { FaGoogle, FaGithub } from "react-icons/fa";
-import { Logo } from "@/components/brand/logo";
+import { AuthShell } from "@/components/layout/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -91,15 +91,12 @@ export default function SignupPage() {
   };
 
   return (
-    <main className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-6 py-16">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
-          <Logo />
-        </div>
+    <AuthShell>
+      <>
 
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
-          <h1 className="font-serif text-2xl font-semibold tracking-tight">Create an account</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div>
+          <h1 className="font-serif text-[2rem] font-semibold leading-tight tracking-[-0.02em]">Create an account</h1>
+          <p className="mt-1.5 text-[0.9375rem] leading-6 text-muted-foreground">
             Join BloggerSpace — it&apos;s free.
           </p>
 
@@ -260,7 +257,7 @@ export default function SignupPage() {
             Sign in
           </Link>
         </p>
-      </div>
-    </main>
+      </>
+    </AuthShell>
   );
 }

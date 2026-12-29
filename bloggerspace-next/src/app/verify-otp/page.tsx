@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, MailCheck } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Logo } from "@/components/brand/logo";
+import { AuthShell } from "@/components/layout/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/auth-context";
@@ -94,13 +94,10 @@ export default function VerifyOtpPage() {
   };
 
   return (
-    <main className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-6 py-16">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
-          <Logo />
-        </div>
+    <AuthShell>
+      <>
 
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
+        <div>
           {/* Icon */}
           <div className="mb-5 flex justify-center">
             <div className="inline-flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -108,7 +105,7 @@ export default function VerifyOtpPage() {
             </div>
           </div>
 
-          <h1 className="text-center font-serif text-2xl font-semibold tracking-tight">
+          <h1 className="text-center font-serif text-[2rem] font-semibold leading-tight tracking-[-0.02em]">
             Check your email
           </h1>
           <p className="mt-2 text-center text-sm text-muted-foreground">
@@ -174,7 +171,7 @@ export default function VerifyOtpPage() {
             Back to sign up
           </Link>
         </p>
-      </div>
-    </main>
+      </>
+    </AuthShell>
   );
 }

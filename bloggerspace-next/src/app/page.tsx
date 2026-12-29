@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { AdSenseScript } from "@/components/ads/adsense-script";
 import { fetchHomeBlogs } from "@/lib/api/blogs";
 import { summarise } from "@/lib/blogs/summary";
-import { EDITORS_PICKS, FEATURED } from "@/lib/constants/editors-picks";
+import { BESIDE, EDITORS_PICKS, FEATURED } from "@/lib/constants/editors-picks";
 import { siteConfig } from "@/lib/constants/site";
 import type { Blog } from "@/types/blog";
 import { RecommendedSection } from "./_sections/recommended-section";
-import { CategoriesSection, FeaturedSection, HomeHero, LatestSection, PopularSection } from "./_sections/reader-home";
+import { CategoriesSection, FeaturedSection, LatestSection, Masthead, PicksSection, WriteSection, type Writer } from "./_sections/reader-home";
 
 // Rendered per request, from data that is cached for 5 minutes (REVALIDATE.CONTENT). A page
 // stored at build time would come back with old counts each time a new instance starts.
@@ -56,10 +56,13 @@ export default async function Home() {
   const fresh = (list: Blog[], n: number) => take(list.filter((b) => !shown.has(b.slug)).slice(0, n));
   const chosen = (list: typeof FEATURED) => list.map((p) => bySlug.get(p.slug)).filter((b): b is Blog => Boolean(b));
 
-  const featured = take(chosen(FEATURED));
-  if (!featured.length) fresh(blogs, 1).forEach((b) => featured.push(b)); // none of them is public: lead with the newest
+  // Another blog leads every day. The order is fixed, so all visitors of one day see the same page.
+  const leads = chosen(FEATURED);
+  const [first, ...others] = leads.map((_, i) => leads[(i + Math.floor(Date.now() / 86_400_000)) % leads.length]);
+  const featured = take([first, ...chosen(BESIDE), ...others].filter(Boolean).slice(0, 4));
+  if (!featured.length) fresh(blogs, 4).forEach((b) => featured.push(b)); // none of them is public: lead with the newest
   const picks = fresh(chosen(EDITORS_PICKS), 4);
-  const latest = fresh(blogs, 6);
+  const latest = fresh(blogs, 4);
   const popular = fresh([...blogs].filter((b) => b.blogViews).sort((a, b) => (b.blogViews ?? 0) - (a.blogViews ?? 0)), 5);
 
   const notes = new Map(FEATURED.map((p) => [p.slug, p.note]));
@@ -67,15 +70,19 @@ export default async function Home() {
   for (const b of blogs) if (b.category) counts.set(b.category, (counts.get(b.category) ?? 0) + 1);
   const categories = [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
 
+  const writers = new Map<string, Writer>();
+  for (const { authorDetails: a } of blogs) if (a?.userName) writers.set(a.userName, { handle: a.userName, name: a.fullName, count: (writers.get(a.userName)?.count ?? 0) + 1 });
+
   return (
     <main className="pb-14 sm:pb-20">
       {blogs.length > 0 && <AdSenseScript />}
-      <HomeHero />
-      <FeaturedSection blogs={featured.map((b) => summarise(b, { note: notes.get(b.slug), intro: 160 }))} />
+      <Masthead />
+      <FeaturedSection blogs={featured.map((b, i) => summarise(b, i ? {} : { note: notes.get(b.slug), intro: 160 }))} />
       <CategoriesSection categories={categories} />
-      <LatestSection blogs={latest.map((b) => summarise(b))} />
-      <PopularSection popular={popular.map((b) => summarise(b))} picks={picks.map((b) => summarise(b))} />
+      <LatestSection blogs={latest.map((b, i) => summarise(b, { intro: i < 2 ? 150 : 0 }))} popular={popular.map((b) => summarise(b))} />
+      <PicksSection picks={picks.map((b) => summarise(b))} />
       <RecommendedSection shown={[...shown]} />
+      <WriteSection writers={[...writers.values()].sort((a, b) => b.count - a.count).slice(0, 5)} />
     </main>
   );
 }

@@ -1,49 +1,65 @@
-import {
-  Atom, Braces, Briefcase, BookOpen, Camera, ChartLine, CloudUpload, Compass, Database, Dumbbell, Flame, GitBranch, GraduationCap, HeartHandshake, Leaf, Layers, MessagesSquare, Music,
-  Palette, PenLine, Server, Smartphone, Utensils, type LucideIcon,
-} from "lucide-react";
+// The cover of a blog: one drawing (public/brand/covers-2.svg) on one colour (.tint-* in globals.css).
+// Words of the title choose a drawing, then the category, so every subject gets a fitting one.
 
-// How a category looks: a colour, an icon and a picture. It works for any subject, also for
-// categories that nobody has written in yet. Colours are .tone-* in globals.css.
+export type Tint = "teal" | "sun" | "coral" | "sky" | "sage" | "sand" | "plum" | "ink";
+type Look = [words: RegExp, art: string, tint: Tint];
 
-export type Tone = "indigo" | "sky" | "teal" | "green" | "amber" | "coral" | "rose" | "violet";
-type Look = { tone: Tone; icon: LucideIcon; art: string };
-
-const RULES: [RegExp, Look][] = [
-  [/interview|career|job|hiring|resume/i, { tone: "coral", icon: Briefcase, art: "talk" }],
-  [/react|preact/i, { tone: "sky", icon: Atom, art: "window" }],
-  [/next\.?js|web|html|css|front/i, { tone: "violet", icon: Layers, art: "window" }],
-  [/node|express|back.?end|api|server/i, { tone: "green", icon: Server, art: "code" }],
-  [/mongo|sql|database|data(?! struct)/i, { tone: "teal", icon: Database, art: "data" }],
-  [/javascript|typescript|python|java|c\+\+|programming/i, { tone: "amber", icon: Braces, art: "code" }],
-  [/algorithm|structure|array|math/i, { tone: "indigo", icon: ChartLine, art: "bars" }],
-  [/firebase|cloud|aws|azure|devops|docker/i, { tone: "coral", icon: CloudUpload, art: "cloud" }],
-  [/\bgit/i, { tone: "rose", icon: GitBranch, art: "branch" }],
-  [/mobile|android|ios|app/i, { tone: "sky", icon: Smartphone, art: "window" }],
-  [/travel|place|adventure|trip/i, { tone: "teal", icon: Compass, art: "travel" }],
-  [/food|cook|recipe/i, { tone: "coral", icon: Utensils, art: "food" }],
-  [/health|fitness|yoga|sport/i, { tone: "green", icon: Dumbbell, art: "life" }],
-  [/family|parent|relation|life|personal|motivat/i, { tone: "rose", icon: HeartHandshake, art: "life" }],
-  [/educat|learn|study|book|litera|language/i, { tone: "indigo", icon: GraduationCap, art: "write" }],
-  [/nature|environment|garden|farm/i, { tone: "green", icon: Leaf, art: "life" }],
-  [/photo|film|movie/i, { tone: "violet", icon: Camera, art: "travel" }],
-  [/music/i, { tone: "rose", icon: Music, art: "life" }],
-  [/art|design|craft/i, { tone: "violet", icon: Palette, art: "write" }],
-  [/cultur|histor|religio|spirit/i, { tone: "amber", icon: Flame, art: "travel" }],
-  [/communit|social|opinion|news/i, { tone: "sky", icon: MessagesSquare, art: "talk" }],
-  [/story|fiction|poem|poetry/i, { tone: "violet", icon: BookOpen, art: "write" }],
+const TITLE: Look[] = [
+  [/form says|where did the record/i, "form", "sun"],
+  [/kadane|sliding window/i, "bars", "teal"],
+  [/interview experience/i, "interview", "coral"],
+  [/duplicate a tab|sessionstorage/i, "tabs", "sky"],
+  [/two github|wrong name on/i, "badges", "sand"],
+  [/event loop/i, "wheel", "plum"],
+  [/closure/i, "dolls", "sage"],
+  [/who called/i, "phone", "sky"],
+  [/hoisting/i, "crane", "sun"],
+  [/\barrays?\b/i, "train", "sage"],
+  [/keep a draft|browser storage/i, "shelf", "sand"],
+  [/debug/i, "bug", "sage"],
+  [/old api response|race condition/i, "planes", "sky"],
+  [/permission|\broles?\b/i, "doors", "coral"],
+  [/session after|login page/i, "ticket", "teal"],
+  [/memory/i, "tank", "sky"],
+  [/health check|heart/i, "heart", "coral"],
+  [/queue/i, "belt", "sand"],
+  [/\bindex(es)?\b/i, "drawers", "teal"],
+  [/abort|cancel/i, "scissors", "sage"],
+  [/comments? live|inside a post/i, "notes", "plum"],
+  [/eaddrinuse|\bports?\b/i, "plugs", "sun"],
+  [/cache/i, "fridge", "coral"],
+  [/deploy|launch/i, "balloon", "sky"],
+  [/retry|second order/i, "parcel", "sage"],
+  [/usestate|state surprise|with a click/i, "counter", "teal"],
+  [/errors get lost|leak/i, "pipes", "plum"],
+  [/presses back|browser back/i, "uturn", "sun"],
+  [/import and require|modules?\b/i, "puzzle", "sky"],
+  [/saniti[sz]e|formatting/i, "funnel", "ink"],
+  [/typing|re-?render/i, "keys", "sky"],
+  [/presigned|private .*download|password/i, "keytag", "ink"],
+  [/\bcors\b/i, "bridge", "sky"],
+  [/debounce|throttle/i, "metronome", "coral"],
+  [/invoice|twice/i, "receipts", "sage"],
+  [/pagination|rows\b/i, "books", "sun"],
+  [/canonical|inherit/i, "pagetree", "sand"],
+  [/scenarios|quiz|questions/i, "cards", "ink"],
 ];
-const OTHER: Look = { tone: "indigo", icon: PenLine, art: "write" };
 
-export const categoryLook = (category = ""): Look => RULES.find(([re]) => re.test(category))?.[1] ?? OTHER;
-
-// Many blogs share a category. Words of the title choose a closer picture, so a row does not look the same.
-const TITLE: [RegExp, string][] = [
-  [/kadane|sliding window|array|sort/i, "bars"], [/interview|scenario/i, "talk"], [/permission|login|session|private|presigned|secur|cors|sanitis/i, "lock"],
-  [/canonical|twice|second|duplicate|again|old .*response|retry/i, "twice"], [/event loop|back|refresh|closure|abort|re-render/i, "loop"],
-  [/load|memory|cpu|health|slow|throttle/i, "load"], [/index|pagination|record|mongodb|storage|cache|keep a draft/i, "data"],
-  [/github|git\b|commit/i, "branch"], [/deploy|port\b/i, "cloud"], [/react|screen|page|tab|form/i, "window"],
+const CATEGORY: [words: RegExp, art: string][] = [
+  [/interview|career|job|hiring|resume/i, "interview"],
+  [/travel|place|adventure|trip|nature/i, "mountains"],
+  [/food|cook|recipe/i, "bowl"],
+  [/health|fitness|yoga|sport|life|garden|farm|environment|family|parent/i, "plant"],
+  [/educat|learn|study|book|litera|language/i, "study"],
+  [/photo|film|movie/i, "camera"],
+  [/music|entertain/i, "vinyl"],
+  [/communit|social|opinion|news|relation|motivat/i, "chat"],
+  [/database|mongo|sql/i, "drawers"],
+  [/firebase|cloud|aws|azure|devops|docker/i, "balloon"],
+  [/algorithm|structure|math|financ|business/i, "bars"],
+  [/code|script|java|python|react|next|node|web|program|software|git|tech|api|c\+\+/i, "terminal"],
 ];
+const TINTS: Tint[] = ["teal", "sun", "coral", "sky", "sage", "sand", "plum", "ink"];
 
 function hash(s: string): number {
   let h = 7;
@@ -51,9 +67,9 @@ function hash(s: string): number {
   return h;
 }
 
-/** Stable for one blog: the same picture on every page and every visit. */
-export function coverLook(blog: { slug: string; title: string; category?: string }) {
-  const look = categoryLook(blog.category);
-  const art = look.art === "code" || look.art === "window" ? (TITLE.find(([re]) => re.test(blog.title))?.[1] ?? look.art) : look.art;
-  return { tone: look.tone, art, pattern: hash(blog.slug) % 4 };
+/** Stable for one blog: the same cover on every page and every visit. */
+export function coverLook(blog: { slug: string; title: string; category?: string }): { art: string; tint: Tint } {
+  const known = TITLE.find(([words]) => words.test(blog.title));
+  if (known) return { art: known[1], tint: known[2] };
+  return { art: CATEGORY.find(([words]) => words.test(blog.category ?? ""))?.[1] ?? "notebook", tint: TINTS[hash(blog.slug) % TINTS.length] };
 }

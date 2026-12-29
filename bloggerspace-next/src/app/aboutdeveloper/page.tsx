@@ -4,10 +4,6 @@ import Link from "@/components/ui/link";
 import { Mail, ExternalLink } from "lucide-react";
 import { GitHubIcon, LinkedInIcon, XIcon } from "@/components/icons/brand-icons";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { ScrollReveal } from "@/components/animated/scroll-reveal";
-import { FadeIn } from "@/components/animated/fade-in";
 import { siteConfig } from "@/lib/constants/site";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
@@ -52,114 +48,51 @@ const SOCIAL_LINKS = [
 
 export default function AboutDeveloperPage() {
   return (
-    <main>
-      {/* Hero */}
-      <section className="mx-auto max-w-4xl px-6 py-16 text-center sm:py-24">
-        <FadeIn>
-          <p className="mb-6 font-mono text-xs uppercase tracking-[0.25em] text-primary">
-            The developer
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <header className="grid items-center gap-6 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-10 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-16">
+        <ProtectedImage src="/brand/dev.jpeg" alt="Teekam Singh" width={288} height={288} className="aspect-square w-32 rounded-lg object-cover sm:w-full" priority />
+        <div>
+          <h1 className="font-serif text-[2.25rem] font-semibold leading-[1.08] tracking-[-0.022em] sm:text-5xl">{siteConfig.author.name}</h1>
+          <p className="mt-2 font-semibold text-primary">Full-stack developer. Runs BloggerSpace.</p>
+          <p className="mt-4 max-w-2xl text-pretty text-[1.0625rem] leading-7 text-muted-foreground">
+            I&apos;m a full-stack developer from India, and I like building products that are
+            fast, accessible, and useful. BloggerSpace started as a personal project to
+            learn the MERN stack. It has since grown into a full platform on Next.js.
           </p>
-        </FadeIn>
-
-        <FadeIn delay={0.05}>
-          <div className="mx-auto mb-6 size-24 overflow-hidden rounded-full ring-2 ring-primary/20 sm:size-28">
-            <ProtectedImage
-              src="/brand/dev.jpeg"
-              alt="Teekam Singh"
-              width={112}
-              height={112}
-              className="size-full object-cover"
-              priority
-            />
-          </div>
-        </FadeIn>
-
-        <FadeIn delay={0.1} duration={0.7}>
-          <h1 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
-            {siteConfig.author.name}
-          </h1>
-        </FadeIn>
-
-        <FadeIn delay={0.18}>
-          <p className="mt-2 text-sm font-medium text-primary">
-            Full-Stack Developer · MERN Stack
-          </p>
-        </FadeIn>
-
-        <FadeIn delay={0.25}>
-          <p className="mx-auto mt-5 max-w-xl text-balance text-base leading-7 text-muted-foreground sm:text-lg">
-            I&apos;m a full-stack developer from India, passionate about building products that are
-            fast, accessible, and genuinely useful. BloggerSpace started as a personal project to
-            learn the MERN stack — it has since grown into a full platform migration to Next.js.
-          </p>
-        </FadeIn>
-
-        <FadeIn delay={0.32}>
-          <Button asChild className="mt-8" variant="outline">
+          <Button asChild className="mt-6" variant="outline">
             <Link href={siteConfig.author.url} target="_blank" rel="noopener noreferrer" aria-label="Teekam Singh's portfolio">
               Personal website
               <ExternalLink className="size-3.5" />
             </Link>
           </Button>
-        </FadeIn>
+        </div>
+      </header>
+
+      <section className="mt-10 grid gap-4 border-t border-border pt-8 sm:mt-14 sm:pt-10 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-16">
+        <h2 className="font-serif text-2xl font-semibold tracking-[-0.015em]">Built with</h2>
+        <p className="font-serif text-xl leading-9 text-foreground/85 sm:text-2xl sm:leading-10">{TECH_STACK.join(", ")}.</p>
       </section>
 
-      <Separator />
-
-      {/* Tech stack */}
-      <section className="mx-auto max-w-4xl px-6 py-16 sm:py-20">
-        <ScrollReveal>
-          <h2 className="text-center font-serif text-3xl font-semibold tracking-tight">
-            Tech stack
-          </h2>
-          <p className="mx-auto mt-3 max-w-md text-center text-sm text-muted-foreground">
-            Technologies used to build and run BloggerSpace.
-          </p>
-        </ScrollReveal>
-
-        <ScrollReveal delay={0.1}>
-          <div className="mt-8 flex flex-wrap justify-center gap-2">
-            {TECH_STACK.map((tech) => (
-              <Badge key={tech} variant="secondary" className="px-3 py-1 text-sm">
-                {tech}
-              </Badge>
-            ))}
-          </div>
-        </ScrollReveal>
-      </section>
-
-      <Separator />
-
-      {/* Connect */}
-      <section className="mx-auto max-w-4xl px-6 py-16 text-center sm:py-20">
-        <ScrollReveal>
-          <h2 className="font-serif text-3xl font-semibold tracking-tight">Get in touch</h2>
-          <p className="mx-auto mt-3 max-w-sm text-sm text-muted-foreground">
-            Questions, feedback, or collaboration ideas — I&apos;m open to all of it.
-          </p>
-        </ScrollReveal>
-
-        <ScrollReveal delay={0.1}>
-          <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            {SOCIAL_LINKS.map(({ icon: Icon, label, href, handle }) => (
+      <section className="mt-10 grid gap-4 border-t border-border pt-8 sm:mt-14 sm:pt-10 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-16">
+        <h2 className="font-serif text-2xl font-semibold tracking-[-0.015em]">Get in touch</h2>
+        <ul className="grid gap-x-12 sm:grid-cols-2">
+          {SOCIAL_LINKS.map(({ icon: Icon, label, href, handle }) => (
+            <li key={label} className="border-b border-border">
               <Link
-                key={label}
                 href={href}
                 target={href.startsWith("mailto") ? undefined : "_blank"}
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3.5 text-left transition-colors hover:bg-muted"
+                className="group flex min-h-14 items-center gap-3 rounded py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Icon className="size-4" />
-                </span>
+                <Icon className="size-5 shrink-0 text-primary" />
                 <span className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">{label}</p>
-                  <p className="truncate text-xs text-muted-foreground">{handle}</p>
+                  <span className="block font-semibold underline-offset-4 group-hover:underline">{label}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{handle}</span>
                 </span>
               </Link>
-            ))}
-          </div>
-        </ScrollReveal>
+            </li>
+          ))}
+        </ul>
       </section>
     </main>
   );

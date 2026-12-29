@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Crimson_Pro } from "next/font/google";
+import { Geist_Mono, Instrument_Sans, Newsreader } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Providers } from "@/components/providers";
@@ -15,8 +15,8 @@ import { websiteJsonLd, organizationJsonLd, personJsonLd } from "@/lib/utils/jso
 import { ADSENSE_CLIENT_ID } from "@/lib/constants/adsense";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const uiFont = Instrument_Sans({
+  variable: "--font-ui",
   subsets: ["latin"],
   display: "swap",
 });
@@ -29,12 +29,11 @@ const geistMono = Geist_Mono({
   preload: false,
 });
 
-// Editorial serif — used for blog body, hero headlines, brand wordmark.
-const crimsonPro = Crimson_Pro({
-  variable: "--font-crimson-pro",
+// Headlines and the text of every blog.
+const textFont = Newsreader({
+  variable: "--font-text",
   subsets: ["latin"],
   display: "swap",
-  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -55,9 +54,9 @@ export const metadata: Metadata = {
   // No default canonical: every indexable page sets its own. A default of "/" here
   // told search engines that any page without one was a copy of the homepage.
   icons: {
-    icon: [{ url: "/brand/logo128x128.png", type: "image/png", sizes: "128x128" }],
-    shortcut: "/brand/logo128x128.png",
-    apple: { url: "/brand/logo128x128.png", sizes: "128x128" },
+    icon: [{ url: "/brand/logo128x128.png?v=2", type: "image/png", sizes: "128x128" }],
+    shortcut: "/brand/logo128x128.png?v=2",
+    apple: { url: "/brand/logo128x128.png?v=2", sizes: "128x128" },
   },
   // Note: og:image / twitter:image are supplied by the generated 1200×630 card
   // in app/opengraph-image.tsx (and per-blog cards), so no static image here.
@@ -91,8 +90,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf9f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0f" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1515" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -109,7 +108,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${crimsonPro.variable} h-full antialiased`}
+      className={`${uiFont.variable} ${geistMono.variable} ${textFont.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background font-sans text-foreground">
         <script

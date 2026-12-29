@@ -33,7 +33,7 @@ export default function OgImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "72px",
-          background: "linear-gradient(135deg, #0b0f19 0%, #1e1b4b 55%, #4f46e5 100%)",
+          background: "#0d2b2b",
           color: "#ffffff",
           fontFamily: "sans-serif",
         }}
@@ -49,7 +49,7 @@ export default function OgImage() {
                 width: "84px",
                 height: "84px",
                 borderRadius: "20px",
-                background: "#4f46e5",
+                background: "#0b6e6a",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -62,7 +62,7 @@ export default function OgImage() {
           )}
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontSize: "38px", fontWeight: 700 }}>BloggerSpace</span>
-            <span style={{ fontSize: "22px", color: "#c7d2fe" }}>by Teekam Singh</span>
+            <span style={{ fontSize: "22px", color: "#9fd6d1" }}>by Teekam Singh</span>
           </div>
         </div>
 
@@ -71,14 +71,14 @@ export default function OgImage() {
           <div style={{ fontSize: "64px", fontWeight: 800, lineHeight: 1.1, maxWidth: "1000px" }}>
             {siteConfig.tagline}
           </div>
-          <div style={{ fontSize: "28px", color: "#cbd5e1", lineHeight: 1.4, maxWidth: "980px" }}>
+          <div style={{ fontSize: "28px", color: "#cfe0dd", lineHeight: 1.4, maxWidth: "980px" }}>
             Share what you&apos;ve learned, where you&apos;ve been, or how you solved a problem. Write
             about any subject you know well.
           </div>
         </div>
 
         {/* Footer URL */}
-        <div style={{ display: "flex", alignItems: "center", fontSize: "27px", color: "#a5b4fc" }}>
+        <div style={{ display: "flex", alignItems: "center", fontSize: "27px", color: "#f3b440" }}>
           {siteConfig.url.replace(/^https?:\/\//, "")}
         </div>
       </div>

@@ -34,15 +34,7 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoading, logout } = useAuth();
-  const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -79,22 +71,17 @@ export function Navbar() {
   return (
     <header
       data-site-header
-      className={cn(
-        "sticky top-0 z-50 w-full transition-[background-color,border-color,box-shadow] duration-300",
-        scrolled
-          ? "border-b border-border bg-background/85 shadow-sm backdrop-blur-md"
-          : "border-b border-transparent bg-background/0",
-      )}
+      className="sticky top-0 z-50 w-full border-b border-border bg-background"
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-15 max-w-6xl items-center gap-2 px-4 sm:h-16 sm:px-6">
         {/* Logo */}
-        <Link href="/" aria-label="Go to BloggerSpace home">
+        <Link href="/" aria-label="Go to BloggerSpace home" className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Logo size={36} />
         </Link>
 
         {/* Desktop nav links */}
-        <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Primary">
-          {primaryNav.map((item) => {
+        <nav className="ml-8 hidden h-full items-stretch gap-6 lg:flex" aria-label="Primary">
+          {primaryNav.slice(1).map((item) => {
             const active = isActive(item.href);
             return (
               <Link
@@ -102,10 +89,8 @@ export function Navbar() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  "inline-flex items-center border-b-2 border-transparent pt-0.5 text-[0.9375rem] font-medium transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active && "border-primary text-primary",
                 )}
               >
                 {item.title}
@@ -115,7 +100,7 @@ export function Navbar() {
         </nav>
 
         {/* Right: theme + auth */}
-        <div className="flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
           <NavSearch />
           <ThemeMenu className="max-sm:hidden" />
 
@@ -126,7 +111,7 @@ export function Navbar() {
                 <>
                   {/* Write button only for regular users */}
                   {isRegularUser && (
-                    <Button asChild size="sm" className="ml-1 rounded-full text-sm">
+                    <Button asChild size="sm" className="ml-1 text-sm">
                       <Link href="/bloggerspace/newblog">
                         <Pencil className="size-3.5" />
                         {UI.write}
@@ -173,10 +158,10 @@ export function Navbar() {
                 </>
               ) : (
                 <>
-                  <Button asChild variant="ghost" size="sm" className="rounded-full text-sm">
+                  <Button asChild variant="ghost" size="sm" className="px-3 text-sm">
                     <Link href="/login">Sign In</Link>
                   </Button>
-                  <Button asChild size="sm" className="rounded-full text-sm">
+                  <Button asChild size="sm" className="text-sm">
                     <Link href="/signup">
                       <Pencil className="size-3.5" />
                       {UI.write}
@@ -187,10 +172,17 @@ export function Navbar() {
             </div>
           )}
 
+          {/* Phones: writing is one tap away, not hidden in the menu */}
+          {!isLoading && isRegularUser && (
+            <Button asChild size="sm" className="px-3 text-sm lg:hidden">
+              <Link href={user ? "/bloggerspace/newblog" : "/signup"} aria-label={UI.write}><Pencil className="size-3.5" />Write</Link>
+            </Button>
+          )}
+
           {/* Mobile hamburger */}
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
+              <Button variant="ghost" size="icon" className="-mr-2 lg:hidden" aria-label="Open menu">
                 <Menu className="size-5" />
               </Button>
             </SheetTrigger>
@@ -199,7 +191,7 @@ export function Navbar() {
               <SheetTitle className="sr-only">Navigation menu</SheetTitle>
 
               <div className="mb-2 mt-1">
-                <Logo size={24} />
+                <Logo size={32} />
               </div>
 
               <Separator />
@@ -228,7 +220,7 @@ export function Navbar() {
                         key={item.href}
                         href={item.href}
                         className={cn(
-                          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                          "flex items-center gap-3 rounded-lg min-h-11 px-3 py-2.5 text-[0.9375rem] font-medium transition-colors",
                           active
                             ? "bg-primary/10 text-primary"
                             : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -260,9 +252,6 @@ export function Navbar() {
               <div className="mt-auto flex flex-col gap-2 pt-4">
                 <Separator className="mb-1" />
                 <div className="mb-1 flex items-center justify-between px-3 text-sm font-medium text-muted-foreground">Theme<ThemeToggle /></div>
-                {user && isRegularUser && (
-                  <Button asChild className="w-full"><Link href="/bloggerspace/newblog"><Pencil className="size-3.5" />{UI.write}</Link></Button>
-                )}
                 {user ? (
                   <Button variant="outline" className="w-full" onClick={handleLogout}>
                     <LogOut className="size-4" />
@@ -276,12 +265,7 @@ export function Navbar() {
                         Sign In
                       </Link>
                     </Button>
-                    <Button asChild className="w-full">
-                      <Link href="/signup">
-                        <Pencil className="size-3.5" />
-                        {UI.write}
-                      </Link>
-                    </Button>
+                    <Button asChild className="w-full"><Link href="/signup">Create account</Link></Button>
                   </>
                 )}
               </div>

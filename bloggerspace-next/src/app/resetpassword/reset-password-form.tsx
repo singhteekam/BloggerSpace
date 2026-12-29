@@ -9,7 +9,7 @@ import { z } from "zod";
 import { Eye, EyeOff, Loader2, AlertTriangle } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Logo } from "@/components/brand/logo";
+import { AuthShell } from "@/components/layout/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,12 +62,9 @@ export function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <main className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-6 py-16">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 flex justify-center">
-            <Logo />
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-8 shadow-sm text-center">
+      <AuthShell>
+        <>
+          <div className="text-center">
             <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
               <AlertTriangle className="size-5" />
             </div>
@@ -79,21 +76,18 @@ export function ResetPasswordForm() {
               <Link href="/forgotpassword">Request new link</Link>
             </Button>
           </div>
-        </div>
-      </main>
+        </>
+      </AuthShell>
     );
   }
 
   return (
-    <main className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-6 py-16">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
-          <Logo />
-        </div>
+    <AuthShell>
+      <>
 
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
-          <h1 className="font-serif text-2xl font-semibold tracking-tight">Set new password</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div>
+          <h1 className="font-serif text-[2rem] font-semibold leading-tight tracking-[-0.02em]">Set new password</h1>
+          <p className="mt-1.5 text-[0.9375rem] leading-6 text-muted-foreground">
             Choose a strong password for your account.
           </p>
 
@@ -154,7 +148,7 @@ export function ResetPasswordForm() {
             </Button>
           </form>
         </div>
-      </div>
-    </main>
+      </>
+    </AuthShell>
   );
 }

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import Link from "@/components/ui/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Eye, Heart, Star, Loader2, Search, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Loader2, Search, X } from "lucide-react";
+import { BlogCover } from "@/components/blog/blog-cover";
+import { CategoryName, cardLink } from "@/components/blog/blog-card";
 import { Button } from "@/components/ui/button";
 import { useDebounce } from "@/hooks/use-debounce";
 import { fetchProfileBlogs, type PublicBlog, type ProfileBlogsResponse } from "@/lib/api/user";
@@ -57,13 +58,13 @@ export function ProfileBlogsList({
   return (
     <>
       {/* Search across all of this author's published blogs */}
-      <div className="relative mb-5">
+      <div className="relative mb-2 max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search this author's blogs…"
-          className="w-full rounded-lg border border-border bg-card pl-9 pr-9 py-2 text-sm outline-none focus:ring-2 focus:ring-ring focus:border-transparent placeholder:text-muted-foreground"
+          className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-9 py-2 text-sm outline-none focus:ring-2 focus:ring-ring focus:border-transparent placeholder:text-muted-foreground"
         />
         {search && (
           <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
@@ -74,7 +75,7 @@ export function ProfileBlogsList({
 
       {isLoading ? (
         <div className="space-y-3">
-          {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />)}
+          {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-lg bg-muted" />)}
         </div>
       ) : blogs.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -82,55 +83,25 @@ export function ProfileBlogsList({
         </p>
       ) : (
         <>
-          <div className="space-y-3">
+          <div>
             {blogs.map((blog, i) => (
-              <Link
-                key={`${blog._id}-${i}`}
-                href={`/blogs/${blog.slug}`}
-                className="group flex flex-col gap-1.5 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-muted/40"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <h3 className="font-medium leading-snug text-foreground group-hover:text-primary transition-colors line-clamp-2">
-                    {blog.title}
+              <article key={`${blog._id}-${i}`} className="group relative flex items-start gap-4 border-b border-border py-5 sm:gap-6">
+                <BlogCover blog={blog} className="aspect-square w-24 shrink-0 rounded-lg sm:aspect-[16/10] sm:w-44" />
+                <div className="min-w-0">
+                  {blog.category && <CategoryName name={blog.category} />}
+                  <h3 className="mt-0.5 line-clamp-3 text-pretty font-serif text-lg font-semibold leading-snug tracking-[-0.012em] sm:text-xl">
+                    <Link href={`/blogs/${blog.slug}`} className={cardLink}>{blog.title}</Link>
                   </h3>
-                  {blog.category && (
-                    <Badge variant="secondary" className="shrink-0 text-xs">
-                      {blog.category}
-                    </Badge>
-                  )}
+                  <p className="mt-1.5 text-[0.8125rem] leading-5 text-muted-foreground">
+                    {[
+                      blog.lastUpdatedAt && formatDate(blog.lastUpdatedAt),
+                      (blog.blogViews ?? 0) > 0 && `${blog.blogViews.toLocaleString()} ${blog.blogViews === 1 ? "view" : "views"}`,
+                      (blog.blogLikes?.length ?? 0) > 0 && `${blog.blogLikes.length} ${blog.blogLikes.length === 1 ? "like" : "likes"}`,
+                      (blog.blogScore ?? 0) > 0 && `Score ${blog.blogScore}`,
+                    ].filter(Boolean).join(" · ")}
+                  </p>
                 </div>
-
-                {blog.tags?.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {blog.tags.slice(0, 4).map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Eye className="size-3" />
-                    {(blog.blogViews ?? 0).toLocaleString()} views
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Heart className="size-3" />
-                    {(blog.blogLikes?.length ?? 0).toLocaleString()} likes
-                  </span>
-                  {(blog.blogScore ?? 0) > 0 && (
-                    <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                      <Star className="size-3 fill-current" />
-                      {blog.blogScore}
-                    </span>
-                  )}
-                  {blog.lastUpdatedAt && <span>{formatDate(blog.lastUpdatedAt)}</span>}
-                </div>
-              </Link>
+              </article>
             ))}
           </div>
 

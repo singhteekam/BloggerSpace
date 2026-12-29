@@ -1,12 +1,16 @@
+import { coverLook, type Tint } from "@/lib/blogs/look";
 import { cn } from "@/lib/utils/cn";
-import { coverLook } from "@/lib/blogs/look";
 
-/** Our own drawing for a blog without a photo. One small file (public/brand/covers.svg) holds all of them. */
-export function BlogCover({ blog, className }: { blog: { slug: string; title: string; category?: string }; className?: string }) {
-  const { tone, art, pattern } = coverLook(blog);
+/** A drawing from the one file that holds them all (public/brand/covers-2.svg). `whole`: never cropped; the colour fills the rest. */
+export function Art({ art, tint, whole = false, className }: { art: string; tint: Tint; whole?: boolean; className?: string }) {
   return (
-    <div aria-hidden="true" className={cn("cover", `tone-${tone}`, `cover-${pattern}`, className)}>
-      <svg viewBox="0 0 160 100" className="cover-art"><use href={`/brand/covers.svg#${art}`} /></svg>
+    <div aria-hidden="true" className={cn("cover", `tint-${tint}`, className)}>
+      <svg viewBox="0 0 320 200" preserveAspectRatio={whole ? "xMidYMax meet" : "xMidYMid slice"}><use href={`/brand/covers-2.svg#${art}`} /></svg>
     </div>
   );
+}
+
+/** Our own drawing for a blog without a photo. */
+export function BlogCover({ blog, whole, className }: { blog: { slug: string; title: string; category?: string }; whole?: boolean; className?: string }) {
+  return <Art {...coverLook(blog)} whole={whole} className={className} />;
 }

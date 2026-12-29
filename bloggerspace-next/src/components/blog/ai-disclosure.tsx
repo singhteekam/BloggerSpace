@@ -11,7 +11,7 @@ const TEXT: Record<ContentOrigin, string> = {
 export function AiDisclosure({ origin }: { origin?: ContentOrigin }) {
   if (!origin || !TEXT[origin]) return null;
   return (
-    <p className="mt-10 flex items-start gap-2 text-sm text-muted-foreground">
+    <p className="mt-9 flex items-start gap-2 text-sm text-muted-foreground">
       <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>
         {TEXT[origin]}{" "}
