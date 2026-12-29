@@ -1,6 +1,8 @@
 // Runs a JavaScript console example in the reader's own browser: an iframe without any access to
 // this site (no cookies, no storage, no network) starts a Worker that is thrown away after at most
 // two seconds. Text goes in, text comes out. Nothing is sent to a server.
+// The two seconds start when the code starts: on a slow or busy device the browser can need several
+// seconds just to open the frame and the Worker, so starting up has its own, longer limits.
 
 const frameHTML = `<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-bsrunner'; worker-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -23,9 +25,14 @@ addEventListener('message', function start(event) {
     const script = new Blob([event.data.prefix,event.data.source,event.data.suffix], { type:'text/javascript' });
     url = URL.createObjectURL(script);
     worker = new Worker(url);
-    worker.onmessage = e => finish(e.data);
+    worker.onmessage = e => {
+      if (e.data !== 1) return finish(e.data);
+      worker.onmessage = answer => finish(answer.data); // Only the first signal counts.
+      clearTimeout(timer);
+      timer = setTimeout(() => finish('Stopped after 2 seconds.'),2000);
+    };
     worker.onerror = e => { e.preventDefault(); finish(e.message || 'JavaScript error. Check the syntax.'); };
-    timer = setTimeout(() => finish('Stopped after 2 seconds.'),2000);
+    timer = setTimeout(() => finish('This device was too busy to start the example. Try again.'),8000);
     port.onmessage = () => finish('Stopped.');
   } catch { finish('Isolated execution unavailable in this browser.'); }
 });
@@ -89,6 +96,7 @@ const prefix = String.raw`
     try { Object.defineProperty(self,name,{value:undefined,configurable:false,writable:false}); } catch {}
   }
   const console = Object.freeze({log:write,info:write,warn:write,error:write,debug:write,table:write});
+  report(1); // The code starts now.
   (async function example() {
 `;
 const suffix = String.raw`
@@ -101,7 +109,11 @@ export function runJS(source: string, signal?: AbortSignal): Promise<string> {
   if (signal?.aborted) return Promise.resolve("Stopped.");
   return new Promise((resolve) => {
     const frame = document.createElement("iframe");
-    frame.hidden = true;
+    // One invisible pixel, not `hidden`: Chrome runs a hidden frame at background priority, and on a
+    // busy device its Worker then needs 15 seconds to start instead of half a second.
+    frame.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none";
+    frame.tabIndex = -1;
+    frame.setAttribute("aria-hidden", "true");
     frame.title = "Isolated example";
     frame.setAttribute("sandbox", "allow-scripts");
     frame.referrerPolicy = "no-referrer";
@@ -117,10 +129,16 @@ export function runJS(source: string, signal?: AbortSignal): Promise<string> {
       resolve(message);
     };
     const stop = () => { port1.postMessage("stop"); finish("Stopped."); };
-    const timer = setTimeout(() => finish("Stopped. The isolated runner did not respond."), 3500);
+    const silent = () => finish("The example could not start. Try again.");
+    let timer = setTimeout(silent, 10000);
     signal?.addEventListener("abort", stop, { once: true });
     port1.onmessage = (event) => finish(String(event.data));
-    frame.onload = () => { if (!ended) frame.contentWindow?.postMessage({ prefix, source, suffix }, "*", [port2]); };
+    frame.onload = () => {
+      if (ended) return;
+      clearTimeout(timer);
+      timer = setTimeout(silent, 11000); // Longer than both limits inside the frame together.
+      frame.contentWindow?.postMessage({ prefix, source, suffix }, "*", [port2]);
+    };
     frame.srcdoc = frameHTML;
     document.body.append(frame);
   });
