@@ -54,7 +54,7 @@ const {
 } = require("../controllers/userscontroller");
 
 const authenticate = require("../middlewares/authenticate");
-const { otpLimiter, authLimiter } = require("../middlewares/rateLimit");
+const { otpLimiter, authLimiter, burstLimit } = require("../middlewares/rateLimit");
 const multer = require("multer");
 const { checkUserName } = require("../utils/checkUsername");
 const { discardBlogFromDB } = require("../utils/discardBlog");
@@ -260,7 +260,7 @@ router.post("/contactus", authLimiter, contactUs);
 
 // Visitors
 router.get("/visitors", getVisitorCount);
-router.post("/addvisitor",incrementVisitCount);
+router.post("/addvisitor", burstLimit(), incrementVisitCount);
 
 router.post("/fileupload", authenticate, fileUpload);
 // router.post("/fileupload", upload.single("file"), fileUpload);

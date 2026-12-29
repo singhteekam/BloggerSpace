@@ -51,6 +51,11 @@ const nextConfig: NextConfig = {
       ...["/brand/:path*", "/users/:path*"].map((source) => ({ source, headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] })),
       // The same page for everybody. One minute is short enough that an archived article is gone quickly.
       { source: "/", headers: [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=60" }] },
+      // Sharing pictures (about 100 KB each) and the sitemap, which crawlers fetch again and again.
+      // The card of one blog and the sitemap follow the 5-minute window of the blogs themselves.
+      { source: "/opengraph-image", headers: [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400" }] },
+      { source: "/blogs/:slug/opengraph-image", headers: [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=300" }] },
+      { source: "/sitemap.xml", headers: [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=300" }] },
     ];
   },
 };

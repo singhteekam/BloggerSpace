@@ -263,8 +263,12 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | POST | `/api/blogs/bloglikes/:id` · `/:id/like` | blogLikes / toggleBlogLike | 🔑 |
 | GET | `/api/blogs/:id/likecheck` | getBlogLikeStatus | 🌐 |
 | POST | `/api/blogs/blogcommentlike/:id` | blogCommentLikes | 🔑 |
-| PATCH | `/api/blogs/updateblogviews` | addBlogViewsCounter | 🌐 |
+| PATCH | `/api/blogs/updateblogviews` | addBlogViewsCounter (one `$inc`; 60 a minute per address) | 🌐 |
 | POST | `/api/blogs/downloadblog` | downloadBlog | 🌐 |
+
+Lists never carry `comments`. `?view=card` on `allblogs`, `fetchallblogs`, `allblogs/category` and
+`adminpublished` also leaves out `content`: use it wherever only cards are drawn. All backend answers
+are gzip-compressed.
 
 ### 6.3 `/api/reviewer/` — `routes/Reviewer/reviewerRoute.js`
 
@@ -550,6 +554,15 @@ Visitor tracking (`POST /api/analytics/track`) hits the **backend** (Firebase + 
 **not** Vercel — it does not affect ISR Writes or Origin Transfer. It has an admin master
 switch: `AdminConfig.analyticsEnabled` (Settings → Analytics tab). `GET /api/analytics/config`
 exposes the flag so the frontend skips tracking when off; the backend also guards within ~30s.
+
+### 8.6 Keeping hosting bytes low
+- Every first visit pays for what the root layout imports. Keep libraries such as `zod` or `motion`
+  out of `src/lib/env.ts`, `app/template.tsx` and the providers.
+- `opengraph-image` and `sitemap.xml` carry `s-maxage` headers (`next.config.ts`), so the App Hosting
+  CDN answers repeat crawler fetches.
+- `src/proxy.ts` answers scanner addresses (`/wp-*`, `*.php`, `/.env`, `/config.js` …) with a
+  few-byte 404.
+- App Hosting does not resize images: files in `public/` are sent as they are, so save them small.
 
 ---
 

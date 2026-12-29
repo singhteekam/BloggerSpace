@@ -246,7 +246,9 @@ JWT auth middleware** (`authenticate`/`adminMiddleware`/`reviewerMiddleware`) on
   (user + admin + reviewer login, signup, OTP send/verify, password reset). `otpLimiter` = 6 / 15 min
   per IP (email senders), `authLimiter` = 30 / 15 min. **Fails open** if Mongo errors (never locks
   out real users). Each request is one atomic update; keep it that way (no read-then-write).
-  `CLIENT_IP_FROM_RIGHT` selects the `X-Forwarded-For` entry written by the hosting front end. **Public content/read endpoints are NOT limited** — bots, crawlers & SSR read
+  `CLIENT_IP_FROM_RIGHT` selects the `X-Forwarded-For` entry written by the hosting front end. `burstLimit` (in memory,
+  per instance, 60 a minute) guards the public view and visit counters against loops without a database write; never
+  use it for sign-in or email. The API function has `maxInstances: 10`. **Public content/read endpoints are NOT limited** — bots, crawlers & SSR read
   freely. Requires `app.set("trust proxy", true)` so the real client IP is seen.
 - **NoSQL-injection sanitiser** — strips `$`/`.` keys from request bodies & queries (blocks operator
   injection like `{"email":{"$ne":null}}`). Dependency-free, runs before all routes.

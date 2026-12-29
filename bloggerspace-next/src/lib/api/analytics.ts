@@ -122,7 +122,9 @@ export const DELETE_RETENTION_OPTIONS = [7, 15, 30, 60, 90] as const;
 
 export const analyticsApi = {
   track: (page: string, referrer = "", visitorId = "") =>
-    api.post<{ ok: boolean; disabled?: boolean }>("/api/analytics/track", { page, referrer, visitorId }),
+    // Sent as form fields: for a visitor who is not signed in, the browser then needs one
+    // request instead of two (no permission check before it).
+    api.post<{ ok: boolean; disabled?: boolean }>("/api/analytics/track", new URLSearchParams({ page, referrer, visitorId })),
 
   getStats: (userId: string) =>
     api.get<AnalyticsData>("/api/analytics/stats", {

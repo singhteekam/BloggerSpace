@@ -30,8 +30,22 @@ function shouldNoindex(pathname: string): boolean {
   return NOINDEX_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+// Addresses that only scanners and an old copy of the site still ask for. They get a few bytes
+// instead of a whole rendered "page not found". Everybody gets the same answer.
+const PROBE = /^\/(?:config\.(?:js|json)$|wp-|wordpress\/|cgi-bin\/|\.git|\.env|_vercel\/|api\/users\/visitors$)/i;
+const PROBE_FILE = /\.(?:php|asp|aspx|env|ini|sql|bak)$/i;
+// Sections whose addresses are made from members' words, so a file-like ending proves nothing.
+const HAS_SLUGS = /^\/(?:blogs|community|user|search)\//;
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (PROBE.test(pathname) || (PROBE_FILE.test(pathname) && !HAS_SLUGS.test(pathname))) {
+    return new NextResponse("Not found", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+    });
+  }
   const inMaintenance = isMaintenanceMode();
 
   // Decide the response (maintenance routing) first, then tag noindex routes.

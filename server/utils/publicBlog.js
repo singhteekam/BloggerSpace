@@ -79,6 +79,10 @@ const PUBLIC_BLOG_FIELDS = [
   "contentOrigin", // drives the AI disclosure on the article page
 ];
 
+// What a list reads from the database. No list shows comments. "?view=card" is for screens that
+// only draw cards: the packed text of every blog is then left out as well.
+const listFields = (query = {}) => (query.view === "card" ? "-comments -content" : "-comments");
+
 // Keys absent from the source (because of a `.select()`) stay absent here.
 // Editorial data — reviewers, feedback, reports, gems, archive notes — is never copied.
 function toPublicBlog(blog) {
@@ -104,6 +108,7 @@ module.exports = {
   STAFF_AUTHOR_SELECT,
   publicFilter,
   parsePaging,
+  listFields,
   pictureUrl,
   toPublicAuthor,
   toPublicBlog,

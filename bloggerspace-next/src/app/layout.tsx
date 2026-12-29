@@ -25,6 +25,8 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
   display: "swap",
+  // Only code blocks use it: fetched when a page really shows code, not on every first visit.
+  preload: false,
 });
 
 // Editorial serif — used for blog body, hero headlines, brand wordmark.

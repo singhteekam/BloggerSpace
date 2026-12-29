@@ -741,3 +741,13 @@ a img, button img, [role="button"] img {
   .hero-art { --paper: #ffffff; --edge: #d8d5f3; --deep: #312e81; --main: #4f46e5; --soft: #c7d2fe; --warm: #f59e0b; --blush: #fb8a6b; --leaf: #2f9e78; }
   .dark .hero-art { --paper: #efedf8; --edge: #b9b5e3; --deep: #1e1b4b; --main: #818cf8; --soft: #4a4a92; --warm: #fbbf24; --blush: #fb9a80; --leaf: #4fc79c; }
 }
+
+/* Fade between pages (app/template.tsx). No fill after the end, so the wrapper is left without a
+   transform and sticky or fixed parts inside it behave as usual. */
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(8px); }
+}
+.page-enter { animation: page-enter 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .page-enter { animation: none; }
+}

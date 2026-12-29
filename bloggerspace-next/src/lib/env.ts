@@ -1,24 +1,34 @@
-import { z } from "zod";
+// Checked by hand on purpose. This file is part of every page, and a validation library here
+// added about 60 KB of script to each first visit.
 
-const clientSchema = z.object({
-  NEXT_PUBLIC_BACKEND_URL: z.string().url(),
-  NEXT_PUBLIC_FRONTEND_URL: z.string().url(),
-  NEXT_PUBLIC_SITE_ENV: z.enum(["development", "staging", "production"]).default("development"),
-  NEXT_PUBLIC_SENTRY_DSN: z.string().optional(),
-});
-
-const raw = {
-  NEXT_PUBLIC_BACKEND_URL: process.env.NEXT_PUBLIC_BACKEND_URL,
-  NEXT_PUBLIC_FRONTEND_URL: process.env.NEXT_PUBLIC_FRONTEND_URL,
-  NEXT_PUBLIC_SITE_ENV: process.env.NEXT_PUBLIC_SITE_ENV,
-  NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+const isUrl = (v: string | undefined): v is string => {
+  try {
+    return Boolean(v && new URL(v));
+  } catch {
+    return false;
+  }
 };
 
-const parsed = clientSchema.safeParse(raw);
+const SITE_ENVS = ["development", "staging", "production"] as const;
 
-if (!parsed.success) {
-  console.error("Invalid env vars:", parsed.error.flatten().fieldErrors);
+const backend = process.env.NEXT_PUBLIC_BACKEND_URL;
+const frontend = process.env.NEXT_PUBLIC_FRONTEND_URL;
+const siteEnv = (process.env.NEXT_PUBLIC_SITE_ENV ?? "development") as (typeof SITE_ENVS)[number];
+
+const invalid = [
+  !isUrl(backend) && "NEXT_PUBLIC_BACKEND_URL",
+  !isUrl(frontend) && "NEXT_PUBLIC_FRONTEND_URL",
+  !SITE_ENVS.includes(siteEnv) && "NEXT_PUBLIC_SITE_ENV",
+].filter(Boolean);
+
+if (invalid.length) {
+  console.error("Invalid env vars:", invalid.join(", "));
   throw new Error("Invalid environment variables. See errors above.");
 }
 
-export const env = parsed.data;
+export const env = {
+  NEXT_PUBLIC_BACKEND_URL: backend as string,
+  NEXT_PUBLIC_FRONTEND_URL: frontend as string,
+  NEXT_PUBLIC_SITE_ENV: siteEnv,
+  NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+};

@@ -99,7 +99,7 @@ const searchBlogs = tool({
   }),
   execute: async ({ query, limit }) => {
     const params = new URLSearchParams({ search: query, limit: String(limit) });
-    const data = await fetchJson(`${BACKEND_URL}/api/blogs/fetchallblogs?${params}`);
+    const data = await fetchJson(`${BACKEND_URL}/api/blogs/fetchallblogs?${params}&view=card`);
     const blogs = unwrapBlogs(data).map(formatBlog).filter(Boolean).slice(0, limit) as FormattedBlog[];
     return {
       query,
@@ -117,7 +117,7 @@ const getRecentBlogs = tool({
     limit: z.number().int().min(1).max(8).default(5),
   }),
   execute: async ({ limit }) => {
-    const data = await fetchJson(`${BACKEND_URL}/api/blogs/allblogs?page=1&limit=${limit}`);
+    const data = await fetchJson(`${BACKEND_URL}/api/blogs/allblogs?page=1&limit=${limit}&view=card`);
     const blogs = unwrapBlogs(data).map(formatBlog).filter(Boolean).slice(0, limit) as FormattedBlog[];
     return { count: blogs.length, blogs };
   },
@@ -150,7 +150,7 @@ const getBlogsByCategory = tool({
       page: "1",
       limit: String(limit),
     });
-    const data = await fetchJson(`${BACKEND_URL}/api/blogs/fetchallblogs?${params}`);
+    const data = await fetchJson(`${BACKEND_URL}/api/blogs/fetchallblogs?${params}&view=card`);
     const blogs = unwrapBlogs(data).map(formatBlog).filter(Boolean).slice(0, limit) as FormattedBlog[];
     return { category, count: blogs.length, blogs };
   },
@@ -170,7 +170,7 @@ const getBlogsByTag = tool({
       page: "1",
       limit: String(limit),
     });
-    const data = await fetchJson(`${BACKEND_URL}/api/blogs/fetchallblogs?${params}`);
+    const data = await fetchJson(`${BACKEND_URL}/api/blogs/fetchallblogs?${params}&view=card`);
     const blogs = unwrapBlogs(data).map(formatBlog).filter(Boolean).slice(0, limit) as FormattedBlog[];
     return { tag, count: blogs.length, blogs };
   },

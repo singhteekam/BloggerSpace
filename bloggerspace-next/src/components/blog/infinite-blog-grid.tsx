@@ -95,5 +95,5 @@ export function InfiniteBlogGrid({
 // ─── Pre-built URL factories ──────────────────────────────────────────────────
 
 export function adminPublishedUrl(page: number) {
-  return `${BASE}/api/blogs/adminpublished?page=${page}&limit=${LIMIT}`;
+  return `${BASE}/api/blogs/adminpublished?page=${page}&limit=${LIMIT}&view=card`;
 }

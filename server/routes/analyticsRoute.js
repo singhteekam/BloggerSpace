@@ -12,9 +12,10 @@ const {
   deleteVisitor,
 } = require("../controllers/analyticsController");
 const adminMiddleware = require("../middlewares/adminMiddleware");
+const { burstLimit } = require("../middlewares/rateLimit");
 
 // Public — frontend calls this on each page load
-router.post("/track", trackVisit);
+router.post("/track", burstLimit(), trackVisit);
 // Public — frontend reads this to skip tracking entirely when analytics is off
 router.get("/config", getAnalyticsConfig);
 

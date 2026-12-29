@@ -24,6 +24,9 @@ app.use(
   })
 );
 
+// Text answers are sent compressed: blog lists and blog pages shrink by about half.
+app.use(require("compression")());
+
 // const functions = require("firebase-functions");
 
 const { onRequest } = require("firebase-functions/v2/https");
@@ -322,7 +325,8 @@ if (require.main === module) {
 // endpoints (full article content is decompressed in-memory) and gen2 functions
 // run many requests concurrently per instance — 256 MiB was being exceeded under
 // load, crashing the instance and 503-ing in-flight requests.
-exports.bloggerspacebackend2 = onRequest({ memory: "512MiB" }, app);
+// maxInstances caps what a flood can cost. One instance already answers 80 requests at a time.
+exports.bloggerspacebackend2 = onRequest({ memory: "512MiB", maxInstances: 10 }, app);
 // exports.bloggerspacebackend = functions.https.onRequest(app);
 
 // ── Scheduled trending-blog digest (FCM) ──────────────────────────────────────

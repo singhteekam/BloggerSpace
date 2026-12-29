@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const authenticate = require("../middlewares/authenticate");
-const { submissionLimiter } = require("../middlewares/rateLimit");
+const { submissionLimiter, burstLimit } = require("../middlewares/rateLimit");
 
 const {
   viewBlogRoute,
@@ -128,7 +128,7 @@ router.get("/:id/likecheck", getBlogLikeStatus);
 
 router.post("/blogcommentlike/:id", authenticate, blogCommentLikes);
 
-router.patch("/updateblogviews", addBlogViewsCounter);
+router.patch("/updateblogviews", burstLimit(), addBlogViewsCounter);
 
 router.post("/downloadblog", downloadBlog);
 

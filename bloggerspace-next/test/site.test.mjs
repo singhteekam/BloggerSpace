@@ -240,3 +240,20 @@ test("no traced file comes from public/", () => {
     assert.deepEqual(files.filter((x) => /(^|\/)public\//.test(x) && !x.includes("node_modules")), [], String(f));
   }
 });
+
+test("scanner addresses get a short 404, and real pages are not caught", async () => {
+  for (const path of ["/config.js", "/config.json", "/wp-login.php", "/.env", "/api/users/visitors", "/index.php", "/_vercel/insights/script.js"]) {
+    const res = await get(path);
+    assert.equal(res.status, 404, path);
+    assert.equal(await res.text(), "Not found", path);
+  }
+  for (const path of ["/", "/blogs/published-1", "/ads.txt", "/robots.txt", "/sitemap.xml", "/about"]) assert.equal(await status(path), 200, path);
+});
+
+test("sharing pictures and the sitemap may be kept by the CDN", async () => {
+  for (const [path, seconds] of [["/opengraph-image", 86400], ["/blogs/published-1/opengraph-image", 300], ["/sitemap.xml", 300]]) {
+    const res = await get(path);
+    assert.equal(res.status, 200, path);
+    assert.match(res.headers.get("cache-control"), new RegExp(`s-maxage=${seconds}`), path);
+  }
+});

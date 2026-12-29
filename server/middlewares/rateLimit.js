@@ -82,6 +82,32 @@ function rateLimit({ windowMs, max, name = "rl", message, by = clientIp } = {}) 
   };
 }
 
+/**
+ * A guard against loops and floods on small public writes (view and visit counters). It counts in
+ * the memory of one instance, so it costs no database write. That is weaker than rateLimit():
+ * never use it in front of sign-in, codes or anything that sends an email.
+ */
+function burstLimit({ windowMs = 60_000, max = 60, by = clientIp } = {}) {
+  const seen = new Map();
+  let resetAt = 0;
+  return (req, res, next) => {
+    const now = Date.now();
+    if (now >= resetAt) {
+      seen.clear();
+      resetAt = now + windowMs;
+    }
+    const key = by(req);
+    const count = (seen.get(key) || 0) + 1;
+    if (count > max) {
+      res.set("Retry-After", String(Math.ceil((resetAt - now) / 1000)));
+      return res.status(429).json({ error: "Too many requests." });
+    }
+    // A flood of made-up addresses must not grow the memory without end.
+    if (seen.size < 10_000 || seen.has(key)) seen.set(key, count);
+    return next();
+  };
+}
+
 // Ready-made limiters (15-minute windows).
 // OTP/email senders are tighter (each call sends an email = abuse + cost vector).
 const otpLimiter = rateLimit({
@@ -106,4 +132,4 @@ const submissionLimiter = rateLimit({
   message: "You are posting very fast. Please wait a few minutes and try again.",
 });
 
-module.exports = { rateLimit, clientIp, otpLimiter, authLimiter, submissionLimiter };
+module.exports = { rateLimit, burstLimit, clientIp, otpLimiter, authLimiter, submissionLimiter };

@@ -10,6 +10,7 @@ const {
   STAFF_AUTHOR_SELECT,
   publicFilter,
   parsePaging,
+  listFields,
   toPublicBlog,
   toPublicBlogs,
   pictureUrl,
@@ -172,6 +173,7 @@ exports.fetchAllBlogs = async (req, res) => {
   try {
     const [blogs, total] = await Promise.all([
       Blog.find({ status: { $in: PUBLIC_STATUSES } })
+        .select(listFields(req.query))
         .skip(skip)
         .limit(limit)
         .sort({ lastUpdatedAt: -1 })
@@ -229,11 +231,11 @@ exports.fetchAllBlogsFromDB = async (req, res) => {
     // run find and count in parallel
     const [blogs, totalCount] = await Promise.all([
       Blog.find(match)
+        .select(listFields(req.query))
         .sort({ lastUpdatedAt: -1 })
         .skip(skip)
         .limit(limit)
         .populate("authorDetails", PUBLIC_AUTHOR_SELECT)
-        // do NOT populate comments/likes here (heavy)
         .lean()
         .exec(),
       Blog.countDocuments(match),
@@ -320,7 +322,7 @@ exports.getRecommendedBlogs = async (req, res) => {
     const userId = req.query.userId;
     const LIMIT = 6;
     const PUBLISHED = { status: { $in: PUBLIC_STATUSES } };
-    const SELECT = "title slug category tags content status blogViews blogLikes comments createdAt lastUpdatedAt blogScore authorDetails";
+    const SELECT = "title slug category tags status blogViews blogLikes createdAt lastUpdatedAt blogScore authorDetails";
 
     const trending = async () =>
       toPublicBlogs(
@@ -488,6 +490,7 @@ exports.fetchBlogsByCategory = async (req, res) => {
 
   try {
     const blogs = await Blog.find({ category, status: { $in: PUBLIC_STATUSES } })
+      .select(listFields(req.query))
       .skip(skip)
       .limit(limit)
       .sort({ lastUpdatedAt: -1 })
@@ -515,15 +518,17 @@ exports.fetchBlogsByCategory = async (req, res) => {
 
 exports.addBlogViewsCounter = async (req, res) => {
   try {
-    const blog = await Blog.findOne({
-      slug: req.body.blogSlug,
-      status: { $in: PUBLIC_STATUSES },
-    });
+    // One atomic step: the blog's text is neither read nor written for a view.
+    const slug = req.body.blogSlug;
+    const blog = typeof slug === "string" && slug
+      ? await Blog.findOneAndUpdate(
+          { slug, status: { $in: PUBLIC_STATUSES } },
+          { $inc: { blogViews: 1 } },
+          { new: true, projection: { blogViews: 1 } },
+        ).lean()
+      : null;
     if (!blog) return res.status(404).json({ error: "blog not found" });
 
-    blog.blogViews++;
-    // console.log("BlogViews: " + blog.blogViews);
-    await blog.save();
     res.json({ totalViews: blog.blogViews });
   } catch (error) {
     console.error("Error fetching blogs:", error);
@@ -1442,6 +1447,7 @@ exports.fetchAdminPublishedBlogs = async (req, res) => {
   try {
     const [blogs, total] = await Promise.all([
       Blog.find({ status: "ADMIN_PUBLISHED" })
+        .select(listFields(req.query))
         .skip(skip)
         .limit(limit)
         .sort({ lastUpdatedAt: -1 })

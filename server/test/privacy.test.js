@@ -98,3 +98,38 @@ test("related blogs: never the same one twice, never the blog itself", async () 
   assert.equal(new Set(slugs).size, 4, slugs.join());
   assert.ok(!slugs.includes("live-post"));
 });
+
+test("lists carry no comments, and a card list no text either", async () => {
+  for (const url of ["/api/blogs/allblogs", "/api/blogs/fetchallblogs", "/api/blogs/allblogs/category/JavaScript", "/api/blogs/adminpublished", "/api/blogs/recommended"]) {
+    const { json } = await api.call("GET", url);
+    assert.ok(json.blogs.length, url);
+    assert.ok(json.blogs.every((b) => b.comments === undefined && b.slug && b.title), url);
+    const card = await api.call("GET", `${url}?view=card`);
+    assert.ok(card.json.blogs.every((b) => b.content === undefined && b.slug && b.title && b.authorDetails !== undefined), url);
+  }
+  // The site still reads the text from the full list, for reading time and the first sentences.
+  const { json } = await api.call("GET", "/api/blogs/allblogs");
+  assert.ok(json.blogs.every((b) => typeof b.content === "string"));
+});
+
+test("one view adds one to the counter, and only to a public blog", async () => {
+  const before = live.blogViews ?? 0;
+  const res = await api.call("PATCH", "/api/blogs/updateblogviews", { body: { blogSlug: "live-post" } });
+  assert.equal(res.status, 200);
+  assert.equal(res.json.totalViews, before + 1);
+  for (const body of [{ blogSlug: "hidden-draft" }, { blogSlug: "nothing-here" }, {}]) {
+    assert.equal((await api.call("PATCH", "/api/blogs/updateblogviews", { body })).status, 404, JSON.stringify(body));
+  }
+});
+
+test("the burst guard stops a flood from one address and nobody else", () => {
+  const { burstLimit } = require("../middlewares/rateLimit");
+  const guard = burstLimit({ max: 2 });
+  const ask = (ip) => {
+    let status = 200;
+    const res = { set() {}, status(c) { status = c; return this; }, json() {} };
+    guard({ headers: { "x-forwarded-for": ip } }, res, () => {});
+    return status;
+  };
+  assert.deepEqual([ask("1.1.1.1"), ask("1.1.1.1"), ask("1.1.1.1"), ask("2.2.2.2")], [200, 200, 429, 200]);
+});
