@@ -371,6 +371,9 @@ Discussions, replies, comments, replies to comments and site reviews wait for an
   skeleton sends `200` before the page knows whether the content exists. Use `<LinkPending />`.
 - **`app/[slug]`** permanently redirects old `/:slug` article URLs to `/blogs/:slug`; anything else
   is a 404.
+- **One `Location` per response.** Next.js 16.2 sends it twice on the first request of a cached page
+  that redirects (a merged blog), and the joined value is a 404. `src/instrumentation.ts` prevents it
+  (`lib/server/single-location.ts`); keep it until the redirect test passes without it.
 - **AdSense:** the publisher ID lives in `src/lib/constants/adsense.ts` and `public/ads.txt` only.
   `<AdSenseScript />` is rendered by content pages, never by a layout.
 - **Every indexable page sets its own canonical.** The root layout has no default. Search and filter

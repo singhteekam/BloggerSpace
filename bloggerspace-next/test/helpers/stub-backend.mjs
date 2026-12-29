@@ -101,7 +101,10 @@ export function createStub() {
     const detail = path.match(/^\/api\/blogs\/([^/]+)$/);
     if (detail) {
       const blog = live().find((a) => a.slug === detail[1]);
-      return blog ? send(200, { blog, alreadyLiked: false }) : send(404, { message: "Blog not found" });
+      if (blog) return send(200, { blog, alreadyLiked: false });
+      // Any "merged-..." address stands for a blog that was folded into another one.
+      const redirectTo = detail[1].startsWith("merged-") ? "published-3" : undefined;
+      return send(404, { message: "Blog not found", redirectTo });
     }
     return send(404, { message: "Not found" });
   });

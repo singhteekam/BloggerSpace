@@ -86,6 +86,20 @@ test("legacy article URLs move once and permanently", async () => {
   assert.deepEqual(stub.state.hits.filter((h) => h.includes("wp-login")), []);
 });
 
+test("a merged blog's old addresses answer one Location, on the first request too", async () => {
+  // New names on every run, so the first request is never already cached.
+  for (const path of [`/blogs/merged-${Date.now()}`, `/merged-old-${Date.now()}`]) {
+    for (const request of ["first", "repeat"]) {
+      const res = await get(path);
+      assert.equal(res.status, 308, `${path} ${request}`);
+      // Two headers would read as "/blogs/published-3, /blogs/published-3".
+      assert.equal(res.headers.get("location"), "/blogs/published-3", `${path} ${request}`);
+    }
+  }
+  assert.equal(await status("/blogs/published-3"), 200);
+  assert.match(await html("/blogs/published-3"), /rel="canonical" href="https:\/\/www\.singhteekam\.in\/blogs\/published-3"/);
+});
+
 test("a community post has one address", async () => {
   const res = await get("/community/999/a-question");
   assert.equal(res.status, 308);
