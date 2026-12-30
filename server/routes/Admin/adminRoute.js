@@ -198,6 +198,7 @@ router.delete("/community/:postId/comment/:commentId", adminMiddleware, deleteCo
 router.delete("/community/:postId/comment/:commentId/reply/:replyId", adminMiddleware, deleteReplyFromPost);
 
 // Review inbox for everything members write outside their blogs
+router.use("/affiliates", adminMiddleware, require("./affiliateRoute"));
 router.use("/moderation", adminMiddleware, require("./moderationRoute"));
 
 // Blog comment moderation (admin) — delete a comment or a reply inline

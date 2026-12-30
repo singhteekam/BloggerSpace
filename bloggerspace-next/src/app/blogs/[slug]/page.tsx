@@ -1,3 +1,4 @@
+import { PartnerResources } from "@/components/partner-resources";
 import type { Metadata } from "next";
 import { UI } from "@/lib/constants/terms";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -168,6 +169,7 @@ export default async function BlogDetailPage({ params }: Props) {
             <ReaderTools target="blog-body" blog={blog.slug} />
             <AiDisclosure origin={blog.contentOrigin} />
           </article>
+          <PartnerResources items={blog.resources} />
 
           {blog.tags?.length > 0 && (
             <ul aria-label="Tags" className="mt-8 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">

@@ -254,6 +254,7 @@ const models = {
   ContentReview: load("models/ContentReview.js"),
   BlogRevision: load("models/BlogRevision.js"),
   ContentBulkAction: load("models/ContentBulkAction.js"),
+  AffiliateCatalogue: load("models/AffiliateCatalogue.js"),
   EditorialSettings: load("models/EditorialSettings.js"),
   EditorialJob: load("models/EditorialJob.js"),
   EditorialRun: load("models/EditorialRun.js"),

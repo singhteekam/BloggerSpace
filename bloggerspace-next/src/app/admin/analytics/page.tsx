@@ -1,5 +1,6 @@
 "use client";
 
+import { TrafficInsights } from "@/components/admin/traffic-insights";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
@@ -49,7 +50,7 @@ export default function AdminAnalyticsPage() {
 
 function AnalyticsRoot({ userId }: { userId: string }) {
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
       <div className="mb-6 flex items-center gap-3">
         <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <BarChart2 className="size-5" />
@@ -61,10 +62,10 @@ function AnalyticsRoot({ userId }: { userId: string }) {
       </div>
 
       <Tabs defaultValue="overview">
-        <TabsList className="mb-6">
-          <TabsTrigger value="overview"><BarChart2 className="mr-1.5 size-3.5" />Overview</TabsTrigger>
-          <TabsTrigger value="visitors"><Users className="mr-1.5 size-3.5" />Visitors</TabsTrigger>
-          <TabsTrigger value="logs"><ListFilter className="mr-1.5 size-3.5" />Raw Logs</TabsTrigger>
+        <TabsList className="mb-5 w-full justify-start overflow-auto sm:w-fit">
+          <TabsTrigger value="overview"><BarChart2 className="mr-1.5 hidden size-3.5 sm:block" />Overview</TabsTrigger>
+          <TabsTrigger value="visitors"><Users className="mr-1.5 hidden size-3.5 sm:block" />Visitors</TabsTrigger>
+          <TabsTrigger value="logs"><ListFilter className="mr-1.5 hidden size-3.5 sm:block" />Raw Logs</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview"><OverviewTab userId={userId} /></TabsContent>
@@ -79,12 +80,13 @@ function AnalyticsRoot({ userId }: { userId: string }) {
 function OverviewTab({ userId }: { userId: string }) {
   const [timelineMode, setTimelineMode] = useState<"views" | "visitors">("views");
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, refetch, isFetching, isError } = useQuery({
     queryKey: ["admin-analytics", userId],
     queryFn: () => analyticsApi.getStats(userId).then((r) => r.data),
     staleTime: 5 * 60 * 1000,
   });
 
+  if (isError && !data) return <Button variant="outline" onClick={() => refetch()}>Could not load analytics. Retry</Button>;
   if (isLoading || !data) return <OverviewSkeleton />;
 
   const { summary, pages, devices, browsers, os, referrers, hours, timeline } = data as AnalyticsData;
@@ -111,11 +113,11 @@ function OverviewTab({ userId }: { userId: string }) {
         </Button>
       </div>
 
-      {/* Unique Visitors — actual people (highlighted) */}
+      <TrafficInsights data={data} />
       <div className="mb-2 flex items-center gap-2">
         <Users className="size-4 text-primary" />
-        <p className="text-sm font-semibold text-foreground">Unique Visitors</p>
-        <span className="text-xs text-muted-foreground">— distinct people who visited</span>
+        <p className="text-sm font-semibold text-foreground">Unique visitors</p>
+        <span className="text-xs text-muted-foreground">— distinct browser IDs</span>
       </div>
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {summaryCards.map((s, i) => (
@@ -135,7 +137,7 @@ function OverviewTab({ userId }: { userId: string }) {
         ))}
       </div>
       <p className="mb-8 text-[11px] text-muted-foreground">
-        A “view” = one page per visitor per 30-min session (reloads don’t inflate it). A “unique visitor” = one distinct person.
+        A “view” = one page per visitor per 30-min session (reloads don’t inflate it). Visitor counts use browser IDs. One person may use several browsers.
         Totals are capped at 90 days (logs auto-expire).
       </p>
 

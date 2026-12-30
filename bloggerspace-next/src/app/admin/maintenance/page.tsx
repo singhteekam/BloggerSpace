@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "@/components/ui/link";
 import { Wrench, ShieldOff, CheckCircle2, Terminal } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,6 +25,7 @@ export default function AdminMaintenancePage() {
         </div>
       </div>
 
+      <p className="mb-4 text-sm"><Link href="/admin/manage/maintenance" prefetch={false} className="font-medium text-primary underline underline-offset-4">Reviewer migration tools</Link></p>
       {/* How to control it */}
       <div className="mb-6 rounded-2xl border border-border bg-card p-6">
         <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">

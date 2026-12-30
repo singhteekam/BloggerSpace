@@ -1,3 +1,4 @@
+const { audiencePipeline, emptyAudience } = require("../utils/audience");
 const crypto = require("crypto");
 const mongoose = require("mongoose");
 const VisitorLog = require("../models/VisitorLog");
@@ -181,22 +182,10 @@ exports.getAnalytics = async (req, res) => {
     const monthStart = istMonthStart(now);
     const timelineStart = istDaysAgoStart(29, now); // last 30 IST days incl. today
 
-    const uniq = (filter) =>
-      VisitorLog.distinct("visitorId", { ...filter, visitorId: { $ne: "" } }).then((r) => r.length);
-
     const [
-      todayViews, weekViews, monthViews, totalViews,
-      todayUnique, weekUnique, monthUnique, totalUnique,
-      pageData, deviceData, browserData, osData, countryData, referrerData, hourData, timelineRaw,
+      audience, pageData, deviceData, browserData, osData, countryData, referrerData, hourData, timelineRaw,
     ] = await Promise.all([
-      VisitorLog.countDocuments({ timestamp: { $gte: todayStart } }),
-      VisitorLog.countDocuments({ timestamp: { $gte: weekStart } }),
-      VisitorLog.countDocuments({ timestamp: { $gte: monthStart } }),
-      VisitorLog.countDocuments(), // capped at 90 days by TTL
-      uniq({ timestamp: { $gte: todayStart } }),
-      uniq({ timestamp: { $gte: weekStart } }),
-      uniq({ timestamp: { $gte: monthStart } }),
-      uniq({}),
+      VisitorLog.aggregate(audiencePipeline(todayStart, weekStart, monthStart)),
       VisitorLog.aggregate([
         { $group: { _id: "$page", count: { $sum: 1 } } },
         { $sort: { count: -1 } }, { $limit: 10 },
@@ -253,10 +242,7 @@ exports.getAnalytics = async (req, res) => {
     const hours = Array.from({ length: 24 }, (_, i) => ({ hour: i, count: hourMap[i] ?? 0 }));
 
     res.json({
-      summary: {
-        todayViews, weekViews, monthViews, totalViews,
-        todayUnique, weekUnique, monthUnique, totalUnique,
-      },
+      summary: audience[0] || emptyAudience,
       pages: pageData.map((p) => ({ page: p._id, count: p.count })),
       devices: deviceData.map((d) => ({ device: d._id, count: d.count })),
       browsers: browserData.map((b) => ({ browser: b._id, count: b.count })),

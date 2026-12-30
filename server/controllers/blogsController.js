@@ -1,3 +1,4 @@
+const { recommendationsFor } = require("../services/affiliates");
 const { checkCover } = require("../utils/blogCover");
 const mongoose = require("mongoose");
 const Blog = require("../models/Blog");
@@ -624,7 +625,10 @@ exports.viewBlogRoute = async (req, res) => {
     //   " KB"
     // );
 
-    blog.content = await resolveArticleLinks(Blog, decompressedContent);
+    const [resolved, resources] = await Promise.all([
+      resolveArticleLinks(Blog, decompressedContent), recommendationsFor(blog),
+    ]);
+    blog.content = resolved;
 
     // console.log(
     //   blog.likes.findIndex((like) => like._id.toString()===(req.session.userId))
@@ -643,7 +647,7 @@ exports.viewBlogRoute = async (req, res) => {
     // their account (the post stays live, shown as "Anonymous").
     // console.log("Liked? :"+ alreadyLiked);
     logger.debug("Inside viewBlogRoute function.");
-    res.json({ blog: toPublicBlog(blog), alreadyLiked });
+    res.json({ blog: { ...toPublicBlog(blog), ...(resources.length ? { resources } : {}) }, alreadyLiked });
   } catch (error) {
     logger.error("Error fetching blog in viewBlogRoute:" + error);
     console.error("Error fetching blog:", error);

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/ui/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, Loader2, Search, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, ErrorBox, num, Page, Panel } from "@/components/admin/kit";
@@ -31,11 +31,14 @@ const EVENT: Record<string, string> = {
 };
 const DONE: Record<Decision, string> = { approve: "Approved. It is public now.", reject: "Rejected. The author gets your reason.", changes: "The author was asked for a change.", hide: "Hidden from readers.", restore: "Readers can see it again.", dismiss: "Report closed." };
 
-export function Inbox({ section }: { section: SectionKey }) {
-  const { title, kind, view: fixed } = SECTIONS[section];
+export function Inbox({ section: initial }: { section: SectionKey }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  const view = fixed || params.get("view") || "waiting";
+  const scope = params.get("inbox") || initial;
+  const section = Object.hasOwn(SECTIONS, scope) ? scope as SectionKey : "all";
+  const { kind, view: fixed } = SECTIONS[section];
+  const status = params.get("view") || "waiting";
+  const view = fixed || (["edits","decided","hidden","all"].includes(status) ? status : "waiting");
   const page = Math.max(1, Number(params.get("page")) || 1);
   const item = params.get("item");
   const [typed, setTyped] = useState(params.get("q") ?? "");
@@ -51,7 +54,7 @@ export function Inbox({ section }: { section: SectionKey }) {
   useEffect(() => { if (q !== (params.get("q") ?? "")) go({ q, page: null, item: null }); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const counts = useQuery({ queryKey: ["moderation", "counts"], queryFn: moderationApi.counts, staleTime: 30_000 });
-  const list = useQuery({ queryKey: ["moderation", "list", section, view, q, page], queryFn: ({ signal }) => moderationApi.list({ view, kind: kind || undefined, q: q || undefined, page }, signal), placeholderData: keepPreviousData, staleTime: 15_000, refetchOnWindowFocus: true });
+  const list = useQuery({ queryKey: ["moderation", "list", section, view, q, page], queryFn: ({ signal }) => moderationApi.list({ view, kind: kind || undefined, q: q || undefined, page }, signal), staleTime: 15_000, refetchOnWindowFocus: false });
   const rows = useMemo(() => list.data?.items ?? [], [list.data]);
 
   const open = (id: string) => { if (!item) listAt.current = window.scrollY; go({ item: id }, !item); if (window.innerWidth < 1024) window.scrollTo(0, 0); };
@@ -60,10 +63,33 @@ export function Inbox({ section }: { section: SectionKey }) {
   const next = (from: string) => { const i = rows.findIndex((r) => r.id === from); const to = rows[i + 1] ?? rows[i - 1]; if (to && to.id !== from) open(to.id); else close(); };
 
   const c = counts.data;
+  const filters = [
+    ["all","All submissions"], ["community","Discussions"], ["comments","Comments & replies"],
+    ["reviews","Website reviews"], ["reported","Reported"], ["links","Suspicious links"],
+  ] as const;
+  const hints: Record<SectionKey, string> = {
+    all: "Each submission appears once. A flag on a row is a reason to check it.",
+    community: "Discussion posts and their replies.",
+    comments: "Comments and replies on blogs.",
+    reviews: "Feedback about BloggerSpace. Use All site reviews to manage existing ratings.",
+    reported: "Open member reports across all submission types.",
+    links: "Waiting submissions with flagged links. These also appear under their content type.",
+  };
   const n = (v?: number) => (section === "all" ? v : undefined);
   return (
-    <Page title={title} intro={c?.oldest && section === "all" && !item ? `${num(c.waiting)} waiting. The oldest came in on ${formatTime(c.oldest)}.` : undefined} actions={section === "reviews" ? <Button asChild variant="outline" size="sm"><Link href="/admin/reviews" prefetch={false}>All site reviews</Link></Button> : section === "community" ? <Button asChild variant="outline" size="sm"><Link href="/admin/manage/community" prefetch={false}>All discussions</Link></Button> : undefined}>
+    <Page title="Review inbox" intro={c?.oldest && section === "all" && !item ? `${num(c.waiting)} waiting. The oldest came in on ${formatTime(c.oldest)}.` : undefined} actions={section === "reviews" ? <Button asChild variant="outline" size="sm"><Link href="/admin/reviews" prefetch={false}>All site reviews</Link></Button> : section === "community" ? <Button asChild variant="outline" size="sm"><Link href="/admin/manage/community" prefetch={false}>All discussions</Link></Button> : undefined}>
       <div className={cn("space-y-3", item && "hidden lg:block")}>
+        <div className="flex flex-wrap gap-1 border-b border-border pb-2" role="group" aria-label="Inbox filters">
+          {filters.map(([key, name]) => {
+            const count = key === "links" ? c?.links : key === "reported" ? c?.reported : undefined;
+            return <button type="button" key={key} aria-pressed={key === section}
+              onClick={() => go({ inbox: key, view: null, item: null, page: null }, true)}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted aria-pressed:bg-primary/10 aria-pressed:text-primary">
+              {name}{!!count && <span className="rounded bg-muted px-1.5 text-xs tabular-nums">{count}</span>}
+            </button>;
+          })}
+        </div>
+        <p className="text-sm text-muted-foreground">{hints[section]}</p>
         {!fixed && <Chips label="Show" value={view} onChange={(v) => go({ view: v === "waiting" ? null : v, page: null, item: null })} options={[["waiting", "Waiting", n(c?.waiting)], ["edits", "Changed texts", n(c?.edits)], ["decided", "Decided"], ["hidden", "Hidden", n(c?.hidden)], ["all", "All"]]} />}
         <div className="relative max-w-md"><Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input type="search" aria-label="Search text, title or member" placeholder="Search text, title or member" value={typed} onChange={(e) => setTyped(e.target.value)} className="h-11 pl-9 text-base sm:h-10 sm:text-sm" /></div>
       </div>
@@ -72,7 +98,7 @@ export function Inbox({ section }: { section: SectionKey }) {
         <section aria-label="Texts" className={cn("min-w-0 space-y-3", item && "hidden lg:block")}>
           {list.error && !list.data ? <ErrorBox message={apiMessage(list.error)} retry={() => list.refetch()} /> : !list.data ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)
             : !rows.length ? <Empty>{q ? "Nothing matches your search." : view === "waiting" ? "Nothing is waiting for a decision." : "Nothing here."}</Empty>
-              : <ul className={cn("divide-y divide-border overflow-hidden rounded-xl border border-border bg-card transition-opacity", list.isPlaceholderData && "opacity-60")}>{rows.map((r) => <Row key={r.id} r={r} active={r.id === item} onOpen={() => open(r.id)} />)}</ul>}
+              : <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{rows.map((r) => <Row key={r.id} r={r} active={r.id === item} onOpen={() => open(r.id)} />)}</ul>}
           <Pager page={page} pages={list.data?.pages ?? 1} total={list.data?.total} onPage={(p) => { go({ page: p > 1 ? String(p) : null, item: null }); window.scrollTo(0, 0); }} />
         </section>
         {item ? <Detail key={item} id={item} onBack={close} onNext={() => next(item)} /> : <p className="hidden rounded-xl border border-dashed border-border py-16 text-center text-sm text-muted-foreground lg:block">Choose a text on the left.</p>}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
+import { useState, useMemo } from "react";
 import Link from "@/components/ui/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
@@ -9,7 +10,7 @@ import {
   FileText, BookOpen, Globe, AlertCircle, EyeOff, MessageCircleWarning,
   Loader2, CheckCheck, Star, ChevronDown, RefreshCw,
   Pencil, FileMinus, Trash2, Clock, Tag, User,
-  ChevronLeft, ChevronRight, Search, X, Gem, Plus, Database,
+  ChevronLeft, ChevronRight, Search, X, Gem, Database,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Popover from "@radix-ui/react-popover";
@@ -35,12 +36,12 @@ export default function AdminBlogsPage() {
 
 function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: string }) {
   const qc = useQueryClient();
+  const selected = useSearchParams().get("tab") || "";
+  const tab = ["pending", "underreview", "awaiting", "inreview", "published", "discard"].includes(selected) ? selected : "pending";
   const [publishedPage, setPublishedPage] = useState(1);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 400);
 
-  // Reset to page 1 whenever the search term changes
-  useEffect(() => { setPublishedPage(1); }, [debouncedSearch]);
 
   const { data: pending = [], isLoading: pendingLoading } = useQuery({
     queryKey: ["admin-pending", adminId],
@@ -63,6 +64,7 @@ function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: 
     staleTime: 60_000,
   });
   const { data: publishedData, isLoading: publishedLoading } = useQuery({
+    enabled: tab === "published" && search === debouncedSearch,
     queryKey: ["admin-published", adminId, publishedPage, debouncedSearch],
     queryFn: () => adminApi.getPublishedBlogs(adminId, publishedPage, debouncedSearch).then((r) => r.data),
     staleTime: 60_000,
@@ -142,12 +144,16 @@ function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: 
       {/* Global search */}
       <SearchInput
         value={search}
-        onChange={setSearch}
+        onChange={(value) => { setSearch(value); setPublishedPage(1); }}
         placeholder="Search by title, author, category…"
         className="mb-5"
       />
 
-      <Tabs defaultValue="pending">
+      <Tabs value={tab} onValueChange={(value) => {
+        const url = new URL(window.location.href);
+        url.searchParams.set("tab", value);
+        window.history.replaceState(null, "", url);
+      }}>
         <div className="overflow-x-auto mb-6 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
           <TabsList className="flex w-max gap-1">
             <TabsTrigger value="pending">
@@ -168,7 +174,7 @@ function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: 
             </TabsTrigger>
             <TabsTrigger value="published">
               <Globe className="size-3.5 mr-1.5" />
-              Published ({publishedLoading ? "…" : publishedTotal})
+              Published{publishedLoading ? " (…)" : publishedData ? " (" + publishedTotal + ")" : ""}
             </TabsTrigger>
             <TabsTrigger value="discard">
               <AlertCircle className="size-3.5 mr-1.5" />

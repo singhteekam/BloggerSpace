@@ -100,6 +100,8 @@ export function Library({ query, state }: PanelProps) {
   const c = summary.data?.cards;
   const views = [
     ["", "All", summary.data && c!.total - summary.data.privateDrafts], ["status=ARCHIVED&editorial=NOT_STARTED", "Pending", state.progress.pending], ["status=PUBLISHED", "Published", c?.published], ["status=ARCHIVED", "Archived", c?.archived],
+    ["status=DRAFT", "Drafts", undefined], ["classification=IMPROVE", "Needs improvement", undefined],
+    ["editorial=AUTHOR_APPROVAL_REQUIRED", "Author confirmation", undefined], ["flag=issues", "Quality audit", undefined],
     ["flag=draft", "With a draft", undefined], ["flag=overlap", "Duplicates and merges", undefined], ["editorial=TECHNICAL_REVIEW", "Technical review", state.progress.technicalReview], ["flag=ai", "AI-assisted", undefined], ["flag=priority", "Prioritised", undefined], ["flag=excluded", "Left out", state.progress.excluded], ["flag=reassess", "Judge again", state.reassess],
   ] as const;
   const plain = new URLSearchParams(Object.entries(filters) as [string, string][]).toString();

@@ -28,7 +28,7 @@ function Overview() {
   const studio = useQuery({ queryKey: ["editorial", "state"], queryFn: ({ signal }) => editorialApi.state(signal), staleTime: 60_000 });
   const live = useQuery({ queryKey: ["editorial", "live"], queryFn: ({ signal }) => editorialApi.live(signal), staleTime: 30_000 }).data;
   const review = useQuery({ queryKey: ["moderation", "counts"], queryFn: moderationApi.counts, staleTime: 30_000 }).data;
-  const visits = useQuery({ queryKey: ["admin", "visits"], queryFn: () => analyticsApi.getStats(adminId).then((r) => r.data), staleTime: 300_000 });
+  const visits = useQuery({ queryKey: ["admin-analytics", adminId], queryFn: () => analyticsApi.getStats(adminId).then((r) => r.data), staleTime: 300_000 });
   const count = (key: string, fn: () => Promise<{ data: unknown[] }>) => ({ queryKey: [key, adminId], queryFn: () => fn().then((r) => r.data as never[]), staleTime: 60_000 });
   const pending = useQuery(count("admin-pending", () => adminApi.getPendingBlogs(adminId)));
   const inReview = useQuery(count("admin-inreview", () => adminApi.getInReviewBlogs(adminId)));
@@ -42,13 +42,12 @@ function Overview() {
   const todo: [number, string, string][] = [
     [review?.reported ?? 0, "Reported texts", "/admin/moderation/reported"],
     [review?.waiting ?? 0, "Discussions, comments and reviews to read", "/admin/moderation"],
-    [review?.links ?? 0, "Waiting texts with suspicious links", "/admin/moderation/links"],
     [review?.failedMail ?? 0, "Emails that could not be sent", "/admin/email-activity"],
     [d?.editorial.pendingReview ?? 0, "Improved drafts to read", studioHref("review")],
     [d?.editorial.approved ?? 0, "Approved drafts not public yet", studioHref("planner")],
     [pending.data?.length ?? 0, "Member blogs waiting for a reviewer", "/admin/manage/blogs"],
-    [inReview.data?.length ?? 0, "Member blogs ready for your decision", "/admin/manage/blogs"],
-    [awaiting.data?.length ?? 0, "Blogs waiting for their author", "/admin/manage/blogs"],
+    [inReview.data?.length ?? 0, "Member blogs ready for your decision", "/admin/manage/blogs?tab=inreview"],
+    [awaiting.data?.length ?? 0, "Blogs waiting for their author", "/admin/manage/blogs?tab=awaiting"],
     [reviewers.data?.length ?? 0, "Reviewer applications", "/admin/manage/team"],
     [live?.queue.failed ?? 0, "Failed editorial jobs", studioHref("queue", "state=FAILED")],
   ];
@@ -61,7 +60,7 @@ function Overview() {
         { label: "Published blogs", value: d && num(d.articles.public), hint: d && `${num(d.articles.archived)} archived`, href: studioHref("library", "status=PUBLISHED") },
         { label: "Member blogs to decide", value: memberBlogs === undefined ? undefined : num(memberBlogs), href: "/admin/manage/blogs" },
         { label: "Comments to read", value: review && num(review.comments), href: "/admin/moderation/comments" },
-        { label: "Community and reviews", value: review && num(review.waiting - review.comments), href: "/admin/moderation" },
+        { label: "Flagged links", value: review && num(review.links), hint: "Included in inbox", href: "/admin/moderation/links" },
         { label: "Improved drafts to read", value: d && num(d.editorial.pendingReview), href: studioHref("review") },
         { label: "Failed emails", value: review && num(review.failedMail), hint: review && !review.mailConfigured ? "Mail is not set up" : undefined, href: "/admin/email-activity" },
         { label: "Publishing", value: live && (live.publishing.locked ? "Locked" : "Open"), href: studioHref("planner") },

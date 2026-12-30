@@ -2,8 +2,8 @@
 
 import { Fragment, Suspense, useState } from "react";
 import Link from "@/components/ui/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronRight, ExternalLink, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ChevronDown, ChevronRight, House, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -29,9 +29,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <div data-admin className="flex min-h-dvh">
       <a href="#admin-main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow">Skip to content</a>
-      <aside className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-card lg:flex", collapsed ? "w-16" : "w-60")}>
+      <aside className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-card lg:flex", collapsed ? "w-16" : "w-56")}>
         <div className={cn("flex h-14 shrink-0 items-center border-b border-border", collapsed ? "justify-center" : "justify-between px-4")}>
-          {!collapsed && <Link href="/admin/dashboard" aria-label="Admin overview"><Logo size={28} /></Link>}
+          {!collapsed && <Link href="/" prefetch={false} aria-label="BloggerSpace homepage"><Logo size={28} /></Link>}
           <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
         </div>
         <Suspense><Menus pathname={pathname} collapsed={collapsed} /></Suspense>
@@ -42,7 +42,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild><Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu"><Menu className="size-5" /></Button></SheetTrigger>
             <SheetContent side="left" className="flex w-72 max-w-[85vw] flex-col p-0" aria-describedby={undefined}>
-              <SheetTitle className="flex h-14 shrink-0 items-center border-b border-border px-4"><Logo size={28} /><span className="sr-only">Admin menu</span></SheetTitle>
+              <SheetTitle className="flex h-14 shrink-0 items-center border-b border-border px-4"><Link href="/" prefetch={false} aria-label="BloggerSpace homepage" onClick={() => setOpen(false)}><Logo size={28} /></Link><span className="sr-only">Admin menu</span></SheetTitle>
               <Suspense><Menus pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>
             </SheetContent>
           </Sheet>
@@ -58,7 +58,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               ))}
             </ol>
           </nav>
-          <Button asChild variant="ghost" size="icon" className="hidden sm:inline-flex"><a href="/" target="_blank" rel="noreferrer" aria-label="Open the public site" title="Open the public site"><ExternalLink /></a></Button>
+          <Button asChild variant="ghost" size="sm" className="hidden gap-1.5 sm:inline-flex"><Link href="/" prefetch={false} aria-label="Open the public site" title="Open the public site"><House />Public site</Link></Button>
           <ThemeToggle />
           {user && (
             <DropdownMenu>
@@ -69,7 +69,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 {accountNav.map((i) => <DropdownMenuItem key={i.href} asChild><Link href={i.href} className="flex items-center gap-2"><i.icon className="size-3.5" />{i.label}</Link></DropdownMenuItem>)}
-                <DropdownMenuItem asChild className="sm:hidden"><a href="/" target="_blank" rel="noreferrer" className="flex items-center gap-2"><ExternalLink className="size-3.5" />Public site</a></DropdownMenuItem>
+                <DropdownMenuItem asChild className="sm:hidden"><Link href="/" prefetch={false} className="flex items-center gap-2"><House className="size-3.5" />Public site</Link></DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={async () => { if (!(await mayLeaveDrafts(user?._id))) return; logout(); router.push("/admin/login"); }}><LogOut className="size-3.5" />Sign out</DropdownMenuItem>
               </DropdownMenuContent>
@@ -84,27 +84,27 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
 const NONE: string[] = [];
 function Menus({ pathname, collapsed = false, onNavigate }: { pathname: string; collapsed?: boolean; onNavigate?: () => void }) {
-  const active = activeItem(pathname, useSearchParams());
-  // Closed groups are remembered. The group of the open page is always shown.
-  const [closed, setClosed] = useStored("bs-admin-closed", NONE);
+  const active = activeItem(pathname);
+  // Each group remembers the admin’s choice, including the group of the open page.
+  const [closed, setClosed] = useStored("bs-admin-groups-v2", NONE);
   return (
-    <nav aria-label="Admin" className="flex-1 space-y-3 overflow-y-auto px-2 py-4">
+    <nav aria-label="Admin" className="flex-1 space-y-2 overflow-y-auto px-2 py-2">
       {adminNav.map((g) => {
-        const shown = collapsed || !closed.includes(g.label) || g.items.includes(active!);
+        const shown = collapsed || !closed.includes(g.label);
         return (
           <div key={g.label}>
             {collapsed ? <hr className="mx-3 mb-2 border-border" /> : (
-              <button type="button" aria-expanded={shown} onClick={() => setClosed(closed.includes(g.label) ? closed.filter((x) => x !== g.label) : [...closed, g.label])} className="mb-0.5 flex min-h-9 w-full items-center justify-between rounded-lg px-3 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <button type="button" aria-expanded={shown} onClick={() => setClosed(closed.includes(g.label) ? closed.filter((x) => x !== g.label) : [...closed, g.label])} className="mb-0.5 flex min-h-9 lg:min-h-7 w-full items-center justify-between rounded-lg px-3 text-[11px] font-semibold tracking-[0.08em] uppercase text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {g.label}<ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform", !shown && "-rotate-90")} />
               </button>
             )}
             {shown && (
-              <ul className="space-y-0.5">
+              <ul className="space-y-px">
                 {g.items.map((i) => (
                   <li key={i.href}>
                     <Link
                       href={i.href} onClick={onNavigate} aria-current={i === active ? "page" : undefined} title={collapsed ? i.label : undefined} prefetch={false}
-                      className={cn("flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9", collapsed && "justify-center px-0", i === active ? "bg-primary/12 font-medium text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
+                      className={cn("flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[34px]", collapsed && "justify-center px-0", i === active ? "bg-primary/12 font-medium text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
                     >
                       <i.icon className="size-4 shrink-0" aria-hidden="true" />
                       <span className={collapsed ? "sr-only" : undefined}>{i.label}</span>

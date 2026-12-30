@@ -700,3 +700,10 @@ a img, button img, [role="button"] img {
 @media (min-width: 40rem) {
   #blog-body { font-size: calc(1.125rem + var(--reader-step, 0rem)); }
 }
+
+/* Admin density only. Keep the blog preview, 16px mobile inputs and touch targets intact. */
+#admin-main .text-sm:not(input,textarea,select,.blog-prose,.blog-prose *,[contenteditable]) { font-size: .8125rem; }
+#admin-main .text-base:not(input,textarea,select,.blog-prose,.blog-prose *,[contenteditable]) { font-size: .9375rem; }
+#admin-main h1:not(.blog-prose *) { font-size: clamp(1.125rem, 1rem + .42vw, 1.375rem); }
+#admin-main h2:not(.blog-prose *) { font-size: 1rem; }
+#admin-main :is(strong,p,span,div,dd):is(.text-3xl,.text-2xl):not(.blog-prose *) { font-size: 1.375rem; overflow-wrap: anywhere; }

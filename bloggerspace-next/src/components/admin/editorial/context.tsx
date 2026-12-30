@@ -132,19 +132,19 @@ export function useNow(on: boolean, every = 1000) {
 }
 
 /** Asks before typed changes are lost: on reload, on closing the tab and on links to other admin pages. */
-export function useUnsaved(dirty: boolean) {
+export function useUnsaved(dirty: boolean, question = "Some settings are not saved yet. Leave without saving?") {
   useEffect(() => {
     if (!dirty) return;
     const leave = (e: BeforeUnloadEvent) => e.preventDefault();
     const click = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!a || a.target === "_blank" || a.pathname === window.location.pathname) return;
-      if (!window.confirm("Some settings are not saved yet. Leave without saving?")) { e.preventDefault(); e.stopPropagation(); }
+      if (!a || a.target === "_blank" || a.closest(".tiptap") || a.pathname === window.location.pathname) return;
+      if (!window.confirm(question)) { e.preventDefault(); e.stopPropagation(); }
     };
     window.addEventListener("beforeunload", leave);
     document.addEventListener("click", click, true);
     return () => { window.removeEventListener("beforeunload", leave); document.removeEventListener("click", click, true); };
-  }, [dirty]);
+  }, [dirty, question]);
 }
 
 // ── Small shared pieces ──────────────────────────────────────────────────────

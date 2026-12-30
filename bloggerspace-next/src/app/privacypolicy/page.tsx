@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/privacypolicy",
 });
 
-const LAST_UPDATED = "29 December 2026";
+const LAST_UPDATED = "30 December 2026";
 
 // Every statement here describes what the code and hosting actually do. When a
 // provider, cookie or stored field changes, change this text in the same commit.
@@ -24,7 +24,7 @@ const SECTIONS = [
   },
   {
     title: "3. Advertising",
-    body: `We use Google AdSense, and pages with blogs may show ads. Third-party vendors, including Google, use cookies to serve ads based on your earlier visits to this website or other websites. Google's use of advertising cookies enables it and its partners to serve ads to you based on your visit to this site and other sites on the internet.\n\nTo show and measure ads, Google and its partners may place or read cookies in your browser, and may use web beacons, your IP address, or similar identifiers. We do not give them your name, email address, or account details.\n\nYou can turn off personalised ads in Google's Ads Settings: https://www.google.com/settings/ads. You can opt out of some other vendors' personalised advertising at https://www.aboutads.info. Google explains how it uses this information at https://policies.google.com/technologies/partner-sites.\n\nIn places where the law requires your consent for advertising cookies, including the European Economic Area, the United Kingdom, and Switzerland, personalised ads depend on the choice you make in the consent message.`,
+    body: `We use Google AdSense, and pages with blogs may show ads. Third-party vendors, including Google, use cookies to serve ads based on your earlier visits to this website or other websites. Google's use of advertising cookies enables it and its partners to serve ads to you based on your visit to this site and other sites on the internet.\n\nTo show and measure ads, Google and its partners may place or read cookies in your browser, and may use web beacons, your IP address, or similar identifiers. We do not give them your name, email address, or account details.\n\nYou can turn off personalised ads in Google's Ads Settings: https://www.google.com/settings/ads. You can opt out of some other vendors' personalised advertising at https://www.aboutads.info. Google explains how it uses this information at https://policies.google.com/technologies/partner-sites.\n\nIn places where the law requires your consent for advertising cookies, including the European Economic Area, the United Kingdom, and Switzerland, personalised ads depend on the choice you make in the consent message.\n\nAffiliate links are labelled. Following one takes you to a partner, who may use a tracking code or cookies under its own privacy policy. We may receive a commission on qualifying purchases. Our affiliate reports store daily totals, without individual click records or buyer details.`,
   },
   {
     title: "4. Cookies and browser storage",

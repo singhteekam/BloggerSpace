@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
 import { formatDate } from "@/lib/utils/html";
+import { useUnsaved } from "@/components/admin/editorial/context";
 
 export default function AdminNewsletterPage() {
   const { user, isLoading: authLoading } = useRequireAdmin();
@@ -58,6 +59,7 @@ function ComposeTab({ adminId }: { adminId: string }) {
   const [message, setMessage] = useState("");
   const [subscribedOnly, setSubscribedOnly] = useState(true);
   const [preselected, setPreselected] = useState(false);
+  useUnsaved(!!(subject.trim() || message.replace(/<(?!img)[^>]*>/g, "").trim()), "This newsletter is not sent or saved yet. Leave this page?");
 
   // Composer needs the full recipient list (for select-all + subscriber
   // preselect), so use the lightweight all-recipients endpoint, not the

@@ -9,6 +9,8 @@ export type AnalyticsSummary = {
   weekUnique: number;
   monthUnique: number;
   totalUnique: number;
+  repeatVisitors?: number;
+  identifiedViews?: number;
 };
 
 export type PageStat      = { page: string; count: number };

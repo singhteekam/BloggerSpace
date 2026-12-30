@@ -35,7 +35,7 @@ function MaintenancePanel({ adminId }: { adminId: string }) {
 
   return (
     <main className="px-6 py-8 max-w-3xl mx-auto">
-      <h1 className="font-serif text-2xl font-semibold mb-8">Maintenance</h1>
+      <h1 className="font-serif text-2xl font-semibold mb-8">Reviewer migration</h1>
 
       <div className="space-y-4">
         {/* Reviewer migration */}

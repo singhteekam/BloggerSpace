@@ -114,23 +114,24 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | URL | Page file | Auth | Primary backend calls |
 |---|---|---|---|
 | `/admin/login` | `app/admin/login/page.tsx` | 🌐 | `POST /api/admin/login`, `/login/verify-otp`, `/login/resend-otp` |
+| `/admin/affiliates` | `app/admin/affiliates/page.tsx` | 🛡️ | Partner links, placements and reports. Opens the blog index on demand. |
 | `/admin/dashboard` | `app/admin/dashboard/page.tsx` | 🛡️ | `/api/admin/editorial/{overview,state}`, `/api/analytics/stats`, review queues (`/inreviewblogs`, `/pendingblogs`, `/awaitingauthorblogs`), `/pendingrequests` |
 | `/admin/ai-editorial` | `app/admin/ai-editorial/page.tsx` | 🛡️ | `/api/admin/editorial/*` (§6.4.2), `/api/admin/content/*`. `?tab=overview\|queue\|library\|topics\|review\|planner\|analytics\|activity\|settings\|connections`, `?tab=review&blog=<id>` reads a draft, `?add=<id>,<id>` offers these blogs |
 | `/admin/publish` | `app/admin/publish/page.tsx` | 🛡️ | redirects to `?tab=planner` |
 | `/admin/authors` · `/admin/authors/[id]` | `app/admin/authors/{page,[id]/page}.tsx` | 🛡️ | `/api/admin/editorial/authors*` |
 | `/admin/site-health` | `app/admin/site-health/page.tsx` | 🛡️ | `/api/admin/editorial/site-health*` |
-| `/admin/manage/blogs` | `app/admin/manage/blogs/page.tsx` | 🛡️ | review queues + `/allreviewers`, `PATCH /assign/blog/:id`, `POST /discard/blog/:id` |
+| `/admin/manage/blogs` | `app/admin/manage/blogs/page.tsx` | 🛡️ | review queues (`?tab=pending`, `underreview`, `awaiting`, `inreview`, `published`, `discard`) + `/allreviewers`, `PATCH /assign/blog/:id`, `POST /discard/blog/:id` |
 | `/admin/content-quality` (redirects to `?tab=library`, filters kept) · `/admin/content-quality/[id]` | `app/admin/content-quality/{page,[id]/page}.tsx` | 🛡️ | `/api/admin/content/*` (§6.4.1): labels, scores, drafts, compare, approve, publish, rollback, bulk archive/restore, import/export |
 | `/admin/manage/adminblogs` | `app/admin/manage/adminblogs/page.tsx` | 🛡️ | `GET /api/admin/blogs/{drafts,published,discarded}`, discard/edit/delete |
 | `/admin/manage/team` | `app/admin/manage/team/page.tsx` | 🛡️ | `GET /api/admin/dashboard/allusers` (paginated), `/verifiedreviewers`, `/pendingrequests`, `/deletedusers`, approve/reject/remove/deactivate/reactivate/delete user |
 | `/admin/manage/team/[userId]` | `.../team/[userId]/page.tsx` | 🛡️ | `GET /api/admin/users/:userId/content`, `DELETE /api/admin/users/:userId/blog/:blogId` |
 | `/admin/manage/community` | `app/admin/manage/community/page.tsx` | 🛡️ | `GET /api/admin/community`, comments, `DELETE /deletecommunitypost/:id` |
-| `/admin/manage/maintenance` · `/admin/maintenance` | `.../page.tsx` | 🛡️ | `GET/PATCH /api/admin/config` (maintenance fields) |
+| `/admin/maintenance` · `/admin/manage/maintenance` | `.../page.tsx` | 🛡️ | Maintenance instructions and a separate reviewer migration tool |
 | `/admin/newsletter` | `app/admin/newsletter/page.tsx` | 🛡️ | `GET /api/admin/dashboard/newsletter-recipients`, `POST /newsletter/send`, `GET /newsletter/history` |
 | `/admin/analytics` | `app/admin/analytics/page.tsx` | 🛡️ | `GET /api/analytics/{stats,logs,visitors,visitor/:id}`, `DELETE /api/analytics/{logs,logs/:id,visitor/:id}` |
 | `/admin/redemptions` | `app/admin/redemptions/page.tsx` | 🛡️ | `GET /api/admin/redemptions`, `PATCH /redemptions/:id/{fulfill,reject}` |
 | `/admin/reviews` | `app/admin/reviews/page.tsx` | 🛡️ | `GET /api/reviews/admin`, `PATCH /admin/:id/{approve,reject}`, `DELETE /admin/:id` |
-| `/admin/moderation/[[...section]]` | `app/admin/moderation/[[...section]]/page.tsx` | 🛡️ | `/api/admin/moderation/*`: all, community, comments, reviews, reported, links |
+| `/admin/moderation/[[...section]]` | `app/admin/moderation/[[...section]]/page.tsx` | 🛡️ | `/api/admin/moderation/*`. One inbox with `?inbox=` for all, community, comments, reviews, reported, links. Legacy paths remain valid. |
 | `/admin/email-activity` | `app/admin/email-activity/page.tsx` | 🛡️ | `GET /api/admin/moderation/mail`, `POST /mail/:id/retry` |
 | `/admin/savedblogs` | `app/admin/savedblogs/page.tsx` | 🛡️ | `GET /api/admin/savedblogs`, add/remove |
 | `/admin/settings` | `app/admin/settings/page.tsx` | 🛡️ | `GET/PATCH /api/admin/config` |
@@ -166,6 +167,7 @@ These run on the Next.js server (not the Express backend).
 | `interactions.ts` | `/api/blogs` (comments, likes, views) | blog detail page |
 | `community.ts` | `/api/community` | community pages |
 | `reviews.ts` | `/api/reviews` | reviews page + admin reviews |
+| `affiliates.ts` | `/api/admin/affiliates` | Catalogue and private daily performance totals |
 | `moderation.ts` | `/api/submissions`, `/api/admin/moderation` | My submissions, moderation inbox, email activity |
 | `reviewer.ts` | `/api/reviewer` | reviewer panel |
 | `admin.ts` | `/api/admin` | all admin pages |
@@ -399,6 +401,17 @@ are gzip-compressed.
 | POST | `/next` | the next article of this run, or `null` |
 | POST | `/jobs/:id/{progress,result,fail}` | stage · proposal (422 lists what to correct) · give up |
 | POST | `/finish` | end of the run |
+
+#### 6.4.4 `/api/admin/affiliates` — `routes/Admin/affiliateRoute.js`
+
+The parent router authenticates the admin before any of these routes. Responses are private and uncached.
+
+| Method | Path | Handler | Purpose |
+|---|---|---|---|
+| GET | `/api/admin/affiliates` | list | Read catalogue, revision and server availability |
+| PUT | `/api/admin/affiliates` | save | Submit revision, enabled and products. Stale writes return 409, blocked publication returns 423 |
+| GET | `/api/admin/affiliates/reports` | reports | Private ledger and its own revision |
+| PUT | `/api/admin/affiliates/reports` | record | Submit revision and up to 500 rows. A matching code and date replace the earlier daily total |
 
 ### 6.5 `/api/community` — `routes/community.js`
 

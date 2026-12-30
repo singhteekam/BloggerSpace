@@ -49,6 +49,7 @@ export type AiUse = "" | "NONE" | "LANGUAGE" | "RESEARCH" | "DRAFTING";
 export type SubmissionNotes = { contribution: string; notes: string; experience: string; sources: string; verified: string; aiUse: AiUse };
 
 export type Blog = {
+  resources?: { title: string; description: string; image: string; url: string; provider: string }[];
   _id: string;
   blogId: number;
   slug: string;
