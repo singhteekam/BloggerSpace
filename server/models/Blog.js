@@ -22,6 +22,7 @@ const blogSchema = new mongoose.Schema({
     required: true,
     unique: true, 
   },
+  cover: { type: String, validate: require("../utils/blogCover").validCover },
   category: {
     type: String,
   },

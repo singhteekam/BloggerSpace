@@ -1,4 +1,4 @@
-// The cover of a blog: one drawing (public/brand/covers-2.svg) on one colour (.tint-* in globals.css).
+// The cover of a blog: one drawing (from a versioned SVG sprite) on one colour (.tint-* in globals.css).
 // Words of the title choose a drawing, then the category, so every subject gets a fitting one.
 
 export type Tint = "teal" | "sun" | "coral" | "sky" | "sage" | "sand" | "plum" | "ink";
@@ -59,7 +59,7 @@ const CATEGORY: [words: RegExp, art: string][] = [
   [/algorithm|structure|math|financ|business/i, "bars"],
   [/code|script|java|python|react|next|node|web|program|software|git|tech|api|c\+\+/i, "terminal"],
 ];
-const TINTS: Tint[] = ["teal", "sun", "coral", "sky", "sage", "sand", "plum", "ink"];
+export const TINTS: Tint[] = ["teal", "sun", "coral", "sky", "sage", "sand", "plum", "ink"];
 
 function hash(s: string): number {
   let h = 7;
@@ -67,8 +67,22 @@ function hash(s: string): number {
   return h;
 }
 
+export const ART = "form interview bars tabs badges wheel dolls phone crane train shelf bug planes doors ticket tank heart belt drawers scissors notes plugs fridge balloon parcel counter pipes uturn puzzle funnel keys keytag bridge metronome receipts books pagetree cards mountains bowl plant notebook terminal vinyl camera study chat".split(" ");
+const isTopicArt = (art: string) => /^topic-(?:[1-9]|[1-9][0-9]|10[0-3])$/.test(art);
+export const spriteFor = (art: string) => isTopicArt(art) ? "/brand/topics-1.svg" : "/brand/covers-2.svg";
+
+export type CoverSubject = { slug: string; title: string; category?: string; cover?: string };
+
+export function isCoverPhoto(value?: string): value is string {
+  return !!value && value.length <= 320 && /^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\/(?:v[0-9]+\/)?bloggerspace\/content\/[\w-]{1,128}\.(?:png|jpe?g|webp|avif|gif)$/.test(value);
+}
+
 /** Stable for one blog: the same cover on every page and every visit. */
-export function coverLook(blog: { slug: string; title: string; category?: string }): { art: string; tint: Tint } {
+export function coverLook(blog: CoverSubject): { art: string; tint: Tint } {
+  if (typeof blog.cover === "string" && blog.cover) {
+    const [art, tint] = blog.cover.split(":");
+    if ((ART.includes(art) || isTopicArt(art)) && TINTS.includes(tint as Tint)) return { art, tint: tint as Tint };
+  }
   const known = TITLE.find(([words]) => words.test(blog.title));
   if (known) return { art: known[1], tint: known[2] };
   return { art: CATEGORY.find(([words]) => words.test(blog.category ?? ""))?.[1] ?? "notebook", tint: TINTS[hash(blog.slug) % TINTS.length] };

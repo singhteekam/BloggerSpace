@@ -74,7 +74,7 @@ function toPublicComment(comment) {
 }
 
 const PUBLIC_BLOG_FIELDS = [
-  "_id", "blogId", "slug", "title", "category", "tags", "content", "status",
+  "_id", "blogId", "slug", "title", "cover", "category", "tags", "content", "status",
   "createdAt", "lastUpdatedAt", "blogViews", "blogScore",
   "contentOrigin", // drives the AI disclosure on the article page
 ];

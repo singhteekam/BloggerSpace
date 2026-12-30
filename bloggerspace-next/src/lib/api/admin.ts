@@ -13,6 +13,7 @@ export type AdminBlog = {
   title: string;
   slug: string;
   category: string;
+  cover?: string;
   tags: string[];
   status: string;
   currentReviewer: string;
@@ -127,6 +128,7 @@ export type AdminBlogWritePayload = {
   title: string;
   content: string;
   category: string;
+  cover?: string;
   tags: string[];
   /** AI tools were used. Recorded once; the server never clears it. */
   aiAssisted?: boolean;
@@ -141,6 +143,7 @@ export type PublishPayload = {
   category: string;
   rating: number;
   reviewRemarks: string;
+  cover?: string;
   tags: string[];
   userId: string;
   role: string;
@@ -333,7 +336,7 @@ export const adminApi = {
   saveAdminBlogEdit: (
     blogId: string,
     userId: string,
-    payload: { title: string; slug: string; content: string; category: string; tags: string[] },
+    payload: { title: string; slug: string; content: string; category: string; cover?: string; tags: string[] },
   ) => api.put<{ message: string }>(`/api/admin/blogs/edit/${blogId}`, payload, { params: p(userId) }),
 
   discardBlog: (blogId: string, userId: string) =>
@@ -411,7 +414,7 @@ export const adminApi = {
 
   // ── Saved blogs ───────────────────────────────────────────────────
   getAdminSavedBlogs: (userId: string) =>
-    api.get<{ title: string; slug: string; category: string; tags: string[]; available?: boolean }[]>("/api/admin/savedblogs", { params: p(userId) }),
+    api.get<{ title: string; slug: string; category: string; cover?: string; tags: string[]; available?: boolean }[]>("/api/admin/savedblogs", { params: p(userId) }),
 
   addAdminSavedBlog: (userId: string, payload: { title: string; slug: string; category: string; tags: string[] }) =>
     api.patch<{ message: string }>("/api/admin/savedblogs/add", payload, { params: p(userId) }),

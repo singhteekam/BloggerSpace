@@ -123,3 +123,43 @@ test("the author submission flow still works", async () => {
   assert.equal((await api.call("PUT", `/api/blogs/editblog/save/${draft.json._id}`, { auth, body: edit({ slug: "mine", title: "Mine" }) })).status, 200);
   assert.equal(find(draft.json._id).status, "PENDING_REVIEW");
 });
+
+test("member covers persist through a draft, edits, review and resetting to automatic", async () => {
+  const auth = tokenFor(s.author, "user");
+  const body = edit({ slug: "mine", title: "Mine" }, { cover: "mountains:plum" });
+  const draft = await api.call("POST", "/api/blogs/saveasdraft", { auth, body });
+  assert.equal(draft.status, 200);
+  const id = draft.json._id;
+  assert.equal(find(id).cover, body.cover);
+  const update = async fields => api.call("PUT", "/api/blogs/editblog/save/" + id + "?draft=true", { auth, body: { ...body, ...fields } });
+  assert.equal((await update({ cover: undefined })).status, 200);
+  assert.equal(find(id).cover, body.cover);
+  assert.equal((await update({ cover: "topic-103:sky" })).status, 200);
+  assert.equal(find(id).cover, "topic-103:sky");
+  for (const cover of ["topic-104:sky", "topic-0:sun", "bogus:sun", "doors:bogus", "https://bad.example/tracking.jpg", "data:image/png;base64,AA", {}, null])
+    assert.equal((await update({ cover })).status, 400);
+  assert.equal((await update({ cover: "" })).status, 200);
+  assert.equal(find(id).cover, "");
+  const url = "https://res.cloudinary.com/myblog/image/upload/v123/bloggerspace/content/a987xyz.webp";
+  assert.equal((await api.call("PUT", "/api/blogs/editblog/save/" + id, { auth, body: { ...body, cover: url } })).status, 200);
+  assert.equal(find(id).cover, url);
+  assert.equal(find(id).status, "PENDING_REVIEW");
+  assert.equal((await update({ cover: "" })).status, 409);
+  assert.equal((await api.call("GET", "/api/blogs/mine")).status, 404);
+});
+
+test("admin cover saves respect the publishing lock and reach public cards", async () => {
+  const body = edit({ slug: "original", title: "Original" }, { cover: "camera:coral" });
+  const auth = admin;
+  const draft = await api.call("POST", "/api/admin/blogs/saveasdraft", { auth, body });
+  assert.equal(draft.status, 200);
+  const id = draft.json._id;
+  assert.equal(find(id).cover, body.cover);
+  const url = "/api/admin/blogs/editblog/save/" + id;
+  assert.equal((await api.call("PUT", url, { auth, body })).status, 200);
+  assert.equal((await api.call("GET", "/api/blogs/original")).json.blog.cover, body.cover);
+  assert.equal((await api.call("GET", "/api/blogs/allblogs?view=card")).json.blogs[0].cover, body.cover);
+  rows(models.EditorialSettings)[0].publishing.locked = true;
+  assert.equal((await api.call("PUT", url, { auth, body: { ...body, cover: "" } })).status, 423);
+  assert.equal(find(id).cover, body.cover);
+});

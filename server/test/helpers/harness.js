@@ -79,6 +79,7 @@ function test(value, cond) {
 }
 function matches(doc, filter = {}) {
   return Object.entries(filter).every(([k, cond]) =>
+    k === "$and" ? cond.every((f) => matches(doc, f)) :
     k === "$or" ? cond.some((f) => matches(doc, f)) : test(valueAt(doc, k), cond));
 }
 function project(doc, select) {
@@ -95,7 +96,7 @@ function project(doc, select) {
     for (const k of keys) delete out[k.slice(1)];
     return out;
   }
-  const out = { _id: doc._id };
+  const out = keys.includes("-_id") ? {} : { _id: doc._id };
   for (const k of keys) {
     const [head, ...rest] = k.split(".");
     if (!rest.length) { if (doc[k] !== undefined) out[k] = doc[k]; } else if (Array.isArray(doc[head]) && typeof doc[head][0] === "object") doc[head].forEach((d, i) => { ((out[head] ??= [])[i] ??= {})[rest.join(".")] = valueAt(d, rest.join(".")); }); else if (Array.isArray(doc[head])) out[head] = []; else if (doc[head] != null) (out[head] ??= {})[rest.join(".")] = valueAt(doc[head], rest.join("."));

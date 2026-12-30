@@ -2,12 +2,14 @@
 
 import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
+import { SearchField, remember } from "@/components/blog/search-field";
 import { UI } from "@/lib/constants/terms";
 import { cn } from "@/lib/utils/cn";
 
 /** One field at every width. On /blogs the listing owns search and filters. */
 export function NavSearch() {
+  const [value, change] = useState("");
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const router = useRouter();
@@ -17,6 +19,13 @@ export function NavSearch() {
   const close = () => {
     setOpen(false);
     trigger.current?.focus();
+  };
+  const submit = (term: string) => {
+    const q = term.trim();
+    if (!q) return;
+    remember(q);
+    setOpen(false);
+    router.push("/blogs?" + new URLSearchParams({ q }));
   };
   return (
     <div
@@ -49,22 +58,10 @@ export function NavSearch() {
         )}
         onSubmit={(event) => {
           event.preventDefault();
-          const q = String(new FormData(event.currentTarget).get("q") ?? "").trim();
-          if (!q) return;
-          setOpen(false);
-          router.push("/blogs?" + new URLSearchParams({ q }));
+          submit(value);
         }}
       >
-        <div className="mx-auto flex max-w-xl items-center rounded-full border border-border bg-muted pl-4 text-muted-foreground focus-within:ring-2 focus-within:ring-ring lg:w-48 xl:w-56">
-          <Search aria-hidden="true" className="mr-2 size-4 shrink-0" />
-          <input
-            ref={focusInput}
-            name="q" type="search" enterKeyHint="search" required maxLength={100}
-            placeholder={UI.search} aria-label={UI.search}
-            className="h-11 min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground lg:h-10 lg:text-sm"
-          />
-          <button type="submit" onMouseDown={(event) => event.preventDefault()} aria-label="Submit search" className="grid size-10 place-items-center rounded-full text-primary hover:bg-primary/10"><ArrowRight className="size-4" /></button>
-        </div>
+        <SearchField key={String(open)} nav inputRef={focusInput} value={value} change={change} submit={submit} onPicked={() => setOpen(false)} />
       </form>
     </div>
   );

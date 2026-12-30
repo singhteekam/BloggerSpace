@@ -1,3 +1,4 @@
+import { findCategory } from "@/lib/blogs/search";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pageMetadata } from "@/lib/seo/page-metadata";
@@ -30,20 +31,6 @@ function parsePage(value: string | undefined): number | null {
 }
 
 const splitList = (value?: string) => (value ? value.split(",").filter(Boolean) : []);
-
-// Resolve only whole category names from the public catalogue. Never strip
-// punctuation from free text (C, C++ and C# are different searches).
-function findCategory(query: string, categories: string[]) {
-  const key = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
-  const term = key(query);
-  return categories.find((name) => key(name) === term) ??
-    categories.find((name) => {
-      const category = key(name);
-      if (!category.endsWith(".js")) return false;
-      const base = category.slice(0, -3);
-      return term === base + "js" || term === base + " js" || term === base;
-    });
-}
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { page: pageStr, category, tag, q, scope } = await searchParams;
@@ -95,7 +82,7 @@ export default async function BlogsPage({ searchParams }: Props) {
     search || selectedTags.length || selectedCategories.length
       ? topic.then((name) => fetchFilteredBlogs(name && !titleOnly
           ? { category: name, page }
-          : { search, tag: selectedTags, category: selectedCategories, page }))
+          : { search, titleOnly, tag: selectedTags, category: selectedCategories, page }))
       : fetchBlogs(page),
   ]);
 
@@ -112,7 +99,7 @@ export default async function BlogsPage({ searchParams }: Props) {
   return (
     <main className="mx-auto max-w-6xl px-4 pb-14 pt-7 sm:px-6 sm:pt-11">
       <header className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
-        <h1 className="font-serif text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-[2.75rem]">All Blogs</h1>
+        <h1 className="font-serif text-[1.8125rem] font-semibold leading-[1.1] tracking-tight sm:text-[2.5rem]">All Blogs</h1>
         <p className="text-sm text-muted-foreground" role="status">
           {total} {filtered ? total === 1 ? "result" : "results" : total === 1 ? "blog" : "blogs"}
           {totalPages > 1 && <> · Page {page} of {totalPages}</>}
@@ -140,11 +127,15 @@ export default async function BlogsPage({ searchParams }: Props) {
             </Link>
             <Link href="/blogs" className="ml-auto font-semibold text-primary underline underline-offset-4">Clear all</Link>
           </div>
-        ) : filtered && blogs.length > 0 && (
+        ) : filtered && (
           <div className="mt-3 flex items-start justify-between gap-3 px-1 text-sm">
             <span className="wrap-anywhere text-muted-foreground">
               {[search && `“${search}”`, ...selectedCategories, ...selectedTags.map((t) => "#" + t)].filter(Boolean).join(" · ")}
             </span>
+            {search && <Link prefetch={false} className="font-semibold text-primary underline underline-offset-4"
+              href={`/blogs?${new URLSearchParams({ q: search, ...(!titleOnly && { scope: "title" }), ...(category && { category }), ...(tag && { tag }) })}`}>
+              {titleOnly ? "Search all fields" : "Search titles only"}
+            </Link>}
             <Link href="/blogs" className="shrink-0 font-semibold text-primary underline underline-offset-4">Clear all</Link>
           </div>
         )}

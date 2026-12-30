@@ -1,3 +1,4 @@
+const { checkCover } = require("../utils/blogCover");
 const mongoose = require("mongoose");
 const Blog = require("../models/Blog");
 const User = require("../models/User");
@@ -40,7 +41,7 @@ const NOT_EDITABLE = {
   error: "not_editable",
   message: "This blog can no longer be edited here because it has moved past the draft stage.",
 };
-const AUTHOR_EDITABLE_STATUSES = ["DRAFT", "PENDING_REVIEW", "AWAITING_AUTHOR"];
+const AUTHOR_EDITABLE_STATUSES = ["DRAFT", "AWAITING_AUTHOR"];
 
 // `req.query.userId` is set from the verified token by the authenticate middleware.
 // Admins may open any blog; they have their own screens, but the route accepts them.
@@ -108,6 +109,7 @@ exports.blogsHomepage = async (req, res) => {
       const x = {
         _id: blog._id,
         slug: blog.slug,
+        cover: blog.cover,
         title: blog.title,
         category: blog.category,
         tags: blog.tags,
@@ -171,6 +173,13 @@ exports.fetchAllBlogs = async (req, res) => {
   const { page, limit, skip } = parsePaging(req.query, 6);
 
   try {
+    if (req.query.view === "suggestions") {
+      const rows = await Blog.find({ status: { $in: PUBLIC_STATUSES } })
+        .select("slug title category tags cover -_id")
+        .sort({ lastUpdatedAt: -1, _id: 1 }).limit(2001).lean().exec();
+      res.set("Cache-Control", "public, max-age=60, s-maxage=120");
+      return res.json({ blogs: toPublicBlogs(rows.slice(0, 2000)), truncated: rows.length > 2000 });
+    }
     const [blogs, total] = await Promise.all([
       Blog.find({ status: { $in: PUBLIC_STATUSES } })
         .select(listFields(req.query))
@@ -211,7 +220,13 @@ exports.fetchAllBlogsFromDB = async (req, res) => {
     };
 
     if (search) {
-      match.title = { $regex: search, $options: "i" };
+      if (req.query.scope === "all") {
+        // Literal user text only. Keep explicit category/tag filters as an AND.
+        const contains = { $regex: search.slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+        match.$and = [{ $or: [{ title: contains }, { category: contains }, { tags: contains }] }];
+      } else {
+        match.title = { $regex: search, $options: "i" };
+      }
     }
 
     const categoryValues = categoryParam ? categoryParam.split(",").map((v) => v.trim()).filter(Boolean) : [];
@@ -305,7 +320,7 @@ exports.fetchTopViewedBlogs = async (req, res) => {
     const blogs = await Blog.find({ status: { $in: PUBLIC_STATUSES } })
       .sort({ blogViews: -1 })
       .limit(10)
-      .select("title slug blogViews blogLikes") // Select only needed fields
+      .select("title slug cover blogViews blogLikes") // Select only needed fields
       .lean();
 
     res.json({ blogs: toPublicBlogs(blogs) });
@@ -322,7 +337,7 @@ exports.getRecommendedBlogs = async (req, res) => {
     const userId = req.query.userId;
     const LIMIT = 6;
     const PUBLISHED = { status: { $in: PUBLIC_STATUSES } };
-    const SELECT = "title slug category tags status blogViews blogLikes createdAt lastUpdatedAt blogScore authorDetails";
+    const SELECT = "title slug cover category tags status blogViews blogLikes createdAt lastUpdatedAt blogScore authorDetails";
 
     const trending = async () =>
       toPublicBlogs(
@@ -407,7 +422,7 @@ exports.fetchRelatedBlogs = async (req, res) => {
 
     const PUBLISHED = { $in: PUBLIC_STATUSES };
     const LIMIT = 4;
-    const SELECT = "title slug blogViews blogLikes category tags createdAt";
+    const SELECT = "title slug cover blogViews blogLikes category tags createdAt";
 
     // Title keywords (escaped for safe regex; stop-words + short words dropped).
     const STOP = new Set(["the", "a", "an", "and", "or", "in", "on", "of", "to", "for", "with", "is", "are", "how"]);
@@ -638,6 +653,7 @@ exports.viewBlogRoute = async (req, res) => {
 
 exports.saveAsDraftBlog = async (req, res) => {
   try {
+    if (!checkCover(req, res)) return;
     const { slug, title, content, category, tags } = req.body;
     const userId = req.query.userId; // the verified token, not the request body
 
@@ -679,6 +695,7 @@ exports.saveAsDraftBlog = async (req, res) => {
       blog.lastUpdatedAt = new Date(new Date().getTime() + 330 * 60000);
       blog.tags = tags;
       applyNotes(blog, req.body, { draft: true });
+      if (req.body.cover !== undefined) blog.cover = req.body.cover;
       await blog.save();
 
       logger.debug("Blog saved as draft. Title: " + title);
@@ -686,6 +703,7 @@ exports.saveAsDraftBlog = async (req, res) => {
     }
 
     const newPost = new Blog({
+      cover: req.body.cover,
       slug,
       title,
       content: compressedContent,
@@ -748,6 +766,7 @@ exports.isUniqueSlug = async (req, res) => {
 
 exports.createNewBlog = async (req, res) => {
   try {
+    if (!checkCover(req, res)) return;
     const { slug, title, content, category, tags } = req.body;
     const userId = req.query.userId; // the verified token, not the request body
 
@@ -775,6 +794,7 @@ exports.createNewBlog = async (req, res) => {
     );
 
     const newPost = new Blog({
+      cover: req.body.cover,
       slug,
       title,
       content: compressedContent,
@@ -922,6 +942,7 @@ exports.editBlog = async (req, res) => {
 
 exports.saveEditedBlog = async (req, res) => {
   try {
+    if (!checkCover(req, res)) return;
     // const { id } = req.params;
     const { slug, title, content, category } = req.body;
     // draft=true: save content only, preserve current status (no review submission)
@@ -973,6 +994,8 @@ exports.saveEditedBlog = async (req, res) => {
     }
 
     // Save the updated blog
+    if (req.body.cover !== undefined) blog.cover = req.body.cover;
+    if (Array.isArray(req.body.tags)) blog.tags = req.body.tags;
     await blog.save();
     logger.debug("Blog updated successfully. Title: " + blog.title);
 
@@ -1260,7 +1283,7 @@ exports.searchBlogsFromDB = async (req, res) => {
 // loaded page. Trims payload: no heavy `content`, no redundant author populate
 // (it's always the requesting user), no likes/comments arrays the list ignores.
 const MYBLOGS_PAGE_SIZE = 10;
-const MYBLOGS_LIST_SELECT = "title slug category tags status blogViews createdAt lastUpdatedAt gems";
+const MYBLOGS_LIST_SELECT = "title slug cover category tags status blogViews createdAt lastUpdatedAt gems";
 
 async function fetchAuthorBlogsByStatus(req, res, status) {
   try {

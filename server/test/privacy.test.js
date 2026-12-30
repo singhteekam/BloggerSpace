@@ -133,3 +133,18 @@ test("the burst guard stops a flood from one address and nobody else", () => {
   };
   assert.deepEqual([ask("1.1.1.1"), ask("1.1.1.1"), ask("1.1.1.1"), ask("2.2.2.2")], [200, 200, 429, 200]);
 });
+
+test("suggestions include only public blog metadata and search stays literal across fields", async () => {
+  s.blog({ title: "A hidden detail", slug: "numbers", category: "Math", cover: "bars:teal", tags: ["C++"] });
+  const result = await api.call("GET", "/api/blogs/allblogs?view=suggestions");
+  assert.equal(result.status, 200);
+  assertClean(result, "suggestions");
+  assert.deepEqual(result.json.blogs.map(b => b.slug).sort(), ["admin-post", "live-post", "numbers"]);
+  for (const b of result.json.blogs) assert.ok(Object.keys(b).every(key => ["slug", "title", "category", "cover", "tags"].includes(key)));
+  const find = async q => (await api.call("GET", "/api/blogs/fetchallblogs?scope=all&search=" + q)).json.blogs.map(b => b.slug);
+  assert.deepEqual(await find("C%2B%2B"), ["numbers"]);
+  assert.deepEqual(await find("math"), ["numbers"]);
+  assert.deepEqual(await find("math&category=JavaScript"), []);
+  assert.deepEqual(await find(".*"), []);
+  assert.deepEqual(await find("hidden"), ["numbers"]);
+});

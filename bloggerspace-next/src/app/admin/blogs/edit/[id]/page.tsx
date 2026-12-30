@@ -17,6 +17,7 @@ import { adminApi, type GemsInfo, type ReviewHistoryEntry } from "@/lib/api/admi
 import { GemsDialog } from "@/components/admin/gems-dialog";
 import { ReviewHistoryTimeline } from "@/components/admin/review-history-timeline";
 import { useDraftGuard } from "@/hooks/use-draft-guard";
+import { CoverPicker } from "@/components/editor/cover-picker";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
 import { DraftRecovery } from "@/components/editor/draft-recovery";
 import { SlugAvailability } from "@/components/blog/title-availability";
@@ -51,6 +52,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [otherCategory, setOtherCategory] = useState("");
+  const [cover, setCover] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [notes, setNotes] = useState<Partial<SubmissionNotes>>();
   const [content, setContent] = useState("");
@@ -95,6 +97,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
           setOtherCategory(b.category);
         }
         setTags(b.tags ?? []);
+        setCover(b.cover ?? "");
         setNotes(b.submissionNotes);
         setContent(b.content);
         setSlug(b.slug);
@@ -110,23 +113,24 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
       .finally(() => setLoading(false));
   }, [blogId, user]);
 
-  // Slug auto-updates with title
-  useEffect(() => {
-    if (title) setSlug(toSlug(title));
-  }, [title]);
+  // Loading a blog to change only the cover must preserve its existing URL.
+  const changeTitle = (next: string) => {
+    setTitle(next);
+    if (next && !/PUBLISHED/.test(blogStatus)) setSlug(toSlug(next));
+  };
 
   const buildPayload = useCallback(() => ({
     title,
     slug,
     content,
     category: category === "Other" ? otherCategory.trim() : category,
-    tags,
-  }), [title, slug, content, category, otherCategory, tags]);
+    tags, cover,
+  }), [title, slug, content, category, otherCategory, tags, cover]);
 
-  const written = useMemo(() => ({ title, category, otherCategory, tags, content }), [title, category, otherCategory, tags, content]);
+  const written = useMemo(() => ({ title, category, otherCategory, tags, cover, content }), [title, category, otherCategory, tags, cover, content]);
   const guard = useDraftGuard({
     userId: user?._id, scope: `review:${blogId}`, value: written, ready: Boolean(user) && !loading && Boolean(blogStatus),
-    onRestore: (v) => { setTitle(v.title); setCategory(v.category); setOtherCategory(v.otherCategory); setTags(v.tags); setContent(v.content); },
+    onRestore: (v) => { changeTitle(v.title); setCategory(v.category); setOtherCategory(v.otherCategory); setTags(v.tags); setCover(v.cover ?? ""); setContent(v.content); },
   });
 
   const handleSaveDraft = async () => {
@@ -159,8 +163,8 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
         slug,
         title,
         content,
-        category,
-        tags,
+        category: category === "Other" ? otherCategory.trim() : category,
+        tags, cover,
         rating,
         reviewRemarks: remarks.trim(),
         userId: user._id,
@@ -440,7 +444,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
             <Input
               id="title"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => changeTitle(e.target.value)}
               placeholder="Blog title…"
               className="text-lg"
             />
@@ -469,7 +473,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
                     value={otherCategory}
                     onChange={(e) => setOtherCategory(e.target.value)}
                   />
-                  <p className="text-xs text-muted-foreground">Required when "Other" is selected.</p>
+                  <p className="text-xs text-muted-foreground">Required when you choose Other.</p>
                 </div>
               )}
             </div>
@@ -486,12 +490,16 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
 
           <SubmissionNotesView notes={notes} />
 
+          <CoverPicker blog={{ slug: slug || "new", title, category: category === "Other" ? otherCategory : category, cover }}
+            content={content} change={setCover} />
+
           {/* Editor */}
           <div className="space-y-1.5">
             <Label>Content</Label>
             <TipTapEditor
+              cover={cover} slug={slug}
               content={content} onChange={setContent} placeholder="Blog content…" minHeight="520px"
-              title={title} onTitleChange={setTitle} category={category === "Other" ? otherCategory : category} author={authorDetails?.fullName}
+              title={title} onTitleChange={changeTitle} category={category === "Other" ? otherCategory : category} author={authorDetails?.fullName}
               onSave={/PUBLISHED/.test(blogStatus) ? undefined : handleSaveDraft} saving={isSaving} guard={guard}
             />
           </div>

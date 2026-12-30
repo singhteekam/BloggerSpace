@@ -1,25 +1,27 @@
-import { coverLook, type Tint } from "@/lib/blogs/look";
+import { CoverPhoto } from "./cover-photo";
+import { coverLook, spriteFor, isCoverPhoto, type CoverSubject, type Tint } from "@/lib/blogs/look";
 import { cn } from "@/lib/utils/cn";
 
-/** A drawing from the one file that holds them all (public/brand/covers-2.svg). `whole`: never cropped; the colour fills the rest. */
+/** Only request the sprite used by this drawing. `whole`: never cropped; the colour fills the rest. */
 export function Art({ art, tint, whole = false, className }: { art: string; tint: Tint; whole?: boolean; className?: string }) {
   return (
     <div aria-hidden="true" className={cn("cover", `tint-${tint}`, className)}>
-      <svg viewBox="0 0 320 200" preserveAspectRatio={whole ? "xMidYMax meet" : "xMidYMid slice"}><use href={`/brand/covers-2.svg#${art}`} /></svg>
+      <svg viewBox="0 0 320 200" preserveAspectRatio={whole ? "xMidYMax meet" : "xMidYMid slice"}><use href={`${spriteFor(art)}#${art}`} /></svg>
     </div>
   );
 }
 
 /** Our own drawing for a blog without a photo. */
-export function BlogCover({ blog, whole, className }: { blog: { slug: string; title: string; category?: string }; whole?: boolean; className?: string }) {
-  return <Art {...coverLook(blog)} whole={whole} className={className} />;
+export function BlogCover({ blog, whole, className }: { blog: CoverSubject; whole?: boolean; className?: string }) {
+  const fallback = <Art {...coverLook(blog)} whole={whole} className={className} />;
+  return isCoverPhoto(blog.cover) ? <CoverPhoto key={blog.cover} url={blog.cover} className={className} priority={whole}>{fallback}</CoverPhoto> : fallback;
 }
 
 /** Larger illustrations for the rotating homepage. Fall back to the blog's normal cover. */
-export function FeatureCover({ blog }: { blog: { title: string; slug: string; category: string } }) {
+export function FeatureCover({ blog }: { blog: CoverSubject }) {
   const { art } = coverLook(blog);
   const shape = "aspect-[16/10] w-full rounded-2xl sm:aspect-[16/9] md:aspect-[16/11]";
-  if (!["counter", "pagetree", "pipes"].includes(art)) return <BlogCover blog={blog} whole className={shape} />;
+  if (blog.cover || !["counter", "pagetree", "pipes"].includes(art)) return <BlogCover blog={blog} whole className={shape} />;
   return (
     <div aria-hidden="true" className={cn("cover dark:brightness-90", shape)}>
       <svg viewBox="0 0 640 440" preserveAspectRatio="xMidYMid slice">

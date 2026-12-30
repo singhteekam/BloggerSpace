@@ -54,6 +54,7 @@ export type Blog = {
   slug: string;
   title: string;
   category: string;
+  cover?: string;
   tags: string[];
   content: string;
   authorDetails: BlogAuthor;

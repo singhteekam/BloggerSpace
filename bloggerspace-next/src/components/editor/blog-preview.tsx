@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Monitor, Smartphone, X } from "lucide-react";
+import { coverLook, spriteFor, isCoverPhoto } from "@/lib/blogs/look";
 import { cn } from "@/lib/utils/cn";
 import { renderBlogHtml } from "@/lib/utils/blog-html";
 import { mountReader } from "@/lib/reader/mount-reader";
@@ -14,7 +15,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
  * Shows the text with the styles of the public blog page. It is a separate small document without
  * any permission to run scripts, so a phone preview has a real phone width and pasted code stays code.
  */
-export function BlogPreview({ title, category, author, html, onClose }: { title?: string; category?: string; author?: string; html: string; onClose: () => void }) {
+export function BlogPreview({ title, slug, cover, category, author, html, onClose }: { title?: string; slug?: string; cover?: string; category?: string; author?: string; html: string; onClose: () => void }) {
   const [phone, setPhone] = useState(() => innerWidth < 640);
   const small = typeof window !== "undefined" && innerWidth < 640;
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -36,9 +37,14 @@ export function BlogPreview({ title, category, author, html, onClose }: { title?
   }, [onClose]);
 
   const doc = useMemo(() => {
+    const { art, tint } = coverLook({ title: title ?? "", slug: slug || "new", category, cover });
+    const picture = isCoverPhoto(cover)
+      ? `<img src="${cover}" alt="" class="size-full object-cover">`
+      : `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMax meet"><use href="${spriteFor(art)}#${art}"/></svg>`;
+    const hero = cover === undefined ? "" : `<div class="cover tint-${tint} mt-6 aspect-[2/1] rounded-xl sm:aspect-[12/5]">${picture}</div>`;
     const css = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'), (n) => (n instanceof HTMLLinkElement ? `<link rel="stylesheet" href="${n.href}">` : n.outerHTML)).join("");
-    return `<!doctype html><html class="${document.documentElement.className.replace("bs-writing", "")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base href="${location.origin}/" target="_blank">${css}</head><body class="bg-background font-sans text-foreground"><main class="mx-auto max-w-3xl px-6 py-10">${category ? `<p class="mb-3 text-sm font-medium text-primary">${esc(category)}</p>` : ""}<h1 class="font-serif text-[1.875rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.5rem] lg:text-[2.75rem]">${esc(title || "Untitled blog")}</h1>${author ? `<p class="mt-5 text-sm text-muted-foreground">${esc(author)}</p>` : ""}<hr class="mt-8"><article class="py-10"><div class="blog-prose text-[1.125rem] sm:text-[1.1875rem]">${renderBlogHtml(html) || '<p class="text-muted-foreground">Nothing written yet.</p>'}</div></article></main></body></html>`;
-  }, [title, category, author, html]);
+    return `<!doctype html><html class="${document.documentElement.className.replace("bs-writing", "")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base href="${location.origin}/" target="_blank">${css}</head><body class="bg-background font-sans text-foreground"><main class="mx-auto max-w-3xl px-6 py-10">${category ? `<p class="mb-3 text-sm font-medium text-primary">${esc(category)}</p>` : ""}<h1 class="font-serif text-[1.6875rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.25rem] lg:text-[2.5rem]">${esc(title || "Untitled blog")}</h1>${author ? `<p class="mt-5 text-sm text-muted-foreground">${esc(author)}</p>` : ""}${hero}<article class="py-10"><div class="blog-prose text-[1.0625rem] sm:text-[1.125rem]">${renderBlogHtml(html) || '<p class="text-muted-foreground">Nothing written yet.</p>'}</div></article></main></body></html>`;
+  }, [title, category, author, html, slug, cover]);
 
   return createPortal(
     <div data-editor-panel="" role="dialog" aria-modal="true" aria-label="Preview of the blog" className="fixed inset-0 z-[85] flex flex-col bg-muted">

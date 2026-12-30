@@ -963,7 +963,7 @@ exports.userProfile = async (req, res) => {
     const scoredMatch = { ...publishedMatch, status: { $in: ["PUBLISHED", "ADMIN_PUBLISHED", "ARCHIVED"] } };
     const [blogs, blogsTotal, statsAgg] = await Promise.all([
       Blogs.find(publishedMatch)
-        .select("title slug blogViews blogLikes category tags createdAt lastUpdatedAt blogScore")
+        .select("title slug cover blogViews blogLikes category tags createdAt lastUpdatedAt blogScore")
         .sort({ lastUpdatedAt: -1 })
         .limit(PROFILE_BLOGS_PAGE_SIZE)
         .lean(),
@@ -1042,7 +1042,7 @@ exports.getUserProfileBlogs = async (req, res) => {
     }
     const [blogs, total] = await Promise.all([
       Blogs.find(match)
-        .select("title slug blogViews blogLikes category tags createdAt lastUpdatedAt blogScore")
+        .select("title slug cover blogViews blogLikes category tags createdAt lastUpdatedAt blogScore")
         .sort({ lastUpdatedAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)

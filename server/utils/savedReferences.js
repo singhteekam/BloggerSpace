@@ -7,9 +7,9 @@ const { PUBLIC_STATUSES } = require("./publicBlog");
 async function withAvailability(items) {
   const slugs = [...new Set((items ?? []).map((i) => i?.slug).filter(Boolean))];
   if (!slugs.length) return items ?? [];
-  const live = await Blog.find({ slug: { $in: slugs }, status: { $in: PUBLIC_STATUSES } }).select("slug").lean();
-  const liveSlugs = new Set(live.map((b) => b.slug));
-  return items.map((i) => ({ ...i, available: liveSlugs.has(i.slug) }));
+  const live = await Blog.find({ slug: { $in: slugs }, status: { $in: PUBLIC_STATUSES } }).select("slug cover").lean();
+  const liveSlugs = new Map(live.map((b) => [b.slug, b.cover]));
+  return items.map((i) => ({ ...i, cover: liveSlugs.get(i.slug), available: liveSlugs.has(i.slug) }));
 }
 
 module.exports = { withAvailability };

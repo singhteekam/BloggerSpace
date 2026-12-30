@@ -2,8 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Search, X } from "lucide-react";
-import { UI } from "@/lib/constants/terms";
+import { SearchField, remember } from "./search-field";
 import { CategoryFilter } from "./category-tabs";
 
 type Props = {
@@ -24,6 +23,7 @@ export function BlogSearch({ query, titleOnly, topicSearch, categories, tags, se
   const [chosen, setChosen] = useState(selectedTags);
   function submit(q: string, category: string[], tag: string[]) {
     if (pending) return;
+    remember(q);
     const next = new URLSearchParams();
     if (q.trim()) next.set("q", q.trim());
     if (titleOnly && q.trim() && q.trim() === query) next.set("scope", "title");
@@ -41,18 +41,9 @@ export function BlogSearch({ query, titleOnly, topicSearch, categories, tags, se
     <form role="search" action="/blogs" aria-busy={pending}
       onSubmit={(e) => { e.preventDefault(); apply(); }}
       className="grid grid-cols-2 items-center gap-2.5 md:grid-cols-[minmax(0,1fr)_11rem_10rem_auto] lg:gap-3">
-      <div className="flex h-11 min-w-0 items-center rounded-xl border border-input bg-background px-3.5 focus-within:ring-2 focus-within:ring-ring max-md:col-span-2">
-        <Search className="mr-2.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <input name="q" type="search" aria-label={UI.search} placeholder="Title or category" enterKeyHint="search"
-          value={value} maxLength={100} onChange={(e) => setValue(e.target.value)}
-          className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
-        {value && (
-          <button type="button" aria-label="Clear search" className="-mr-3 grid size-10 place-items-center text-muted-foreground hover:text-foreground"
-            onClick={() => { setValue(""); if (query) submit("", cats, chosen); }}>
-            <X className="size-4" />
-          </button>
-        )}
-      </div>
+      <SearchField value={value} change={setValue} submit={q => submit(q, cats, chosen)}
+        categories={cats} tags={chosen} titleOnly={titleOnly && value.trim() === query}
+        onClear={() => { if (query) submit("", cats, chosen); }} />
       <CategoryFilter kind="categories" options={categories} selected={cats} change={setCats} apply={apply} />
       <CategoryFilter kind="tags" options={tags} selected={chosen} change={setChosen} apply={apply} />
       <button type="submit" disabled={pending}

@@ -12,6 +12,7 @@ import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { adminApi } from "@/lib/api/admin";
 import { blogWriteApi } from "@/lib/api/blog-write";
+import { CoverPicker } from "@/components/editor/cover-picker";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
 import { DraftRecovery } from "@/components/editor/draft-recovery";
 import { SlugAvailability } from "@/components/blog/title-availability";
@@ -40,6 +41,7 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
   const [slug, setSlug] = useState("");
   const [category, setCategory] = useState("");
   const [otherCategory, setOtherCategory] = useState("");
+  const [cover, setCover] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [content, setContent] = useState("");
   const [saving, setSaving] = useState(false);
@@ -50,11 +52,11 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
   const [approvalNote, setApprovalNote] = useState("");
   const [draftId, setDraftId] = useState<string | undefined>();
 
-  const written = useMemo(() => ({ title, slug, category, otherCategory, tags, content, aiUsed, draftId }), [title, slug, category, otherCategory, tags, content, aiUsed, draftId]);
+  const written = useMemo(() => ({ title, slug, category, otherCategory, tags, cover, content, aiUsed, draftId }), [title, slug, category, otherCategory, tags, cover, content, aiUsed, draftId]);
   // The id of the stored draft goes with the copy, so a restored text is saved to the same draft.
   const guard = useDraftGuard({
     userId: adminId, scope: "admin:new", value: written, ready: true,
-    onRestore: (v) => { setTitle(v.title); setSlug(v.slug); setCategory(v.category); setOtherCategory(v.otherCategory); setTags(v.tags); setContent(v.content); setAiUsed(v.aiUsed); setDraftId(v.draftId); },
+    onRestore: (v) => { setTitle(v.title); setSlug(v.slug); setCategory(v.category); setOtherCategory(v.otherCategory); setTags(v.tags); setCover(v.cover ?? ""); setContent(v.content); setAiUsed(v.aiUsed); setDraftId(v.draftId); },
   });
 
   const generateWithAI = async () => {
@@ -82,7 +84,7 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
     slug: slug || toSlug(title.trim()),
     content,
     category: effectiveCategory(),
-    tags,
+    tags, cover,
     aiAssisted: aiUsed || undefined,
   });
 
@@ -182,7 +184,7 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
                     value={otherCategory}
                     onChange={(e) => setOtherCategory(e.target.value)}
                   />
-                  <p className="text-xs text-muted-foreground">Required when "Other" is selected.</p>
+                  <p className="text-xs text-muted-foreground">Required when you choose Other.</p>
                 </div>
               )}
             </div>
@@ -195,6 +197,9 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
             </div>
           </div>
 
+          <CoverPicker blog={{ slug: slug || "new", title, category: category === "Other" ? otherCategory : category, cover }}
+            content={content} change={setCover} />
+
           {/* Content */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
@@ -202,6 +207,7 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
               <AiDraftMenu busy={isGenerating} disabled={!title.trim() || title.trim().length < 3} onDraft={generateWithAI} />
             </div>
             <TipTapEditor
+              cover={cover} slug={slug}
               content={content} onChange={setContent} placeholder="Write your blog…" minHeight="400px"
               title={title} onTitleChange={(t) => { setTitle(t); setSlug(toSlug(t.trim())); }} category={category === "Other" ? otherCategory : category} author={adminName}
               onSave={handleSaveDraft} saving={saving} guard={guard}

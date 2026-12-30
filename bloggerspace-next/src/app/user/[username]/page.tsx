@@ -63,7 +63,7 @@ export default async function PublicProfilePage({ params }: Props) {
         {/* Info */}
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center  gap-2">
-            <h1 className="font-serif text-[1.875rem] font-semibold leading-tight tracking-[-0.022em] sm:text-[2.375rem]">
+            <h1 className="font-serif text-[1.75rem] font-semibold leading-tight tracking-[-0.022em] sm:text-[2.25rem]">
               {profile.fullName}
             </h1>
             {profile.isVerified && (

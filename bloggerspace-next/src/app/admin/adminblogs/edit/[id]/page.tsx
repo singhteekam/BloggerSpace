@@ -13,6 +13,7 @@ import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { adminApi, type AdminBlogDetail } from "@/lib/api/admin";
 import { blogWriteApi } from "@/lib/api/blog-write";
+import { CoverPicker } from "@/components/editor/cover-picker";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
 import { DraftRecovery } from "@/components/editor/draft-recovery";
 import { SlugAvailability } from "@/components/blog/title-availability";
@@ -48,6 +49,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
   const [slug, setSlug] = useState("");
   const [category, setCategory] = useState("");
   const [otherCategory, setOtherCategory] = useState("");
+  const [cover, setCover] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [content, setContent] = useState("");
 
@@ -75,16 +77,17 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
           setOtherCategory(storedCat);
         }
         setTags(b.tags ?? []);
+        setCover(b.cover ?? "");
         setContent(b.content ?? "");
       })
       .catch(() => toast.error("Failed to load blog."))
       .finally(() => setLoadingBlog(false));
   }, [blogId, adminId]);
 
-  const written = useMemo(() => ({ title, slug, category, otherCategory, tags, content, aiUsed }), [title, slug, category, otherCategory, tags, content, aiUsed]);
+  const written = useMemo(() => ({ title, slug, category, otherCategory, tags, cover, content, aiUsed }), [title, slug, category, otherCategory, tags, cover, content, aiUsed]);
   const guard = useDraftGuard({
     userId: adminId, scope: `admin:${blogId}`, value: written, ready: !loadingBlog && Boolean(blog) && blog?.status !== "ARCHIVED",
-    onRestore: (v) => { setTitle(v.title); setSlug(v.slug); setCategory(v.category); setOtherCategory(v.otherCategory); setTags(v.tags); setContent(v.content); setAiUsed(v.aiUsed); },
+    onRestore: (v) => { setTitle(v.title); setSlug(v.slug); setCategory(v.category); setOtherCategory(v.otherCategory); setTags(v.tags); setCover(v.cover ?? ""); setContent(v.content); setAiUsed(v.aiUsed); },
   });
 
   const aiRecorded = !!blog?.contentOrigin;
@@ -119,7 +122,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
     slug: slug || toSlug(title.trim()),
     content,
     category: category === "Other" ? otherCategory.trim() : category,
-    tags,
+    tags, cover,
     aiAssisted: aiUsed || undefined,
   });
 
@@ -251,7 +254,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
                     value={otherCategory}
                     onChange={(e) => setOtherCategory(e.target.value)}
                   />
-                  <p className="text-xs text-muted-foreground">Required when "Other" is selected.</p>
+                  <p className="text-xs text-muted-foreground">Required when you choose Other.</p>
                 </div>
               )}
             </div>
@@ -264,6 +267,9 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
             </div>
           </div>
 
+          <CoverPicker blog={{ slug: slug || "new", title, category: category === "Other" ? otherCategory : category, cover }}
+            content={content} change={setCover} disabled={isArchived} />
+
           {/* Content */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
@@ -271,6 +277,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
               <AiDraftMenu busy={isGenerating} disabled={!title.trim() || title.trim().length < 3} onDraft={generateWithAI} />
             </div>
             <TipTapEditor
+              cover={cover} slug={slug}
               content={content} onChange={setContent} placeholder="Write your blog…" minHeight="400px"
               title={title} onTitleChange={(t) => { setTitle(t); setSlug(toSlug(t.trim())); }} category={category === "Other" ? otherCategory : category} author={authorName}
               onSave={isLive || isArchived ? undefined : handleSaveDraft} saving={saving} guard={guard}

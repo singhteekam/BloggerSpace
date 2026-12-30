@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { isAxiosError } from "axios";
@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BlogCover } from "@/components/blog/blog-cover";
+import { CoverPicker } from "@/components/editor/cover-picker";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { TagsInput } from "@/components/blog/tags-input";
 import { EMPTY_NOTES, notesProblem, SubmissionNotesFields } from "@/components/blog/submission-notes";
@@ -65,9 +65,10 @@ function NewBlogForm() {
   }, [user, authLoading, router]);
 
   const [content, setContent] = useState("");
+  const [cover, setCover] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [slug, setSlug] = useState("");
-  const [titleStatus, setTitleStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
+  const [original, setOriginal] = useState<{ title: string; slug: string }>();
+  const [checked, setChecked] = useState<{ slug: string; status: "idle" | "available" | "taken" }>();
   // The draft whose stored text is on the screen: loaded, or created here by the first save.
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const createdId = useRef<string | null>(null);
@@ -83,13 +84,13 @@ function NewBlogForm() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
-  const titleValue = watch("title", "");
-  const categoryValue = watch("category", "");
+  const titleValue = useWatch({ control, name: "title", defaultValue: "" });
+  const categoryValue = useWatch({ control, name: "category", defaultValue: "" });
 
   // Only DRAFT and AWAITING_AUTHOR are user-editable; everything else (PENDING_REVIEW,
   // UNDER_REVIEW, PUBLISHED, …) means the blog has already moved past the author's hands.
@@ -97,8 +98,8 @@ function NewBlogForm() {
 
   // Everything the writer could lose. A copy stays in this browser until it is saved on the server.
   const written = useMemo(
-    () => ({ title: titleValue, category: categoryValue, otherCategory, tags, content, notes }),
-    [titleValue, categoryValue, otherCategory, tags, content, notes],
+    () => ({ title: titleValue, category: categoryValue, otherCategory, tags, content, cover, notes }),
+    [titleValue, categoryValue, otherCategory, tags, content, cover, notes],
   );
   const guard = useDraftGuard({
     userId: user?._id,
@@ -110,6 +111,7 @@ function NewBlogForm() {
       setValue("category", v.category);
       setOtherCategory(v.otherCategory);
       setTags(v.tags);
+      setCover(v.cover ?? "");
       setNotes(v.notes);
       setContent(v.content);
     },
@@ -124,30 +126,23 @@ function NewBlogForm() {
     return () => window.removeEventListener("resize", fit);
   }, [titleValue, authLoading, loadingEdit]);
 
-  // Slug
+  // Keep the existing URL on cover-only edits. The saved title needs no duplicate check.
+  const sameTitle = original && original.title === titleValue;
+  const slug = sameTitle ? original.slug : toSlug(titleValue);
+  const titleStatus = sameTitle || slug.length < 3 ? "idle" : checked?.slug === slug ? checked.status : "checking";
   useEffect(() => {
-    setSlug(toSlug(titleValue));
-  }, [titleValue]);
-
-  // Slug uniqueness check (debounced 600 ms). The slug is the unique key, so we
-  // validate the slug derived from the title — two titles can map to one slug.
-  useEffect(() => {
-    const s = toSlug(titleValue || "");
-    if (s.length < 3) {
-      setTitleStatus("idle");
-      return;
-    }
-    setTitleStatus("checking");
+    if (sameTitle || slug.length < 3) return;
+    let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const res = await blogWriteApi.checkSlug(s, editId ?? undefined);
-        setTitleStatus(res.data.message === "Available" ? "available" : "taken");
+        const res = await blogWriteApi.checkSlug(slug, editId ?? undefined);
+        if (!cancelled) setChecked({ slug, status: res.data.message === "Available" ? "available" : "taken" });
       } catch {
-        setTitleStatus("idle");
+        if (!cancelled) setChecked({ slug, status: "idle" });
       }
     }, 600);
-    return () => clearTimeout(timer);
-  }, [titleValue, editId]);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [slug, editId, sameTitle]);
 
   // Load blog for edit mode
   useEffect(() => {
@@ -165,7 +160,8 @@ function NewBlogForm() {
           setOtherCategory(blog.category);
         }
         setTags(blog.tags ?? []);
-        setSlug(blog.slug);
+        setCover(blog.cover ?? "");
+        setOriginal({ title: blog.title, slug: blog.slug });
         setContent(blog.content);
         setBlogStatus(blog.status ?? null);
         setNotes({ ...EMPTY_NOTES, ...blog.submissionNotes });
@@ -183,7 +179,7 @@ function NewBlogForm() {
     title: data.title,
     content,
     category: data.category === "Other" ? otherCategory.trim() : data.category,
-    tags,
+    tags, cover,
     userId: user!._id,
     authorEmail: user!.email,
     submissionNotes: notes,
@@ -195,7 +191,7 @@ function NewBlogForm() {
   };
 
   // Stays on the page, so that writing can go on. It never submits or publishes.
-  const saveDraft = handleSubmit(async (data) => {
+  const saveDraft = () => handleSubmit(async (data) => {
     if (!user || isSavingDraft) return;
     const sent = written;
     const effectiveCategory = data.category === "Other" ? otherCategory.trim() : data.category;
@@ -203,7 +199,7 @@ function NewBlogForm() {
     setIsSavingDraft(true);
     try {
       if (editId) {
-        await blogWriteApi.updateDraft(editId, { slug, title: data.title, content, category: effectiveCategory, tags, submissionNotes: notes });
+        await blogWriteApi.updateDraft(editId, { slug, title: data.title, content, category: effectiveCategory, tags, cover, submissionNotes: notes });
         guard.saved(sent);
       } else {
         const { data: created } = await blogWriteApi.saveDraft(buildPayload(data));
@@ -219,7 +215,7 @@ function NewBlogForm() {
     } finally {
       setIsSavingDraft(false);
     }
-  }, complain);
+  }, complain)();
 
   const submitForReview = handleSubmit(async (data) => {
     if (!user) return;
@@ -245,7 +241,7 @@ function NewBlogForm() {
     setIsSubmitting(true);
     try {
       if (editId) {
-        await blogWriteApi.update(editId, { slug, title: data.title, content, category: effectiveCategory, tags, submissionNotes: notes });
+        await blogWriteApi.update(editId, { slug, title: data.title, content, category: effectiveCategory, tags, cover, submissionNotes: notes });
         toast.success("Blog submitted for review.");
       } else {
         await blogWriteApi.create(buildPayload(data));
@@ -283,8 +279,6 @@ function NewBlogForm() {
       </div>
 
       <div className="space-y-7">
-        {/* Title, with the cover that readers will see */}
-        <div className="grid items-end gap-5 sm:grid-cols-[minmax(0,1fr)_13rem] sm:gap-8">
         <div className="space-y-1.5">
           <Label htmlFor="title" className="sr-only">Title</Label>
           <textarea
@@ -310,12 +304,6 @@ function NewBlogForm() {
             <p className="text-xs text-destructive">{errors.title.message}</p>
           )}
         </div>
-          <figure className="max-sm:hidden">
-            <BlogCover blog={{ slug: slug || "new", title: titleValue ?? "", category: categoryValue === "Other" ? otherCategory : categoryValue }} className="rounded-lg" />
-            <figcaption className="mt-2 text-xs leading-4 text-muted-foreground">The cover follows your title and category.</figcaption>
-          </figure>
-        </div>
-
         {/* Category + Tags row */}
         <div className="grid gap-4 sm:grid-cols-2">
           {/* Category combobox */}
@@ -335,7 +323,7 @@ function NewBlogForm() {
                   value={otherCategory}
                   onChange={(e) => setOtherCategory(e.target.value)}
                 />
-                <p className="text-xs text-muted-foreground">Required when "Other" is selected.</p>
+                <p className="text-xs text-muted-foreground">Required when you choose Other.</p>
               </div>
             )}
           </div>
@@ -353,11 +341,15 @@ function NewBlogForm() {
           </div>
         </div>
 
+        <CoverPicker blog={{ slug: slug || "new", title: titleValue ?? "", category: categoryValue === "Other" ? otherCategory : categoryValue, cover }}
+          content={content} change={setCover} disabled={!isEditable} />
+
         {/* Editor */}
         <div className="space-y-1.5">
           <Label className="sr-only">Your blog</Label>
 
           <TipTapEditor
+            cover={cover} slug={slug}
             content={content}
             onChange={setContent}
             placeholder="Share what you've learned, where you've been, or how you solved a problem…"

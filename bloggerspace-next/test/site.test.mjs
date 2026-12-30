@@ -332,3 +332,16 @@ test("sharing pictures and the sitemap may be kept by the CDN", async () => {
     assert.match(res.headers.get("cache-control"), new RegExp(`s-maxage=${seconds}`), path);
   }
 });
+
+test("discovery returns only public metadata, supports tags and keeps title-only searches separate", async () => {
+  const response = await get("/api/blog-index");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("cache-control"), /max-age=60/);
+  const { rows } = await response.json();
+  assert.ok(rows.some(b => b.slug === "published-8"));
+  assert.ok(!rows.some(b => b.slug === "archived-article"));
+  assert.equal(new Set(rows.map(b => b.slug)).size, rows.length);
+  for (const b of rows) assert.ok(Object.keys(b).every(k => ["slug","title","category","tags","cover"].includes(k)));
+  assert.match(await html("/blogs?q=alpha"), /href="\/blogs\/published-1"/);
+  assert.match(await html("/blogs?q=alpha&scope=title"), /No blogs found/);
+});

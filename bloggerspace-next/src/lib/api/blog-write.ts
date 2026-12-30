@@ -6,6 +6,7 @@ export type BlogForEdit = {
   title: string;
   slug: string;
   category: string;
+  cover?: string;
   tags: string[];
   content: string;
   status: string;
@@ -24,6 +25,7 @@ export type BlogWritePayload = {
   title: string;
   content: string;
   category: string;
+  cover?: string;
   tags: string[];
   userId: string;
   authorEmail: string;
@@ -35,6 +37,7 @@ export type BlogEditPayload = {
   title: string;
   content: string;
   category: string;
+  cover?: string;
   tags: string[];
   submissionNotes?: SubmissionNotes;
 };

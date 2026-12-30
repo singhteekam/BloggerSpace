@@ -694,3 +694,9 @@ a img, button img, [role="button"] img {
 @media (prefers-reduced-motion: reduce) {
   .page-enter { animation: none; }
 }
+
+/* Adjust only the blog body. Respect the browser's base size and zoom. */
+#blog-body { font-size: calc(1.0625rem + var(--reader-step, 0rem)); }
+@media (min-width: 40rem) {
+  #blog-body { font-size: calc(1.125rem + var(--reader-step, 0rem)); }
+}

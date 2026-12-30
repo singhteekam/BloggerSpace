@@ -49,7 +49,7 @@ export default function MyBlogsPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-serif text-[1.875rem] font-semibold leading-tight tracking-[-0.022em] sm:text-[2.5rem]">My Blogs</h1>
+        <h1 className="font-serif text-[1.75rem] font-semibold leading-tight tracking-[-0.022em] sm:text-[2.25rem]">My Blogs</h1>
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={() => qc.invalidateQueries({ queryKey: ["myblogs"] })} />
         </div>

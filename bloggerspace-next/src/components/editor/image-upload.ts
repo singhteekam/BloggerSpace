@@ -169,3 +169,36 @@ export async function uploadEmbeddedImages(editor: Editor) {
     } catch { /* it stays inside the text */ }
   }
 }
+
+// Covers must stay out of blog list payloads. Compress before upload, never
+// store a data URL in MongoDB, and reuse the existing member upload endpoint.
+const uploadedCovers = new Map<string, Promise<string>>();
+export async function uploadCover(file: Blob) {
+  if (!TYPES.includes(file.type) || file.size > MAX_BYTES) throw new Error("Choose a supported picture up to 10 MB.");
+  const source = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    if (source.width * source.height > 40000000) throw new Error("Choose a picture under 40 megapixels.");
+    const canvas = document.createElement("canvas");
+    let scale = Math.min(1, 1200 / source.width, 960 / source.height);
+    for (const quality of [0.84, 0.76, 0.7, 0.66]) {
+      canvas.width = Math.max(1, Math.round(source.width * scale));
+      canvas.height = Math.max(1, Math.round(source.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) break;
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      const out = await new Promise<Blob | null>(done => canvas.toBlob(done, "image/webp", quality));
+      if (!out || out.type !== "image/webp") throw new Error("This browser cannot export WebP. Use an illustration or another browser.");
+      if (out.size <= 180 * 1024) {
+        const key = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await out.arrayBuffer()))).join(".");
+        const existing = uploadedCovers.get(key);
+        if (existing) return existing;
+        const job = send(out, "cover.webp", () => {});
+        uploadedCovers.set(key, job);
+        job.catch(() => uploadedCovers.delete(key));
+        return job;
+      }
+      scale *= 0.8;
+    }
+    throw new Error("Choose a simpler image or crop this one before uploading.");
+  } finally { source.close(); }
+}

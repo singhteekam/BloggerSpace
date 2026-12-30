@@ -83,11 +83,13 @@ export function createStub() {
       return send(200, paged(live().filter((a) => a.status === "ADMIN_PUBLISHED")));
     if (path === "/api/blogs/fetchallblogs") {
       const query = url.searchParams.get("search");
-      const titlePattern = query ? new RegExp(query, "i") : null;
+      const broad = url.searchParams.get("scope") === "all";
+      const titlePattern = query && !broad ? new RegExp(query, "i") : null;
       const cat = url.searchParams.get("category")?.toLowerCase();
       const tag = url.searchParams.get("tag")?.toLowerCase();
       const found = live().filter(
         (a) =>
+          (!broad || [a.title, a.category, ...a.tags].some(v => v.toLowerCase().includes(query.toLowerCase()))) &&
           (!titlePattern || titlePattern.test(a.title)) &&
           (!cat || a.category.toLowerCase() === cat) &&
           (!tag || a.tags.includes(tag)),

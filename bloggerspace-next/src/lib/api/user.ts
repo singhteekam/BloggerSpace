@@ -4,6 +4,7 @@ import { REVALIDATE } from "@/lib/constants/revalidate";
 import { getOrNull, pathParam } from "./public-fetch";
 
 export type PublicBlog = {
+  cover?: string;
   _id: string;
   slug: string;
   title: string;

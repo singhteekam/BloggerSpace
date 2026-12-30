@@ -27,7 +27,7 @@ export function BlogCard({ blog: b, heading: Title = "h2", views = false, compac
       <BlogCover blog={b} className={cn("rounded-lg", compact && "max-sm:order-2 max-sm:aspect-square")} />
       <div className={cn("flex min-w-0 flex-1 flex-col pt-4", compact && "max-sm:pt-0")}>
         {b.category && <CategoryName name={b.category} />}
-        <Title className="mt-1 wrap-anywhere text-pretty font-serif text-[1.1875rem] font-semibold leading-[1.22] tracking-[-0.012em]">
+        <Title className="mt-1 wrap-anywhere text-pretty font-serif text-[1.125rem] font-semibold leading-[1.22] tracking-[-0.012em]">
           <Link href={`/blogs/${b.slug}`} className={cardLink}><LinkPending className="z-10" />{b.title}</Link>
         </Title>
         {b.intro && <p className={cn("mt-2 line-clamp-3 text-[0.9375rem] leading-6 text-muted-foreground", compact && "max-sm:hidden")}>{b.intro}</p>}

@@ -91,7 +91,7 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
       {post.communityPostCategory && (
         <p className="text-sm font-semibold text-primary">{post.communityPostCategory}</p>
       )}
-      <h1 className="mb-3 mt-1 text-balance font-serif text-[1.75rem] font-semibold leading-[1.14] tracking-[-0.02em] sm:text-[2.25rem]">
+      <h1 className="mb-3 mt-1 text-balance font-serif text-[1.625rem] font-semibold leading-[1.14] tracking-[-0.02em] sm:text-[2.125rem]">
         {post.communityPostTopic}
       </h1>
       <div className="mb-7 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -119,7 +119,7 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
 
       {/* Post content */}
       <article
-        className="blog-prose mb-10 text-[1.125rem] sm:text-[1.1875rem]"
+        className="blog-prose mb-10 text-[1.0625rem] sm:text-[1.125rem]"
         dangerouslySetInnerHTML={{ __html: wrapTables(post.communityPostContent ?? "") }}
       />
 

@@ -1,7 +1,7 @@
 import Link from "@/components/ui/link";
 import { ArrowRight } from "lucide-react";
 import { BlogCard, BlogRow, cardLink, readTime } from "@/components/blog/blog-card";
-import { Art, FeatureCover } from "@/components/blog/blog-cover";
+import { Art, BlogCover, FeatureCover } from "@/components/blog/blog-cover";
 import { CategoryIndex, type CategoryCount } from "@/components/blog/category-tiles";
 import { coverLook } from "@/lib/blogs/look";
 import { UI } from "@/lib/constants/terms";
@@ -9,7 +9,7 @@ import type { BlogSummary } from "@/lib/blogs/plain-summary";
 import { cn } from "@/lib/utils/cn";
 
 const wrap = "mx-auto max-w-6xl px-4 sm:px-6";
-const heading = "font-serif text-2xl font-semibold leading-tight tracking-[-0.015em] sm:text-[1.75rem]";
+const heading = "font-serif text-[1.375rem] font-semibold leading-tight tracking-[-0.015em] sm:text-[1.625rem]";
 const more = "inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline";
 
 /** One linked story, including the cover and the reading cue. */
@@ -29,7 +29,7 @@ export function FeaturedSection({ blogs }: { blogs: BlogSummary[] }) {
             </span>
             {first.category && <span className="border-l border-input pl-3 leading-4">{first.category}</span>}
           </p>
-          <h3 className="mt-3 wrap-anywhere text-balance font-serif text-[clamp(1.875rem,7.1vw,2.5rem)] font-semibold leading-[1.06] tracking-[-0.03em] md:text-[clamp(2rem,3.75vw,3rem)] lg:mt-5">
+          <h3 className="mt-3 wrap-anywhere text-balance font-serif text-[clamp(1.75rem,6.8vw,2.375rem)] font-semibold leading-[1.06] tracking-[-0.03em] md:text-[clamp(1.875rem,3.5vw,2.75rem)] lg:mt-5">
             <Link href={`/blogs/${first.slug}`} className={cn(cardLink, "after:rounded-2xl group-hover:no-underline")}>{first.title}</Link>
           </h3>
           {first.intro && <p className="mt-3 max-w-[49ch] text-pretty leading-[1.55] text-muted-foreground lg:mt-4 lg:text-[1.0625rem]">{first.intro}</p>}
@@ -107,13 +107,13 @@ export function PicksSection({ picks }: { picks: BlogSummary[] }) {
       <h2 id="picks" className={cn(heading, "mb-4 sm:mb-6")}>Editor’s Picks</h2>
       <ul className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 lg:grid-cols-4 sm:overflow-visible sm:px-0 sm:pb-0">
         {picks.map((b) => {
-          const { art, tint } = coverLook(b);
+          const { tint } = coverLook(b);
           return (
             <li key={b.id} className={cn("cover group flex min-w-0 aspect-[3/4] w-[62vw] max-w-60 shrink-0 snap-start flex-col justify-between rounded-lg sm:w-auto sm:max-w-none sm:max-lg:aspect-auto", `tint-${tint}`)}>
               <div className="p-4 pb-0 lg:p-5 lg:pb-0">
-                <Link href={`/blogs/${b.slug}`} className={cn(cardLink, "wrap-anywhere text-pretty font-serif text-[1.1875rem] font-semibold leading-[1.16] tracking-[-0.012em] decoration-current lg:text-[1.3125rem]")}>{b.title}</Link>
+                <Link href={`/blogs/${b.slug}`} className={cn(cardLink, "wrap-anywhere text-pretty font-serif text-[1.125rem] font-semibold leading-[1.16] tracking-[-0.012em] decoration-current lg:text-[1.25rem]")}>{b.title}</Link>
               </div>
-              <Art art={art} tint={tint} className="mt-3 aspect-[5/4]" />
+              <BlogCover blog={b} className="mt-3 aspect-[5/4]" />
             </li>
           );
         })}

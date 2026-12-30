@@ -41,11 +41,13 @@ export function fetchHomeBlogs(): Promise<BlogListResponse> {
  */
 export async function fetchFilteredBlogs({
   search,
+  titleOnly,
   tag,
   category,
   page = 1,
 }: {
   search?: string;
+  titleOnly?: boolean;
   tag?: string | string[];
   category?: string | string[];
   page?: number;
@@ -53,7 +55,10 @@ export async function fetchFilteredBlogs({
   const params = new URLSearchParams({ page: String(page), limit: String(BLOGS_PER_PAGE) });
   // fetchallblogs uses a regex for title search. Readers type literal text,
   // including punctuation in names such as React.js and C++.
-  if (search) params.set("search", search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (search && !titleOnly) {
+    params.set("scope", "all");
+    params.set("search", search.trim());
+  } else if (search) params.set("search", search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const tagValue = Array.isArray(tag) ? tag.join(",") : tag;
   const catValue = Array.isArray(category) ? category.join(",") : category;
   if (tagValue) params.set("tag", tagValue);

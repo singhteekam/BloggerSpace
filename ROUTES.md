@@ -63,7 +63,8 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | `/` | `app/page.tsx` | 🌐 | one `GET /api/blogs/allblogs?limit=50` for every section; `/recommended` for signed-in members only. Cover stories (one a day), featured blogs and editor's picks: `lib/constants/editors-picks.ts` |
 | `/gems` | `app/gems/page.tsx` | 🌐 | static content for members, noindex, no ads |
 | `/[slug]` | `app/[slug]/page.tsx` | 🌐 | Old article address: `308` to `/blogs/[slug]` if that article is public, else `404` |
-| `/blogs` | `app/blogs/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/tags`, `/fetchallblogs`. A whole category name in `q` selects that category unless filters or `scope=title` override it. |
+| `/blogs` | `app/blogs/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/tags`, `/fetchallblogs`. A whole category name in `q` selects that category unless filters or `scope=title` override it. Other queries use literal title, category and tag matching via `scope=all` on the backend. |
+| `/api/blog-index` | `app/api/blog-index/route.ts` | 🌐 | GET, public suggestions only, cached for 60 seconds. Reuses the homepage cache for up to 50 blogs. Larger catalogues use `GET /api/blogs/allblogs?view=suggestions` for up to 2,000 public entries. Full results stay paginated. |
 | `/blogs/[slug]` | `app/blogs/[slug]/page.tsx` | 🌐 | `GET /api/blogs/:blogSlug`, `/:blogId/related`, comments + likes, `PATCH /api/blogs/updateblogviews` |
 | `/adminblogs` | `app/adminblogs/page.tsx` | 🌐 | `GET /api/blogs/adminpublished` |
 | `/community` | `app/community/page.tsx` | 🌐 | `GET /api/community/communityposts` |

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Code from "@tiptap/extension-code";
@@ -50,6 +50,8 @@ export type RichEditorProps = {
   /** Title field of the full-screen view, and heading of the preview. */
   title?: string;
   onTitleChange?: (title: string) => void;
+  cover?: string;
+  slug?: string;
   category?: string;
   author?: string;
   /** Saves on the server. Also used for Ctrl/Cmd+S. Never publishes. */
@@ -68,7 +70,7 @@ const countWords = (text: string) => text.split(/\s+/).filter((w) => /[\p{L}\p{N
 
 export default function RichEditor({
   content = "", onChange, className, placeholder = "Start writing…", minHeight = "420px", simple = false,
-  title, onTitleChange, category, author, onSave, saving = false, saveLabel = "Save draft", guard,
+  title, onTitleChange, cover, slug, category, author, onSave, saving = false, saveLabel = "Save draft", guard,
 }: RichEditorProps) {
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
@@ -81,19 +83,16 @@ export default function RichEditor({
   const [stats, setStats] = useState({ words: 0, chars: 0, bytes: 0 });
   const [outline, setOutline] = useState<Outline>({ headings: [], noAlt: [] });
 
-  const extraTags = useRef("");
+  const [initial] = useState(() => {
+    const { tags, body } = extractSpecialTags(content);
+    return { tags, html: preprocessHtmlForEditor(body) };
+  });
+  const extraTags = useRef(initial.tags);
   // The last text given to the parent. The same text coming back must not reset the cursor.
   const lastEmitted = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const callbacks = useRef({ onChange, onSave });
-  callbacks.current = { onChange, onSave };
-
-  const initial = useMemo(() => {
-    const { tags, body } = extractSpecialTags(content);
-    extraTags.current = tags;
-    return preprocessHtmlForEditor(body);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useLayoutEffect(() => { callbacks.current = { onChange, onSave }; }, [onChange, onSave]);
 
   const read = useCallback((e: Editor) => (extraTags.current ? `${extraTags.current}\n` : "") + postprocessHtmlFromEditor(e.getHTML()), []);
   const measure = useCallback((e: Editor, html: string) => {
@@ -118,7 +117,7 @@ export default function RichEditor({
       Focus.configure({ className: "has-focus", mode: "shallowest" }),
       Details, DetailsSummary, DetailsContent,
     ],
-    content: initial,
+    content: initial.html,
     editorProps: {
       attributes: { class: "blog-prose focus:outline-none", style: `min-height: ${minHeight}`, role: "textbox", "aria-multiline": "true", "aria-label": "Text" },
       transformPastedHTML: cleanPastedHtml,
@@ -144,7 +143,7 @@ export default function RichEditor({
   });
   const leaveRef = useRef<(() => void) | null>(null);
   const editorRef = useRef<Editor | null>(null);
-  editorRef.current = editor;
+  useLayoutEffect(() => { editorRef.current = editor; }, [editor]);
 
   /** Gives the parent what was typed since the last time. */
   const flush = useCallback(() => {
@@ -159,7 +158,7 @@ export default function RichEditor({
     callbacks.current.onChange(html);
   }, [read, measure]);
   const flushRef = useRef(flush);
-  flushRef.current = flush;
+  useLayoutEffect(() => { flushRef.current = flush; }, [flush]);
   useEffect(() => {
     const hide = () => { if (document.visibilityState === "hidden") flushRef.current(); };
     // Before the page's own listeners, so that they see the newest text.
@@ -206,7 +205,7 @@ export default function RichEditor({
   }, [read, source]);
 
   const { full, toggleFull } = useFullscreen({ head, scroller, editor });
-  leaveRef.current = full ? toggleFull : null;
+  useLayoutEffect(() => { leaveRef.current = full ? toggleFull : null; }, [full, toggleFull]);
   useToolbarOffset(root, full);
 
   useEffect(() => {
@@ -266,7 +265,7 @@ export default function RichEditor({
 
       {editor && source === null && preview === null && <SelectionToolbar editor={editor} simple={simple} top={headBottom} />}
       <Tooltips area={head} />
-      {preview !== null && <BlogPreview title={title} category={category} author={author} html={preview} onClose={closePreview} />}
+      {preview !== null && <BlogPreview cover={cover} slug={slug} title={title} category={category} author={author} html={preview} onClose={closePreview} />}
     </div>
   );
 }

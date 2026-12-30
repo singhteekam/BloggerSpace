@@ -9,7 +9,7 @@ export function PageHeader({ title, intro, action, art, tint = "teal", className
   return (
     <header className={cn("flex items-center justify-between gap-8 lg:gap-16", className)}>
       <div className="min-w-0 max-w-2xl">
-        <h1 className="text-balance font-serif text-[1.875rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.5rem]">{title}</h1>
+        <h1 className="text-balance font-serif text-[1.75rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.25rem]">{title}</h1>
         {intro && <p className="mt-3 text-pretty text-[1.0625rem] leading-7 text-muted-foreground">{intro}</p>}
         {action && <div className="mt-5 flex flex-wrap items-center gap-3">{action}</div>}
       </div>

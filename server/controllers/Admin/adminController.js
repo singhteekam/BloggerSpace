@@ -1,3 +1,4 @@
+const { checkCover } = require("../../utils/blogCover");
 const bcrypt = require("bcrypt");
 const Admin = require("../../models/Admin");
 const User = require("../../models/User");
@@ -302,6 +303,7 @@ const PUBLISHABLE_STATUSES = [
 
 exports.saveEditedInReviewBlog = async (req, res) => {
   try {
+    if (!checkCover(req, res)) return;
     // const { id } = req.params;
     const { slug, title, content, category, rating, reviewRemarks, tags } =
       req.body;
@@ -367,6 +369,7 @@ exports.saveEditedInReviewBlog = async (req, res) => {
     blog.tags=tags;
 
     // Save the updated blog
+    if (req.body.cover !== undefined) blog.cover = req.body.cover;
     await blog.save();
     // Sitemap auto-regenerates daily via the Next.js /sitemap.xml route, and home
     // refreshes on its own ISR timer — so we only purge the live blog + author profile.
@@ -866,6 +869,7 @@ exports.deleteBlogPermanently = async (req, res) => {
 exports.adminEditAnyBlog = async (req, res) => {
   const { id } = req.params;
   try {
+    if (!checkCover(req, res)) return;
     const { title, slug, content, category, tags } = req.body;
     const blog = await Blog.findById(id);
     if (!blog) return res.status(404).json({ error: "Blog not found" });
@@ -884,6 +888,8 @@ exports.adminEditAnyBlog = async (req, res) => {
     if (category) blog.category = category;
     if (tags) blog.tags = tags;
     blog.lastUpdatedAt = new Date(new Date().getTime() + 330 * 60000);
+    if (PUBLIC_STATUSES.includes(blog.status) && req.body.cover !== undefined && req.body.cover !== (blog.cover || "")) await assertPublishingOpen();
+    if (req.body.cover !== undefined) blog.cover = req.body.cover;
     await blog.save();
     revalidate({ slug: blog.slug, paths: ["/adminblogs"] });
     res.json({ message: "Blog updated successfully" });
@@ -1212,6 +1218,7 @@ exports.deleteCommunityPost = async (req, res) => {
 // New Blog
 exports.adminNewBlog = async (req, res) => {
   try {
+    if (!checkCover(req, res)) return;
     const { slug, title, content, category, tags, aiAssisted, approvalNote } = req.body;
 
     // Reject duplicate title/slug before publishing.
@@ -1238,6 +1245,7 @@ exports.adminNewBlog = async (req, res) => {
     );
 
     const newPost = new Blog({
+      cover: req.body.cover,
       slug,
       title,
       content: compressedContent,
@@ -1265,6 +1273,7 @@ exports.adminNewBlog = async (req, res) => {
 
 exports.adminSaveAsDraftBlog= async (req, res)=>{
   try {
+    if (!checkCover(req, res)) return;
     const { slug, title, content, category, tags } = req.body;
 
     // Compress the content before saving it
@@ -1309,12 +1318,14 @@ exports.adminSaveAsDraftBlog= async (req, res)=>{
         blog.tags= tags;
         blog.status="ADMIN_DRAFT";
         markAiAssisted(blog, req.body.aiAssisted);
+        if (req.body.cover !== undefined) blog.cover = req.body.cover;
         await blog.save();
 
       return res.json(blog);
     }
 
     const newPost = new Blog({
+      cover: req.body.cover,
       slug,
       title,
       content: compressedContent,
@@ -1491,6 +1502,7 @@ exports.adminBlogEdit = async (req, res) => {
 
 exports.adminSaveEditedBlog = async (req, res) => {
   try {
+    if (!checkCover(req, res)) return;
     // const { id } = req.params;
     const { slug, title, content, category, tags, aiAssisted, approvalNote } = req.body;
 
@@ -1535,6 +1547,8 @@ exports.adminSaveEditedBlog = async (req, res) => {
     blog.lastUpdatedAt = new Date(new Date().getTime() + 330 * 60000);
 
     // Save the updated blog
+    if (PUBLIC_STATUSES.includes(blog.status) && req.body.cover !== undefined && req.body.cover !== (blog.cover || "")) await assertPublishingOpen();
+    if (req.body.cover !== undefined) blog.cover = req.body.cover;
     await blog.save();
     // Sitemap auto-regenerates daily (Next /sitemap.xml); home is on its own ISR
     // timer — so we only purge the edited blog + the admin listing.
