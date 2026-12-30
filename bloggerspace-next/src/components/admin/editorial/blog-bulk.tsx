@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { num } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
@@ -49,7 +48,7 @@ export function BlogBulkDialog({ request, onClose, onDone }: { request: BlogBulk
             {action === "APPROVE" && p.changes > 0 && p.checklist && <ApprovalFields checklist={p.checklist} approval={approval} />}
           </div>
         )}
-        <DialogFooter><Button variant="ghost" disabled={apply.isPending} onClick={onClose}>Cancel</Button><Button disabled={!p?.changes || !ready || apply.isPending || preview.isFetching} onClick={() => apply.mutate()}>{apply.isPending && <Loader2 className="animate-spin" />} {action === "APPROVE" ? "Approve" : "Change"} {p ? num(p.changes) : ""}</Button></DialogFooter>
+        <DialogFooter><Button variant="ghost" disabled={apply.isPending} onClick={onClose}>Cancel</Button><Button disabled={!p?.changes || !ready || apply.isPending || preview.isFetching} onClick={() => apply.mutate()} busy={apply.isPending} busyLabel="Applying…">{action === "APPROVE" ? "Approve" : "Change"} {p ? num(p.changes) : ""}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

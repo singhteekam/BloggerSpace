@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2, Mail, KeyRound, ArrowLeft, ShieldAlert } from "lucide-react";
+import { Eye, EyeOff, Mail, KeyRound, ArrowLeft, ShieldAlert } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { FaGoogle, FaGithub } from "react-icons/fa";
@@ -191,8 +191,7 @@ function LoginContent() {
                     <p className="text-xs text-destructive">{otpVerifyForm.formState.errors.otp.message}</p>
                   )}
                 </div>
-                <Button type="submit" className="w-full" disabled={otpVerifyForm.formState.isSubmitting}>
-                  {otpVerifyForm.formState.isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                <Button type="submit" className="w-full" busy={otpVerifyForm.formState.isSubmitting} busyLabel="Signing in…">
                   Sign in
                 </Button>
               </form>
@@ -238,8 +237,7 @@ function LoginContent() {
                     <p className="text-xs text-destructive">{otpReqForm.formState.errors.email.message}</p>
                   )}
                 </div>
-                <Button type="submit" className="w-full" disabled={otpReqForm.formState.isSubmitting}>
-                  {otpReqForm.formState.isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                <Button type="submit" className="w-full" busy={otpReqForm.formState.isSubmitting} busyLabel="Sending…">
                   Send code
                 </Button>
               </form>
@@ -299,8 +297,7 @@ function LoginContent() {
                   )}
                 </div>
 
-                <Button type="submit" className="w-full" disabled={passForm.formState.isSubmitting}>
-                  {passForm.formState.isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                <Button type="submit" className="w-full" busy={passForm.formState.isSubmitting} busyLabel="Signing in…">
                   Sign in
                 </Button>
               </form>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowUpToLine, Play, Plus, RotateCcw, Sparkles, X } from "lucide-react";
 import { Empty, ErrorBox, num, Panel } from "@/components/admin/kit";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils/cn";
 import { BatchList, blogs, RunDialog, type RunRequest } from "./batches";
 import { Chips, Pager, SelectionBar, SureButton, TabLink, useAction, useStudioNav } from "./context";
 import type { PanelProps } from "./studio";
+import { keepWhilePaging } from "@/lib/utils/keep-while-paging";
 
 type State = Job["state"] | "ALL";
 const TONE: Record<Job["state"], [string, NonNullable<BadgeProps["variant"]>]> = { QUEUED: ["Queued", "secondary"], IN_PROGRESS: ["Processing", "default"], DONE: ["Finished", "success"], FAILED: ["Failed", "destructive"], CANCELLED: ["Cancelled", "outline"] };
@@ -28,7 +29,7 @@ export function WorkQueue({ query, live, state: data }: PanelProps) {
   const state = (params.get("state") ?? "QUEUED") as State;
   const page = Math.max(1, Number(params.get("page")) || 1);
   const open = (next: { state?: State; page?: number }) => { const p = new URLSearchParams({ state: next.state ?? state }); if (next.page && next.page > 1) p.set("page", String(next.page)); setQuery(p); if (next.state) setPicked([]); };
-  const jobs = useQuery({ queryKey: ["editorial", "jobs", state, page], queryFn: ({ signal }) => editorialApi.jobs({ state: state === "ALL" ? undefined : state, page }, signal), placeholderData: keepPreviousData, staleTime: 5_000 });
+  const jobs = useQuery({ queryKey: ["editorial", "jobs", state, page], queryFn: ({ signal }) => editorialApi.jobs({ state: state === "ALL" ? undefined : state, page }, signal), placeholderData: keepWhilePaging(["editorial", "jobs", state, page], 3), staleTime: 5_000 });
   const [picked, setPicked] = useState<string[]>([]);
   const [asking, setAsking] = useState<RunRequest | null>(null);
   const [adding, setAdding] = useState(false);
@@ -66,7 +67,7 @@ export function WorkQueue({ query, live, state: data }: PanelProps) {
         </div>
       )}
 
-      {jobs.error && !jobs.data ? <ErrorBox message={apiMessage(jobs.error)} retry={() => jobs.refetch()} /> : !jobs.data ? <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}</div> : !rows.length ? (
+      {jobs.error && !jobs.data ? <ErrorBox message={apiMessage(jobs.error)} retry={() => jobs.refetch()} /> : !jobs.data ? <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}</div> : !rows.length ? (
         <Empty>{state === "QUEUED" ? "No blog is waiting. Press Add blogs, or pick some in the Blog Library." : state === "FAILED" ? "No job has failed." : "Nothing here."}</Empty>
       ) : (
         <ul className={cn("divide-y divide-border overflow-hidden rounded-xl border border-border bg-card transition-opacity", jobs.isPlaceholderData && "opacity-60")}>

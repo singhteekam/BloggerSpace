@@ -3,7 +3,8 @@
 import Link from "@/components/ui/link";
 import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Trash2, Loader2, Search, X } from "lucide-react";
+import { Trash2, Search, X } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { useRequireAuth } from "@/hooks/use-require-auth";
@@ -15,6 +16,8 @@ import { BlogCover } from "@/components/blog/blog-cover";
 import { CategoryName } from "@/components/blog/blog-card";
 import { cn } from "@/lib/utils/cn";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BlogRowsSkeleton } from "@/components/blog/blog-skeletons";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 
 export default function SavedBlogsPage() {
   const { user, isLoading: authLoading } = useRequireAuth();
@@ -24,7 +27,7 @@ export default function SavedBlogsPage() {
 
   // Server-side search + "load more": filters across ALL the user's saved
   // blogs (not just the loaded page), then loads pages on demand.
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+  const query = useInfiniteQuery({
     queryKey: ["savedblogs", user?._id, q],
     queryFn: ({ pageParam }) =>
       userApi.getSavedBlogs(user!._id, { page: pageParam, search: q }).then((r) => r.data),
@@ -32,6 +35,7 @@ export default function SavedBlogsPage() {
     getNextPageParam: (last) => (last.page < last.pages ? last.page + 1 : undefined),
     enabled: !!user,
   });
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = query;
 
   const saved = data?.pages.flatMap((p) => p.blogs) ?? [];
   const total = data?.pages[0]?.total ?? 0;
@@ -49,7 +53,8 @@ export default function SavedBlogsPage() {
     },
   });
 
-  if (authLoading || isLoading) return <SavedSkeleton />;
+  // A new search keeps the heading and the box; only the list below waits.
+  if (authLoading || (isLoading && !q)) return <SavedSkeleton />;
   if (!user) return null;
 
   // Show the search box once there's anything to search (or an active query).
@@ -76,7 +81,11 @@ export default function SavedBlogsPage() {
         </div>
       )}
 
-      {saved.length === 0 ? (
+      {loadFailed(query) ? (
+        <LoadError query={query} what="your saved blogs" />
+      ) : isLoading ? (
+        <BlogRowsSkeleton rows={4} />
+      ) : saved.length === 0 ? (
         <EmptyState
           art="shelf"
           title={q ? "No matching saved blogs" : "Nothing saved yet"}
@@ -129,7 +138,7 @@ export default function SavedBlogsPage() {
                   aria-label="Remove from saved"
                 >
                   {remove.isPending && remove.variables === blog.slug ? (
-                    <Loader2 className="size-3.5 animate-spin" />
+                    <Spinner className="size-3.5" />
                   ) : (
                     <Trash2 className="size-3.5" />
                   )}
@@ -144,10 +153,9 @@ export default function SavedBlogsPage() {
                 variant="outline"
                 size="sm"
                 className="gap-1.5"
-                disabled={isFetchingNextPage}
+               
                 onClick={() => fetchNextPage()}
-              >
-                {isFetchingNextPage && <Loader2 className="size-3.5 animate-spin" />}
+ busy={isFetchingNextPage} busyLabel="Loading…">
                 Load more ({(total - saved.length).toLocaleString()} more)
               </Button>
             )}
@@ -163,11 +171,10 @@ export default function SavedBlogsPage() {
 
 function SavedSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="mb-8 h-9 w-44" />
-      <div className="space-y-3">
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
-      </div>
+      <BlogRowsSkeleton rows={4} />
     </div>
   );
 }

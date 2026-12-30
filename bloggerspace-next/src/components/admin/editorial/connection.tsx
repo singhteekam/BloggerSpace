@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { CheckCircle2, CircleAlert, CircleDashed, Copy, ExternalLink, Loader2 } from "lucide-react";
+import { CheckCircle2, CircleAlert, CircleDashed, Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Panel } from "@/components/admin/kit";
 import { Badge } from "@/components/ui/badge";
@@ -70,8 +70,8 @@ function Card({ preset: p, ready, busy, isDefault }: { preset: Preset; ready: bo
         {p.lastError && <p className="mt-1 break-words text-xs text-destructive">{p.lastError}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        {p.connected && <Button size="sm" className="h-10" disabled={busy || test.isPending} onClick={() => test.mutate(undefined)}>{test.isPending && <Loader2 className="animate-spin" />} Test connection</Button>}
-        {p.connected && <Button size="sm" className="h-10" variant="outline" disabled={check.isPending} onClick={() => check.mutate()}>{check.isPending && <Loader2 className="animate-spin" />} Check settings</Button>}
+        {p.connected && <Button size="sm" className="h-10" disabled={busy || test.isPending} onClick={() => test.mutate(undefined)} busy={test.isPending} busyLabel="Testing…">Test connection</Button>}
+        {p.connected && <Button size="sm" className="h-10" variant="outline" onClick={() => check.mutate()} busy={check.isPending} busyLabel="Checking…">Check settings</Button>}
         <Button size="sm" className="h-10" variant={p.connected ? "ghost" : "outline"} disabled={!ready} aria-expanded={open} onClick={() => setOpen(!open)}>{p.connected ? "Replace key" : "Connect"}</Button>
         {p.connected && <SureButton size="sm" className="h-10" variant="ghost" sure="Yes, disconnect" pending={disconnect.isPending} onSure={() => disconnect.mutate(undefined)}>Disconnect</SureButton>}
       </div>
@@ -82,7 +82,7 @@ function Card({ preset: p, ready, busy, isDefault }: { preset: Preset; ready: bo
           {field("url", "Address of the API trigger", { placeholder: "https://api.anthropic.com/v1/claude_code/routines/trig_…/fire", required: true })}
           {field("token", "Token", { type: "password", autoComplete: "new-password", required: true })}
           {p.id === "CUSTOM" && <>{field("label", "Name")}{field("model", "Model of that task", { placeholder: "Sonnet 5.6", required: true })}{field("effort", "Effort", { placeholder: "medium" })}</>}
-          <div className="flex flex-wrap items-center gap-3"><Button size="sm" className="h-10" disabled={connect.isPending || !f.url || !f.token}>{connect.isPending && <Loader2 className="animate-spin" />} Save connection</Button><a href="https://claude.ai/code/routines" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 text-xs font-medium text-primary hover:underline">Open scheduled tasks <ExternalLink className="size-3" /></a></div>
+          <div className="flex flex-wrap items-center gap-3"><Button size="sm" className="h-10" disabled={connect.isPending || !f.url || !f.token} busy={connect.isPending} busyLabel="Saving…">Save connection</Button><a href="https://claude.ai/code/routines" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 text-xs font-medium text-primary hover:underline">Open scheduled tasks <ExternalLink className="size-3" /></a></div>
         </form>
       )}
     </Panel>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Gem, User, Loader2, AlertCircle } from "lucide-react";
+import { Gem, User, AlertCircle } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -201,12 +201,8 @@ export function GemsDialog({
               onClick={onSubmit}
               className="gap-1.5"
               title={hasCapViolation ? "Reduce values to within caps" : undefined}
-            >
-              {loading ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Gem className="size-3.5" />
-              )}
+ busy={loading} busyLabel="Saving…">
+              <Gem className="size-3.5" />
               {isEditing ? "Update gems" : "Award gems"}
             </Button>
           </div>

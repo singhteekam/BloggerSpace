@@ -12,11 +12,11 @@ import {
   ArrowLeft,
   CheckCircle2,
   XCircle,
-  Loader2,
   Pencil,
   Send,
   AlertTriangle,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { blogWriteApi } from "@/lib/api/blog-write";
@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageLoadError } from "@/components/ui/load-error";
 import { CoverPicker } from "@/components/editor/cover-picker";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { TagsInput } from "@/components/blog/tags-input";
@@ -73,6 +74,8 @@ function NewBlogForm() {
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const createdId = useRef<string | null>(null);
   const loadingEdit = Boolean(editId) && loadedId !== editId;
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [blogStatus, setBlogStatus] = useState<string | null>(null);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -170,9 +173,9 @@ function NewBlogForm() {
           setEditAuthorName(author.fullName ?? author.userName ?? author.email ?? null);
         }
       })
-      .catch(() => toast.error("Failed to load blog for editing."))
+      .catch(() => setFailedId(editId))
       .finally(() => setLoadedId(editId));
-  }, [editId, user, setValue]);
+  }, [editId, user, setValue, attempt]);
 
   const buildPayload = (data: FormValues) => ({
     slug,
@@ -257,6 +260,7 @@ function NewBlogForm() {
   }, complain);
 
   if (authLoading || loadingEdit) return <EditorSkeleton />;
+  if (editId && failedId === editId) return <PageLoadError what="this blog" onRetry={() => { setFailedId(null); setLoadedId(null); setAttempt((n) => n + 1); }} />;
   if (!user) return null;
 
   return (
@@ -388,12 +392,8 @@ function NewBlogForm() {
               disabled={isSavingDraft || isSubmitting || !isEditable}
               onClick={saveDraft}
               className="gap-2"
-            >
-              {isSavingDraft ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Pencil className="size-4" />
-              )}
+ busy={isSavingDraft} busyLabel="Saving…">
+              <Pencil className="size-4" />
               Save as draft
             </Button>
           </div>
@@ -403,12 +403,8 @@ function NewBlogForm() {
             disabled={isSavingDraft || isSubmitting || !isEditable}
             onClick={submitForReview}
             className="gap-2"
-          >
-            {isSubmitting ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Send className="size-4" />
-            )}
+ busy={isSubmitting} busyLabel="Submitting…">
+            <Send className="size-4" />
             {editId ? "Save & submit" : "Submit for review"}
           </Button>
         </div>
@@ -445,7 +441,7 @@ function TitleStatus({ status }: { status: "idle" | "checking" | "available" | "
   if (status === "checking")
     return (
       <span className="flex items-center gap-1 text-xs text-muted-foreground">
-        <Loader2 className="size-3 animate-spin" /> Checking…
+        <Spinner className="size-3" /> Checking…
       </span>
     );
   if (status === "available")
@@ -463,7 +459,8 @@ function TitleStatus({ status }: { status: "idle" | "checking" | "available" | "
 
 function EditorSkeleton() {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 space-y-6">
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-11 w-full rounded-md" />
       <div className="grid gap-4 sm:grid-cols-2">

@@ -4,7 +4,7 @@ import Link from "@/components/ui/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { PenLine, Globe, FileText, Trash2, Loader2, Plus, Clock, Tag, FileMinus, Search, X, Database } from "lucide-react";
+import { PenLine, Globe, FileText, Trash2, Plus, Clock, Tag, FileMinus, Search, X, Database } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
@@ -12,6 +12,7 @@ import { adminApi, type AdminBlog } from "@/lib/api/admin";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatDate, formatDocSize } from "@/lib/utils/html";
 
@@ -27,18 +28,21 @@ function AdminBlogsList({ adminId }: { adminId: string }) {
   const [search, setSearch] = useState("");
   const q = search.trim().toLowerCase();
 
-  const { data: drafts = [], isLoading: draftsLoading } = useQuery({
+  const draftsQuery = useQuery({
     queryKey: ["admin-own-drafts", adminId],
     queryFn: () => adminApi.getAdminDraftBlogs(adminId).then((r) => r.data),
   });
-  const { data: published = [], isLoading: publishedLoading } = useQuery({
+  const { data: drafts = [], isLoading: draftsLoading } = draftsQuery;
+  const publishedQuery = useQuery({
     queryKey: ["admin-own-published", adminId],
     queryFn: () => adminApi.getAdminPublishedBlogs(adminId).then((r) => r.data),
   });
-  const { data: discarded = [], isLoading: discardedLoading } = useQuery({
+  const { data: published = [], isLoading: publishedLoading } = publishedQuery;
+  const discardedQuery = useQuery({
     queryKey: ["admin-own-discarded", adminId],
     queryFn: () => adminApi.getAdminDiscardedBlogs(adminId).then((r) => r.data),
   });
+  const { data: discarded = [], isLoading: discardedLoading } = discardedQuery;
 
   const filterBlogs = (blogs: AdminBlog[]) =>
     q
@@ -106,7 +110,7 @@ function AdminBlogsList({ adminId }: { adminId: string }) {
               title="Drafts" desc="Admin-written blogs saved as draft — not yet published."
               count={fDrafts.length} total={drafts.length}
             />
-            {draftsLoading ? <TabSkeleton /> : fDrafts.length === 0 ? (
+            {loadFailed(draftsQuery) ? <LoadError query={draftsQuery} what="the drafts" /> : draftsLoading ? <TabSkeleton /> : fDrafts.length === 0 ? (
               <EmptyState icon={<FileText />} msg={q ? `No results for "${search}".` : "No drafts yet."} />
             ) : (
               <InfiniteList
@@ -131,7 +135,7 @@ function AdminBlogsList({ adminId }: { adminId: string }) {
               title="Published" desc="Admin-written blogs live on the site."
               count={fPublished.length} total={published.length}
             />
-            {publishedLoading ? <TabSkeleton /> : fPublished.length === 0 ? (
+            {loadFailed(publishedQuery) ? <LoadError query={publishedQuery} what="the published blogs" /> : publishedLoading ? <TabSkeleton /> : fPublished.length === 0 ? (
               <EmptyState icon={<Globe />} msg={q ? `No results for "${search}".` : "No published admin blogs."} />
             ) : (
               <InfiniteList
@@ -159,7 +163,7 @@ function AdminBlogsList({ adminId }: { adminId: string }) {
               title="Discarded" desc="Admin blogs removed from publication. Delete permanently to remove from DB."
               count={fDiscarded.length} total={discarded.length}
             />
-            {discardedLoading ? <TabSkeleton /> : fDiscarded.length === 0 ? (
+            {loadFailed(discardedQuery) ? <LoadError query={discardedQuery} what="the discarded blogs" /> : discardedLoading ? <TabSkeleton /> : fDiscarded.length === 0 ? (
               <EmptyState icon={<Trash2 />} msg={q ? `No results for "${search}".` : "No discarded blogs."} />
             ) : (
               <InfiniteList
@@ -273,12 +277,13 @@ function EmptyState({ icon, msg }: { icon: React.ReactNode; msg: string }) {
 }
 
 function TabSkeleton() {
-  return <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>;
+  return <div className="space-y-3" aria-busy="true"><span role="status" className="sr-only">Loading</span>{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>;
 }
 
 function PageSkeleton() {
   return (
-    <div className="px-6 py-8 max-w-5xl mx-auto space-y-6">
+    <div className="px-6 py-8 max-w-5xl mx-auto space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-10 w-full" />
       <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
@@ -304,8 +309,9 @@ function DeletePermanentlyButton({ title, isPending, onConfirm }: { title: strin
           </Dialog.Description>
           <div className="mt-5 flex justify-end gap-2">
             <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-            <Button variant="destructive" size="sm" disabled={isPending} onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5">
-              {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}Delete forever
+            <Button variant="destructive" size="sm" onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5" busy={isPending} busyLabel="Deleting…">
+              <Trash2 className="size-3.5" />
+              Delete forever
             </Button>
           </div>
         </Dialog.Content>
@@ -332,8 +338,9 @@ function DiscardButton({ title, isPending, onConfirm }: { title: string; isPendi
           </Dialog.Description>
           <div className="mt-5 flex justify-end gap-2">
             <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-            <Button variant="destructive" size="sm" disabled={isPending} onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5">
-              {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <FileMinus className="size-3.5" />}Discard
+            <Button variant="destructive" size="sm" onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5" busy={isPending} busyLabel="Discarding…">
+              <FileMinus className="size-3.5" />
+              Discard
             </Button>
           </div>
         </Dialog.Content>

@@ -1,3 +1,5 @@
+import { NavProgress } from "@/components/layout/nav-progress";
+import { OfflineNotice } from "@/components/layout/offline-notice";
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Instrument_Sans, Newsreader } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
@@ -124,6 +126,8 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd()) }}
         />
         <Providers>
+          <NavProgress />
+          <OfflineNotice />
           <TrackPageView />
           <PushListener />
           <SiteChrome><ReadingProgress /></SiteChrome>

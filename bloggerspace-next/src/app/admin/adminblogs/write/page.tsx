@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Loader2, Save, Globe,
+  ArrowLeft, Save, Globe,
 } from "lucide-react";
 import Link from "@/components/ui/link";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
@@ -224,11 +224,13 @@ function WriteBlogEditor({ adminId, adminName }: { adminId: string; adminName: s
 
           {/* Actions */}
           <div className="flex flex-wrap gap-3 pt-2 border-t border-border">
-            <Button variant="outline" size="sm" className="gap-1.5" disabled={saving} onClick={handleSaveDraft}>
-              {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}Save as Draft
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleSaveDraft} busy={saving} busyLabel="Saving…">
+              <Save className="size-3.5" />
+              Save as Draft
             </Button>
-            <Button size="sm" className="gap-1.5" disabled={publishing} onClick={handlePublish}>
-              {publishing ? <Loader2 className="size-3.5 animate-spin" /> : <Globe className="size-3.5" />}Publish
+            <Button size="sm" className="gap-1.5" onClick={handlePublish} busy={publishing} busyLabel="Publishing…">
+              <Globe className="size-3.5" />
+              Publish
             </Button>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/admin/manage/adminblogs">Cancel</Link>

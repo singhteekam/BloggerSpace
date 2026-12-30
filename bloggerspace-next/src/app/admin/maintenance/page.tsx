@@ -89,7 +89,8 @@ export default function AdminMaintenancePage() {
 
 function PageSkeleton() {
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10 space-y-6">
+    <div className="mx-auto max-w-2xl px-6 py-10 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-12 w-64" />
       <Skeleton className="h-36 rounded-2xl" />
       <Skeleton className="h-48 rounded-2xl" />

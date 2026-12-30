@@ -6,9 +6,10 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  Star, Loader2, MessageSquarePlus, CheckCircle2,
+  Star, MessageSquarePlus, CheckCircle2,
   Clock, XCircle, AlertCircle,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { useAuth } from "@/contexts/auth-context";
 import { reviewsApi } from "@/lib/api/reviews";
 import { Button } from "@/components/ui/button";
@@ -207,7 +208,7 @@ function WriteReviewForm({ onSuccess }: { onSuccess: () => void }) {
           onClick={() => mutation.mutate()}
         >
           {mutation.isPending
-            ? <Loader2 className="size-3.5 animate-spin" />
+            ? <Spinner className="size-3.5" />
             : <MessageSquarePlus className="size-3.5" />}
           Submit review
         </Button>

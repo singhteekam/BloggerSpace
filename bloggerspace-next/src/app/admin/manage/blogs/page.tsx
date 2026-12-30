@@ -8,10 +8,11 @@ import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
   FileText, BookOpen, Globe, AlertCircle, EyeOff, MessageCircleWarning,
-  Loader2, CheckCheck, Star, ChevronDown, RefreshCw,
+  CheckCheck, Star, ChevronDown, RefreshCw,
   Pencil, FileMinus, Trash2, Clock, Tag, User,
   ChevronLeft, ChevronRight, Search, X, Gem, Database,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Popover from "@radix-ui/react-popover";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
@@ -24,6 +25,7 @@ import { RefreshButton } from "@/components/ui/refresh-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatDate, formatDocSize } from "@/lib/utils/html";
 
@@ -43,37 +45,43 @@ function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: 
   const debouncedSearch = useDebounce(search, 400);
 
 
-  const { data: pending = [], isLoading: pendingLoading } = useQuery({
+  const pendingQuery = useQuery({
     queryKey: ["admin-pending", adminId],
     queryFn: () => adminApi.getPendingBlogs(adminId).then((r) => r.data),
     staleTime: 60_000,
   });
-  const { data: underReview = [], isLoading: underReviewLoading } = useQuery({
+  const { data: pending = [], isLoading: pendingLoading } = pendingQuery;
+  const underReviewQuery = useQuery({
     queryKey: ["admin-underreview", adminId],
     queryFn: () => adminApi.getUnderReviewBlogs(adminId).then((r) => r.data),
     staleTime: 60_000,
   });
-  const { data: awaitingAuthor = [], isLoading: awaitingLoading } = useQuery({
+  const { data: underReview = [], isLoading: underReviewLoading } = underReviewQuery;
+  const awaitingQuery = useQuery({
     queryKey: ["admin-awaiting", adminId],
     queryFn: () => adminApi.getAwaitingAuthorBlogs(adminId).then((r) => r.data),
     staleTime: 60_000,
   });
-  const { data: inReview = [], isLoading: inReviewLoading } = useQuery({
+  const { data: awaitingAuthor = [], isLoading: awaitingLoading } = awaitingQuery;
+  const inReviewQuery = useQuery({
     queryKey: ["admin-inreview", adminId],
     queryFn: () => adminApi.getInReviewBlogs(adminId).then((r) => r.data),
     staleTime: 60_000,
   });
-  const { data: publishedData, isLoading: publishedLoading } = useQuery({
+  const { data: inReview = [], isLoading: inReviewLoading } = inReviewQuery;
+  const publishedQuery = useQuery({
     enabled: tab === "published" && search === debouncedSearch,
     queryKey: ["admin-published", adminId, publishedPage, debouncedSearch],
     queryFn: () => adminApi.getPublishedBlogs(adminId, publishedPage, debouncedSearch).then((r) => r.data),
     staleTime: 60_000,
   });
-  const { data: discardQueue = [], isLoading: discardLoading } = useQuery({
+  const { data: publishedData, isLoading: publishedLoading } = publishedQuery;
+  const discardQuery = useQuery({
     queryKey: ["admin-discard", adminId],
     queryFn: () => adminApi.getDiscardQueue(adminId).then((r) => r.data),
     staleTime: 60_000,
   });
+  const { data: discardQueue = [], isLoading: discardLoading } = discardQuery;
   const { data: allReviewers = [] } = useQuery({
     queryKey: ["admin-all-reviewers", adminId],
     queryFn: () => adminApi.getAllReviewers(adminId).then((r) => r.data),
@@ -186,7 +194,7 @@ function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: 
         {/* ── Pending Review ───────────────────────────────── */}
         <TabsContent value="pending">
           <SectionHeader title="Pending Review" desc="Blogs submitted by authors — assign a reviewer or review directly." />
-          {pendingLoading ? <TabSkeleton /> : fPending.length === 0 ? (
+          {loadFailed(pendingQuery) ? <LoadError query={pendingQuery} what="the pending blogs" /> : pendingLoading ? <TabSkeleton /> : fPending.length === 0 ? (
             <EmptyState icon={<FileText />} msg={q ? `No results for "${search}".` : "No blogs awaiting assignment."} />
           ) : (
             <div className="space-y-3">
@@ -208,7 +216,7 @@ function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: 
         {/* ── Under Review ─────────────────────────────────── */}
         <TabsContent value="underreview">
           <SectionHeader title="Under Review" desc="Blogs currently being reviewed by an assigned reviewer." />
-          {underReviewLoading ? <TabSkeleton /> : fUnderReview.length === 0 ? (
+          {loadFailed(underReviewQuery) ? <LoadError query={underReviewQuery} what="these blogs" /> : underReviewLoading ? <TabSkeleton /> : fUnderReview.length === 0 ? (
             <EmptyState icon={<EyeOff />} msg={q ? `No results for "${search}".` : "No blogs under review."} />
           ) : (
             <div className="space-y-3">
@@ -230,7 +238,7 @@ function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: 
         {/* ── Awaiting Author ──────────────────────────────── */}
         <TabsContent value="awaiting">
           <SectionHeader title="Awaiting Author" desc="Reviewer sent feedback — waiting for the author to respond." />
-          {awaitingLoading ? <TabSkeleton /> : fAwaiting.length === 0 ? (
+          {loadFailed(awaitingQuery) ? <LoadError query={awaitingQuery} what="these blogs" /> : awaitingLoading ? <TabSkeleton /> : fAwaiting.length === 0 ? (
             <EmptyState icon={<MessageCircleWarning />} msg={q ? `No results for "${search}".` : "No blogs awaiting author."} />
           ) : (
             <div className="space-y-3">
@@ -252,7 +260,7 @@ function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: 
         {/* ── In Review (ready to publish) ─────────────────── */}
         <TabsContent value="inreview">
           <SectionHeader title="In Review" desc="Reviewer has submitted — do a final check and publish." />
-          {inReviewLoading ? <TabSkeleton /> : fInReview.length === 0 ? (
+          {loadFailed(inReviewQuery) ? <LoadError query={inReviewQuery} what="these blogs" /> : inReviewLoading ? <TabSkeleton /> : fInReview.length === 0 ? (
             <EmptyState icon={<BookOpen />} msg={q ? `No results for "${search}".` : "No blogs ready for publishing."} />
           ) : (
             <div className="space-y-3">
@@ -280,7 +288,7 @@ function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: 
               ? `${publishedData.totalCount} published blog${publishedData.totalCount !== 1 ? "s" : ""}${debouncedSearch ? ` matching "${debouncedSearch}"` : ""}.`
               : "All live blogs on BloggerSpace."}
           />
-          {publishedLoading ? <TabSkeleton /> : published.length === 0 ? (
+          {loadFailed(publishedQuery) ? <LoadError query={publishedQuery} what="the published blogs" /> : publishedLoading ? <TabSkeleton /> : published.length === 0 ? (
             <EmptyState icon={<Globe />} msg={debouncedSearch ? `No results for "${debouncedSearch}".` : "No published blogs yet."} />
           ) : (
             <>
@@ -329,7 +337,7 @@ function BlogManagement({ adminId, adminEmail }: { adminId: string; adminEmail: 
         {/* ── Discard Queue ────────────────────────────────── */}
         <TabsContent value="discard">
           <SectionHeader title="Discard Queue" desc="Blogs rejected by reviewers or admin. Delete permanently to remove from DB." />
-          {discardLoading ? <TabSkeleton /> : fDiscard.length === 0 ? (
+          {loadFailed(discardQuery) ? <LoadError query={discardQuery} what="the discard queue" /> : discardLoading ? <TabSkeleton /> : fDiscard.length === 0 ? (
             <EmptyState icon={<AlertCircle />} msg={q ? `No results for "${search}".` : "Discard queue is empty."} />
           ) : (
             <div className="space-y-3">
@@ -419,12 +427,13 @@ function EmptyState({ icon, msg }: { icon: React.ReactNode; msg: string }) {
 }
 
 function TabSkeleton() {
-  return <div className="space-y-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>;
+  return <div className="space-y-3" aria-busy="true"><span role="status" className="sr-only">Loading</span>{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>;
 }
 
 function PageSkeleton() {
   return (
-    <div className="px-6 py-8 max-w-5xl mx-auto space-y-6">
+    <div className="px-6 py-8 max-w-5xl mx-auto space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-10 w-full" />
       <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
@@ -450,8 +459,9 @@ function DeletePermanentlyButton({ title, isPending, onConfirm }: { title: strin
           </Dialog.Description>
           <div className="mt-5 flex justify-end gap-2">
             <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-            <Button variant="destructive" size="sm" disabled={isPending} onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5">
-              {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}Delete forever
+            <Button variant="destructive" size="sm" onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5" busy={isPending} busyLabel="Deleting…">
+              <Trash2 className="size-3.5" />
+              Delete forever
             </Button>
           </div>
         </Dialog.Content>
@@ -468,7 +478,7 @@ function AssignPopover({
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <Button size="sm" variant="outline" className="gap-1.5" disabled={loading}>
-          {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+          {loading ? <Spinner className="size-3.5" /> : <RefreshCw className="size-3.5" />}
           {label}<ChevronDown className="size-3 ml-0.5" />
         </Button>
       </Popover.Trigger>
@@ -510,8 +520,9 @@ function DiscardButton({ title, isPending, onConfirm }: { title: string; isPendi
           </Dialog.Description>
           <div className="mt-5 flex justify-end gap-2">
             <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-            <Button variant="destructive" size="sm" disabled={isPending} onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5">
-              {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <FileMinus className="size-3.5" />}Discard
+            <Button variant="destructive" size="sm" onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5" busy={isPending} busyLabel="Discarding…">
+              <FileMinus className="size-3.5" />
+              Discard
             </Button>
           </div>
         </Dialog.Content>
@@ -795,8 +806,9 @@ function PublishDialog({
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-              <Button size="sm" disabled={loading} onClick={handlePublish} className="gap-1.5">
-                {loading ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCheck className="size-3.5" />}Publish
+              <Button size="sm" onClick={handlePublish} className="gap-1.5" busy={loading} busyLabel="Publishing…">
+                <CheckCheck className="size-3.5" />
+                Publish
               </Button>
             </div>
           </Dialog.Content>

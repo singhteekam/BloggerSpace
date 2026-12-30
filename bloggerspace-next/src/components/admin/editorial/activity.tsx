@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, RotateCcw } from "lucide-react";
 import { Empty, ErrorBox, Panel } from "@/components/admin/kit";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -15,6 +15,7 @@ import { Facts } from "./overview";
 import { fieldClass } from "./options";
 import type { PanelProps } from "./studio";
 import { OUTCOME } from "./work-queue";
+import { keepWhilePaging } from "@/lib/utils/keep-while-paging";
 
 const STATE: Record<Run["state"], [string, NonNullable<BadgeProps["variant"]>]> = { STARTING: ["Starting", "secondary"], RUNNING: ["Running", "default"], FINISHED: ["Finished", "success"], FAILED: ["Failed", "destructive"] };
 const TRIGGER = { MANUAL: "Started by hand", SCHEDULE: "Started by automation", TEST: "Connection test" };
@@ -23,13 +24,13 @@ const CONTACT = { MADE: "Claude reached the site", WAITING: "Waiting for the fir
 export function ActivityPanel({ state, live }: PanelProps) {
   const [filter, setFilter] = useState({ state: "", preset: "", trigger: "" });
   const [page, setPage] = useState(1);
-  const runs = useQuery({ queryKey: ["editorial", "runs", filter, page], queryFn: ({ signal }) => editorialApi.runs({ page, state: filter.state || undefined, preset: filter.preset || undefined, trigger: filter.trigger || undefined }, signal), placeholderData: keepPreviousData, staleTime: 10_000 });
+  const runs = useQuery({ queryKey: ["editorial", "runs", filter, page], queryFn: ({ signal }) => editorialApi.runs({ page, state: filter.state || undefined, preset: filter.preset || undefined, trigger: filter.trigger || undefined }, signal), placeholderData: keepWhilePaging(["editorial", "runs", filter, page], 3), staleTime: 10_000 });
   const pick = (label: string, key: keyof typeof filter, options: [string, string][]) => <select aria-label={label} value={filter[key]} onChange={(e) => { setFilter({ ...filter, [key]: e.target.value }); setPage(1); }} className={cn(fieldClass, "w-auto min-w-0 flex-1 rounded-full sm:flex-none", filter[key] && "border-primary")}><option value="">{label}</option>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <section className="min-w-0 space-y-3" aria-label="Cloud runs">
         <div className="flex gap-2">{pick("All results", "state", [["FINISHED", "Finished"], ["FAILED", "Failed"], ["RUNNING", "Running"]])}{pick("All presets", "preset", state.presets.map((p) => [p.id, p.label]))}{pick("All starts", "trigger", [["MANUAL", "By hand"], ["SCHEDULE", "Automation"], ["TEST", "Tests"]])}</div>
-        {runs.error && !runs.data ? <ErrorBox message={apiMessage(runs.error)} retry={() => runs.refetch()} /> : !runs.data ? <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full" />)}</div>
+        {runs.error && !runs.data ? <ErrorBox message={apiMessage(runs.error)} retry={() => runs.refetch()} /> : !runs.data ? <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full" />)}</div>
           : !runs.data.runs.length ? <Empty>{Object.values(filter).some(Boolean) ? "No run matches." : "No cloud run has been started yet."}</Empty>
             : <ul className={cn("space-y-2 transition-opacity", runs.isPlaceholderData && "opacity-60")}>{runs.data.runs.map((r) => <RunRow key={r._id} run={r} preset={state.presets.find((p) => p.id === r.preset)?.label ?? r.preset} canRetry={!live.run && live.queue.queued > 0} />)}</ul>}
         <Pager page={page} pages={runs.data?.pages ?? 1} total={runs.data?.total} onPage={setPage} />
@@ -75,7 +76,7 @@ function RunRow({ run: r, preset, canRetry }: { run: Run; preset: string; canRet
 function EventLog() {
   const [level, setLevel] = useState("all");
   const [page, setPage] = useState(1);
-  const { data, error, refetch, isPlaceholderData } = useQuery({ queryKey: ["editorial", "events", level, page], queryFn: ({ signal }) => editorialApi.events({ page, level: level === "all" ? undefined : level }, signal), placeholderData: keepPreviousData, staleTime: 15_000 });
+  const { data, error, refetch, isPlaceholderData } = useQuery({ queryKey: ["editorial", "events", level, page], queryFn: ({ signal }) => editorialApi.events({ page, level: level === "all" ? undefined : level }, signal), placeholderData: keepWhilePaging(["editorial", "events", level, page], 3), staleTime: 15_000 });
   return (
     <Panel title="Log" className="space-y-3">
       <Chips label="Level" value={level} onChange={(l) => { setLevel(l); setPage(1); }} options={[["all", "All"], ["warning", "Warnings"], ["error", "Errors"]]} />

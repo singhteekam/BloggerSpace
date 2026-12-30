@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Empty, ErrorBox, num, Page, Stats } from "@/components/admin/kit";
 import { Chips, Pager } from "@/components/admin/editorial/context";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { apiMessage } from "@/lib/api/content";
 import { formatTime } from "@/lib/api/editorial";
 import { moderationApi, type MailRow } from "@/lib/api/moderation";
+import { keepWhilePaging } from "@/lib/utils/keep-while-paging";
 
 const TYPE: Record<string, string> = {
   review: "To the admin: new text to review", report: "To the admin: something was reported", receipt: "To the author: text received", approved: "To the author: approved", restored: "To the author: visible again",
@@ -22,7 +23,7 @@ export function EmailActivity() {
   const qc = useQueryClient();
   const [state, setState] = useState("");
   const [page, setPage] = useState(1);
-  const mail = useQuery({ queryKey: ["moderation", "mail", state, page], queryFn: () => moderationApi.mail({ state: state || undefined, page }), placeholderData: keepPreviousData, staleTime: 15_000 });
+  const mail = useQuery({ queryKey: ["moderation", "mail", state, page], queryFn: () => moderationApi.mail({ state: state || undefined, page }), placeholderData: keepWhilePaging(["moderation", "mail", state, page], 3), staleTime: 15_000 });
   const retry = useMutation({ mutationFn: moderationApi.retryMail, onSuccess: () => toast.success("It will be sent within ten minutes."), onError: (e) => toast.error(apiMessage(e)), onSettled: () => qc.invalidateQueries({ queryKey: ["moderation"] }) });
   const d = mail.data;
   return (

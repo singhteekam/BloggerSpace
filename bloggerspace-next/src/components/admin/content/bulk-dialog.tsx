@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Archive, Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, Archive, RotateCcw } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -86,13 +87,13 @@ export function BulkDialog({ request, onClose, onDone }: { request: BulkRequest;
         <DialogFooter>
           <Button variant="ghost" size="sm" onClick={onClose} disabled={apply.isPending}>{finished ? "Close" : "Cancel"}</Button>
           {!preview && (
-            <Button size="sm" onClick={() => doPreview.mutate()} disabled={reason.trim().length < 3 || doPreview.isPending}>
-              {doPreview.isPending && <Loader2 className="animate-spin" />} Preview the effects
+            <Button size="sm" onClick={() => doPreview.mutate()} disabled={reason.trim().length < 3 || doPreview.isPending} busy={doPreview.isPending} busyLabel="Checking…">
+              Preview the effects
             </Button>
           )}
           {preview && !finished && (
             <Button size="sm" variant={isArchive ? "destructive" : "default"} onClick={() => apply.mutate()} disabled={typed.trim() !== String(preview.report.selected) || apply.isPending}>
-              {apply.isPending ? <Loader2 className="animate-spin" /> : isArchive ? <Archive /> : <RotateCcw />}
+              {apply.isPending ? <Spinner /> : isArchive ? <Archive /> : <RotateCcw />}
               {isArchive ? "Archive" : "Restore"} {preview.report.selected}
             </Button>
           )}

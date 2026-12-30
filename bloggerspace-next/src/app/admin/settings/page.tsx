@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  Loader2, Save, Settings as SettingsIcon, Gem, Award, BookOpen, Coins, Gift,
+  Save, Settings as SettingsIcon, Gem, Award, BookOpen, Coins, Gift,
   ShieldCheck, Bell, BarChart3,
 } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 const ALL_REDEMPTION_METHODS: RedemptionMethod[] = ["AMAZON_GIFT_CARD", "FLIPKART_GIFT_CARD"];
@@ -34,10 +35,11 @@ function SettingsForm({ adminId }: { adminId: string }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<FormState>({});
 
-  const { data: config, isLoading } = useQuery({
+  const query = useQuery({
     queryKey: ["admin-config", adminId],
     queryFn: () => adminConfigApi.get(adminId).then((r) => r.data),
   });
+  const { data: config, isLoading } = query;
 
   // Initialise form once when the config arrives.
   useEffect(() => {
@@ -83,6 +85,7 @@ function SettingsForm({ adminId }: { adminId: string }) {
     onError: () => toast.error("Couldn't update this setting."),
   });
 
+  if (loadFailed(query)) return <main className="mx-auto max-w-2xl px-4 py-12"><LoadError query={query} what="the settings" /></main>;
   if (isLoading || !config) return <PageSkeleton />;
 
   const dirty = JSON.stringify(toForm(config)) !== JSON.stringify(form);
@@ -299,8 +302,8 @@ function SettingsForm({ adminId }: { adminId: string }) {
           <Button variant="outline" onClick={() => setForm(toForm(config))} disabled={!dirty || mutation.isPending}>
             Discard
           </Button>
-          <Button onClick={handleSave} disabled={!dirty || mutation.isPending} className="gap-1.5">
-            {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+          <Button onClick={handleSave} disabled={!dirty || mutation.isPending} className="gap-1.5" busy={mutation.isPending} busyLabel="Saving…">
+            <Save className="size-4" />
             Save changes
           </Button>
         </div>
@@ -355,7 +358,8 @@ function toForm(c: AdminConfigDoc): FormState {
 
 function PageSkeleton() {
   return (
-    <main className="mx-auto max-w-3xl px-6 py-12 space-y-6">
+    <main className="mx-auto max-w-3xl px-6 py-12 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-10 w-72" />
       <Skeleton className="h-10 w-full rounded-lg" />
       {[0, 1, 2].map((i) => <Skeleton key={i} className="h-48 rounded-xl" />)}

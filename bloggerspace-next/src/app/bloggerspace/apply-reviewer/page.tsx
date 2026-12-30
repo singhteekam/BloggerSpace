@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  ShieldCheck, CheckCircle2, Clock, Star, AlertCircle, Loader2,
+  ShieldCheck, CheckCircle2, Clock, Star, AlertCircle, 
   BadgeCheck, ArrowRight,
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
@@ -236,8 +236,7 @@ export default function ApplyReviewerPage() {
               <p className="text-right text-xs text-muted-foreground">{motivation.length}/500</p>
             </div>
 
-            <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting && <Loader2 className="size-4 animate-spin" />}
+            <Button type="submit" className="w-full" busy={submitting} busyLabel="Submitting…">
               Submit application
             </Button>
           </form>

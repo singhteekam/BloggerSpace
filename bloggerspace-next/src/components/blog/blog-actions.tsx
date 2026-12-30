@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Heart, Bookmark, Loader2 } from "lucide-react";
+import { Heart, Bookmark } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils/cn";
@@ -137,7 +138,7 @@ export function BlogActions({ blogId, blogSlug, blogTitle, blogCategory, blogTag
         aria-busy={likeBusy}
       >
         {likeMutation.isPending ? (
-          <Loader2 className="size-4 animate-spin" />
+          <Spinner />
         ) : (
           <Heart className={cn("size-4 transition-transform", liked && "fill-rose-500 scale-110")} />
         )}
@@ -157,7 +158,7 @@ export function BlogActions({ blogId, blogSlug, blogTitle, blogCategory, blogTag
         aria-busy={saveBusy}
       >
         {saveMutation.isPending ? (
-          <Loader2 className="size-4 animate-spin" />
+          <Spinner />
         ) : (
           <Bookmark className={cn("size-4 transition-transform", saved && "fill-primary scale-110")} />
         )}

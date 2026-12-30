@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, CalendarCheck, Loader2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { num, Panel } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
@@ -58,7 +58,7 @@ export function PlanBuilder({ data, ids, onClose }: { data: Planner; ids: string
           <div className="flex flex-wrap gap-1.5">{DAYS.map(([d, l]) => { const on = c.weekdays.includes(d); return <button key={d} type="button" aria-pressed={on} onClick={() => (on && c.weekdays.length === 1 ? null : set({ weekdays: on ? c.weekdays.filter((x) => x !== d) : [...c.weekdays, d] }))} className={cn("h-10 min-w-12 rounded-full border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-primary bg-primary/10 font-medium text-primary" : "border-border text-muted-foreground")}>{l}</button>; })}</div>
         </fieldset>
         <div className="grid items-end gap-3 sm:grid-cols-3">{number("Minutes between two", c.minGap, 0, 720, (minGap) => set({ minGap }))}<Check label="Mix categories within a day" checked={c.spreadCategories} onChange={(spreadCategories) => set({ spreadCategories })} /><Check label="Mix authors within a day" checked={c.spreadAuthors} onChange={(spreadAuthors) => set({ spreadAuthors })} /></div>
-        <div className="grid gap-2 sm:flex"><Button disabled={!free || !startDate || propose.isPending} onClick={() => propose.mutate()}>{propose.isPending && <Loader2 className="animate-spin" />} {plan ? "Generate again" : "Generate plan"}</Button><Button variant="ghost" disabled={remember.isPending} onClick={() => remember.mutate(undefined)}>Keep these rules for next time</Button></div>
+        <div className="grid gap-2 sm:flex"><Button disabled={!free || !startDate || propose.isPending} onClick={() => propose.mutate()} busy={propose.isPending} busyLabel="Planning…">{plan ? "Generate again" : "Generate plan"}</Button><Button variant="ghost" disabled={remember.isPending} onClick={() => remember.mutate(undefined)}>Keep these rules for next time</Button></div>
       </Panel>
 
       {plan && (
@@ -86,7 +86,7 @@ export function PlanBuilder({ data, ids, onClose }: { data: Planner; ids: string
           {items.length > 0 && (
             <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2 shadow-lg lg:bottom-4">
               <p className="min-w-0 flex-1 basis-48 px-1 text-xs text-muted-foreground">{data.settings.locked ? "Publishing is locked, so this plan publishes nothing until you unlock it and switch automation on." : data.settings.automation ? "Automation is on: these blogs go public at their times." : "Nothing goes out until you switch publishing automation on."}</p>
-              <Button className="w-full sm:w-auto" disabled={confirm.isPending} onClick={() => confirm.mutate(undefined)}>{confirm.isPending ? <Loader2 className="animate-spin" /> : <CalendarCheck />} Confirm plan for {num(items.length)}</Button>
+              <Button className="w-full sm:w-auto" onClick={() => confirm.mutate(undefined)} busy={confirm.isPending} busyLabel="Confirming…"><CalendarCheck /> Confirm plan for {num(items.length)}</Button>
             </div>
           )}
         </Panel>

@@ -9,7 +9,6 @@ import {
   Lock,
   Shield,
   AlertTriangle,
-  Loader2,
   ChevronRight,
   BadgeCheck,
   Mail,
@@ -27,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { PushNotificationToggle } from "@/components/user/push-notification-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import {
   Dialog,
   DialogContent,
@@ -48,11 +48,12 @@ export default function SettingsPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
 
-  const { data: profile, isLoading: profileLoading } = useQuery({
+  const profileQuery = useQuery({
     queryKey: ["userinfo"],
     queryFn: () => userApi.getInfo().then((r) => r.data),
     enabled: !!user,
   });
+  const { data: profile, isLoading: profileLoading } = profileQuery;
 
   const newsletterMutation = useMutation({
     mutationFn: (optIn: boolean) => userApi.setNewsletterOptIn(optIn),
@@ -140,6 +141,7 @@ export default function SettingsPage() {
 
   if (authLoading || profileLoading) return <SettingsSkeleton />;
   if (!user) return null;
+  if (loadFailed(profileQuery)) return <main className="mx-auto max-w-2xl px-4 py-12"><LoadError query={profileQuery} what="your settings" /></main>;
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-12">
@@ -332,8 +334,7 @@ export default function SettingsPage() {
                     <Button variant="outline" onClick={() => setRevokeOpen(false)} disabled={revokeMutation.isPending}>
                       Cancel
                     </Button>
-                    <Button onClick={() => revokeMutation.mutate()} disabled={revokeMutation.isPending} className="gap-1.5">
-                      {revokeMutation.isPending && <Loader2 className="size-4 animate-spin" />}
+                    <Button onClick={() => revokeMutation.mutate()} className="gap-1.5" busy={revokeMutation.isPending} busyLabel="Sending…">
                       Send request
                     </Button>
                   </DialogFooter>
@@ -380,8 +381,7 @@ export default function SettingsPage() {
                   <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={deactivating}>
                     Cancel
                   </Button>
-                  <Button variant="destructive" onClick={handleDeactivate} disabled={deactivating}>
-                    {deactivating && <Loader2 className="size-4 animate-spin" />}
+                  <Button variant="destructive" onClick={handleDeactivate} busy={deactivating} busyLabel="Deactivating…">
                     Yes, deactivate
                   </Button>
                 </DialogFooter>
@@ -444,8 +444,8 @@ export default function SettingsPage() {
                   <Button variant="outline" onClick={() => { setDeleteOpen(false); setConfirmText(""); }} disabled={deleting}>
                     Cancel
                   </Button>
-                  <Button variant="destructive" onClick={handleDelete} disabled={deleting || confirmText !== "DELETE"} className="gap-1.5">
-                    {deleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                  <Button variant="destructive" onClick={handleDelete} disabled={deleting || confirmText !== "DELETE"} className="gap-1.5" busy={deleting} busyLabel="Deleting…">
+                    <Trash2 className="size-4" />
                     Delete my account
                   </Button>
                 </DialogFooter>
@@ -485,7 +485,8 @@ function SettingsRow({
 
 function SettingsSkeleton() {
   return (
-    <div className="mx-auto max-w-2xl px-6 py-12 space-y-8">
+    <div className="mx-auto max-w-2xl px-6 py-12 space-y-8" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-9 w-32" />
       <Skeleton className="h-28 w-full rounded-2xl" />
       <Skeleton className="h-40 w-full rounded-xl" />

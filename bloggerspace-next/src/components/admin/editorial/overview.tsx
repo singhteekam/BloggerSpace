@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, CircleAlert, CircleDashed } from "lucide-react";
 import { Bars, Meter, num, Panel } from "@/components/admin/kit";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { editorialApi, formatDay, formatTime, timeAgo, type EditorialStatus } from "@/lib/api/editorial";
 import { cn } from "@/lib/utils/cn";
 import { TabLink, type Tab } from "./context";
@@ -62,7 +63,7 @@ export function Overview({ live, state }: PanelProps) {
       </div>
 
       <Panel title="Blogs finished, last 14 days" aside="The line is that day's target" className="lg:col-span-3">
-        {!trend.data ? <Skeleton className="h-36 w-full" /> : <Bars data={trend.data.days.map((d) => ({ label: day(d.day), value: d.done, target: d.target }))} unit="blogs" empty="No blog has been finished in this period." />}
+        {loadFailed(trend) ? <LoadError query={trend} what="the chart" /> : !trend.data ? <Skeleton className="h-36 w-full" /> : <Bars data={trend.data.days.map((d) => ({ label: day(d.day), value: d.done, target: d.target }))} unit="blogs" empty="No blog has been finished in this period." />}
       </Panel>
     </div>
   );

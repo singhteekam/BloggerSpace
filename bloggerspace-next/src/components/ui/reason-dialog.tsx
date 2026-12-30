@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -41,7 +40,7 @@ function Form({ request, onClose }: { request: ReasonRequest; onClose: () => voi
       <Textarea aria-label="Reason" autoFocus required minLength={5} maxLength={300} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="text-base sm:text-sm" />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-        <Button type="submit" variant={request.danger ? "destructive" : "default"} disabled={busy || reason.trim().length < 5}>{busy && <Loader2 className="animate-spin" />}{request.action}</Button>
+        <Button type="submit" variant={request.danger ? "destructive" : "default"} disabled={reason.trim().length < 5} busy={busy} busyLabel="Working…">{request.action}</Button>
       </div>
     </form>
   );

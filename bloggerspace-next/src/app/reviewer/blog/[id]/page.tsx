@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Loader2, Star, Send, Trash2, CheckCheck,
+  ArrowLeft, Star, Send, Trash2, CheckCheck,
   Tag, User, Clock, MessageSquare,
   Pencil, Save, AlertTriangle,
 } from "lucide-react";
@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageLoadError } from "@/components/ui/load-error";
 import { Separator } from "@/components/ui/separator";
 import { formatDate } from "@/lib/utils/html";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
@@ -43,6 +44,8 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
   const [blog, setBlog] = useState<ReviewerBlogDetail | null>(null);
   const [content, setContent] = useState("");
   const [loadingBlog, setLoadingBlog] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   // Editable metadata
   const [title, setTitle] = useState("");
@@ -81,9 +84,9 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
         setTags(b.tags ?? []);
         setContent(b.content ?? "");
       })
-      .catch(() => toast.error("Failed to load blog."))
+      .catch(() => setLoadError(true))
       .finally(() => setLoadingBlog(false));
-  }, [blogId, user]);
+  }, [blogId, user, attempt]);
 
   const slug = toSlug(title);
 
@@ -169,6 +172,7 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
   };
 
   if (authLoading || loadingBlog) return <ReviewSkeleton />;
+  if (loadError) return <PageLoadError what="this blog" onRetry={() => { setLoadError(false); setLoadingBlog(true); setAttempt((n) => n + 1); }} />;
   if (!user || !blog) return null;
 
   const isReviewable = blog.status === "UNDER_REVIEW" || blog.status === "AWAITING_AUTHOR";
@@ -310,14 +314,14 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
             <p className="text-sm font-medium text-foreground">Actions</p>
 
             {/* Save draft */}
-            <Button variant="outline" className="w-full gap-2" disabled={savingDraft || !isReviewable} onClick={handleSaveDraft}>
-              {savingDraft ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+            <Button variant="outline" className="w-full gap-2" disabled={savingDraft || !isReviewable} onClick={handleSaveDraft} busy={savingDraft} busyLabel="Saving…">
+              <Save className="size-4" />
               Save as draft
             </Button>
 
             {/* Submit */}
-            <Button className="w-full gap-2" disabled={savingEdits || !isReviewable} onClick={handleSaveEdits}>
-              {savingEdits ? <Loader2 className="size-4 animate-spin" /> : <CheckCheck className="size-4" />}
+            <Button className="w-full gap-2" disabled={savingEdits || !isReviewable} onClick={handleSaveEdits} busy={savingEdits} busyLabel="Saving…">
+              <CheckCheck className="size-4" />
               Save edits &amp; submit
             </Button>
 
@@ -343,8 +347,9 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
                   />
                   <div className="mt-4 flex justify-end gap-2">
                     <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-                    <Button size="sm" disabled={sendingFeedback} onClick={handleSendFeedback} className="gap-2">
-                      {sendingFeedback ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}Send
+                    <Button size="sm" onClick={handleSendFeedback} className="gap-2" busy={sendingFeedback} busyLabel="Sending…">
+                      <Send className="size-3.5" />
+                      Send
                     </Button>
                   </div>
                 </Dialog.Content>
@@ -365,8 +370,9 @@ export default function ReviewBlogPage({ params }: { params: Promise<{ id: strin
                   <Dialog.Description className="mt-2 text-sm text-muted-foreground">This will move the blog to the discard queue. This cannot be undone.</Dialog.Description>
                   <div className="mt-5 flex justify-end gap-2">
                     <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-                    <Button variant="destructive" size="sm" disabled={discarding} onClick={handleDiscard} className="gap-2">
-                      {discarding ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}Discard
+                    <Button variant="destructive" size="sm" onClick={handleDiscard} className="gap-2" busy={discarding} busyLabel="Discarding…">
+                      <Trash2 className="size-3.5" />
+                      Discard
                     </Button>
                   </div>
                 </Dialog.Content>
@@ -409,7 +415,8 @@ function FeedbackCard({ entry }: { entry: FeedbackEntry }) {
 
 function ReviewSkeleton() {
   return (
-    <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
+    <div className="mx-auto max-w-7xl px-6 py-10 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-64" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">

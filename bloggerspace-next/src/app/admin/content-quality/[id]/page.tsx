@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "@/components/ui/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Archive, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Loader2, RotateCcw, Save, Sparkles, Upload, X } from "lucide-react";
+import { Archive, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, RotateCcw, Save, Sparkles, Upload, X } from "lucide-react";
 import { AdminOnly, EditorialBadge } from "@/components/admin/kit";
 import { AiPanel } from "@/components/admin/content/ai-panel";
 import { ImproveDialog, type ImproveRequest } from "@/components/admin/editorial/improve-dialog";
@@ -192,7 +192,7 @@ function DraftBar({ data, onDone, onCompare }: { data: ArticleDetail; onDone: ()
               {isArchived ? "This blog is archived. It becomes public again with the approved text." : "The approved text replaces what visitors see now."} The address, author, comments, views and gems stay the same, and the current text stays in the history.{draft.aiAssisted ? " Readers will see the note that AI tools were used." : ""}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter><Button variant="ghost" size="sm" onClick={() => setOpen(null)}>Cancel</Button><Button size="sm" disabled={busy} onClick={() => publish.mutate()}>{publish.isPending && <Loader2 className="animate-spin" />} {isArchived ? "Restore and publish" : "Publish"}</Button></DialogFooter>
+          <DialogFooter><Button variant="ghost" size="sm" onClick={() => setOpen(null)}>Cancel</Button><Button size="sm" disabled={busy} onClick={() => publish.mutate()} busy={publish.isPending} busyLabel="Publishing…">{isArchived ? "Restore and publish" : "Publish"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </section>
@@ -250,7 +250,7 @@ function Editor({ data, onSaved }: { data: ArticleDetail; onSaved: () => void })
         : <Textarea aria-label="Blog HTML" className="min-h-[60vh] font-mono text-xs" spellCheck={false} value={html} onChange={(e) => change(setHtml)(e.target.value)} />}
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={ai} disabled={recorded} onChange={(e) => change(setAi)(e.target.checked)} />AI tools helped with this text. Readers see a short note when it is published.</label>
       <div className="space-y-1.5"><Label htmlFor="note">What changed? (optional)</Label><Input id="note" value={note} onChange={(e) => setNote(e.target.value)} /></div>
-      <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty}>{save.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save draft</Button>
+      <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty} busy={save.isPending} busyLabel="Saving…"><Save /> Save draft</Button>
     </div>
   );
 }
@@ -291,7 +291,7 @@ function History({ data, onDone }: { data: ArticleDetail; onDone: () => void }) 
         <DialogContent>
           <DialogHeader><DialogTitle>Bring back version {target?.version}?</DialogTitle><DialogDescription>{data.article.status === "ARCHIVED" ? "The blog stays archived with this text." : "Visitors see this text right away."} The current text stays in the history. A waiting draft is set aside.</DialogDescription></DialogHeader>
           <div className="space-y-1.5"><Label htmlFor="rollbackNote">Why?</Label><Input id="rollbackNote" value={note} onChange={(e) => setNote(e.target.value)} placeholder="At least 10 characters" /></div>
-          <DialogFooter><Button variant="ghost" size="sm" onClick={() => setTarget(null)}>Cancel</Button><Button size="sm" disabled={note.trim().length < 10 || rollback.isPending} onClick={() => rollback.mutate()}>{rollback.isPending && <Loader2 className="animate-spin" />} Bring back</Button></DialogFooter>
+          <DialogFooter><Button variant="ghost" size="sm" onClick={() => setTarget(null)}>Cancel</Button><Button size="sm" disabled={note.trim().length < 10 || rollback.isPending} onClick={() => rollback.mutate()} busy={rollback.isPending} busyLabel="Restoring…">Bring back</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

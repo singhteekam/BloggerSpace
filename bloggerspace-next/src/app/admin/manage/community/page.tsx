@@ -5,7 +5,7 @@ import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tansta
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  MessageSquare, Loader2, Trash2, Search, X,
+  MessageSquare, Trash2, Search, X,
   ChevronDown, ChevronUp, User, Heart, MessageCircle, ExternalLink, Database,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -17,6 +17,8 @@ import { RefreshButton } from "@/components/ui/refresh-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
+import { Spinner } from "@/components/ui/spinner";
 import { formatDate, formatDocSize } from "@/lib/utils/html";
 
 export default function AdminCommunityPage() {
@@ -34,6 +36,10 @@ function CommunityManagement({ adminId }: { adminId: string }) {
 
   const {
     data,
+    isError,
+    fetchStatus,
+    refetch,
+    isFetchNextPageError,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -52,13 +58,13 @@ function CommunityManagement({ adminId }: { adminId: string }) {
     if (!el) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && hasNextPage && !isFetchingNextPage) fetchNextPage();
+        if (entry.isIntersecting && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) fetchNextPage();
       },
       { rootMargin: "200px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   const deleteMutation = useMutation({
     mutationFn: (postId: string) => adminApi.deleteCommunityPost(postId, adminId),
@@ -108,8 +114,10 @@ function CommunityManagement({ adminId }: { adminId: string }) {
 
       <SearchInput search={search} setSearch={setSearch} placeholder="Search by topic or category…" />
 
-      {isLoading ? (
-        <div className="space-y-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
+      {loadFailed({ data, isError, fetchStatus }) ? (
+        <LoadError query={{ data, isError, fetchStatus, refetch }} what="the discussions" />
+      ) : isLoading ? (
+        <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
       ) : posts.length === 0 ? (
         <EmptyState query={debouncedSearch} />
       ) : (
@@ -131,8 +139,14 @@ function CommunityManagement({ adminId }: { adminId: string }) {
           <div ref={sentinelRef} className="h-1" />
           {isFetchingNextPage && (
             <div className="flex justify-center py-4">
-              <Loader2 className="size-4 animate-spin text-muted-foreground" />
+              <Spinner className="text-primary" />
             </div>
+          )}
+          {isFetchNextPageError && !isFetchingNextPage && (
+            <p role="alert" className="flex items-center justify-center gap-3 py-4 text-sm text-muted-foreground">
+              More discussions could not be loaded.
+              <Button size="sm" variant="outline" onClick={() => void fetchNextPage()}>Retry</Button>
+            </p>
           )}
         </div>
       )}
@@ -156,11 +170,12 @@ function PostCard({
   const [expanded, setExpanded] = useState(false);
   const docSize = formatDocSize(new TextEncoder().encode(JSON.stringify(post)).length);
 
-  const { data: commentsData, isLoading: commentsLoading } = useQuery({
+  const commentsQuery = useQuery({
     queryKey: ["admin-post-comments", post._id],
     queryFn: () => adminApi.getPostComments(post._id, adminId).then((r) => r.data),
     enabled: expanded,
   });
+  const { data: commentsData, isLoading: commentsLoading } = commentsQuery;
 
   const comments = commentsData?.comments ?? [];
 
@@ -215,8 +230,10 @@ function PostCard({
 
       {expanded && (
         <div className="border-t border-border bg-muted/30">
-          {commentsLoading ? (
-            <div className="p-4 space-y-3">
+          {loadFailed(commentsQuery) ? (
+            <LoadError query={commentsQuery} what="the comments" className="m-3" />
+          ) : commentsLoading ? (
+            <div className="p-4 space-y-3" role="status" aria-busy="true" aria-label="Loading">
               {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 rounded-lg" />)}
             </div>
           ) : comments.length === 0 ? (
@@ -364,7 +381,7 @@ function DeleteCommentButton({ onConfirm, isPending }: { onConfirm: () => void; 
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         <button className="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive transition-colors" disabled={isPending}>
-          {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+          {isPending ? <Spinner className="size-3.5" /> : <Trash2 className="size-3.5" />}
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -374,8 +391,9 @@ function DeleteCommentButton({ onConfirm, isPending }: { onConfirm: () => void; 
           <Dialog.Description className="mt-2 text-sm text-muted-foreground">This will permanently remove the comment. This cannot be undone.</Dialog.Description>
           <div className="mt-5 flex justify-end gap-2">
             <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-            <Button variant="destructive" size="sm" disabled={isPending} onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5">
-              {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}Delete
+            <Button variant="destructive" size="sm" onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5" busy={isPending} busyLabel="Deleting…">
+              <Trash2 className="size-3.5" />
+              Delete
             </Button>
           </div>
         </Dialog.Content>
@@ -434,8 +452,9 @@ function DeleteConfirmButton({ title, isPending, onConfirm }: { title: string; i
           </Dialog.Description>
           <div className="mt-5 flex justify-end gap-2">
             <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-            <Button variant="destructive" size="sm" disabled={isPending} onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5">
-              {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}Delete
+            <Button variant="destructive" size="sm" onClick={() => { onConfirm(); setOpen(false); }} className="gap-1.5" busy={isPending} busyLabel="Deleting…">
+              <Trash2 className="size-3.5" />
+              Delete
             </Button>
           </div>
         </Dialog.Content>
@@ -446,7 +465,8 @@ function DeleteConfirmButton({ title, isPending, onConfirm }: { title: string; i
 
 function PageSkeleton() {
   return (
-    <div className="px-6 py-8 max-w-5xl mx-auto space-y-6">
+    <div className="px-6 py-8 max-w-5xl mx-auto space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-10 w-full" />
       <div className="space-y-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>

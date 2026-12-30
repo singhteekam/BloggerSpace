@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Loader2 } from "lucide-react";
 import { BlogCard } from "@/components/blog/blog-card";
+import { BlogCardSkeleton } from "@/components/blog/blog-skeletons";
+import { Button } from "@/components/ui/button";
 import { BLOGS_PER_PAGE } from "@/lib/api/blogs";
 import { plainSummary, type BlogSummary } from "@/lib/blogs/plain-summary";
 import type { Blog } from "@/types/blog";
@@ -11,17 +12,18 @@ const BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000";
 // Must equal the size of the server-rendered first page, or "page 2" skips blogs.
 const LIMIT = BLOGS_PER_PAGE;
 
-async function fetchPage(url: string): Promise<{ blogs: BlogSummary[]; hasMore: boolean }> {
+/** null: the request failed, which is not the same as reaching the end. */
+async function fetchPage(url: string): Promise<{ blogs: BlogSummary[]; hasMore: boolean } | null> {
   try {
     const res = await fetch(url);
-    if (!res.ok) return { blogs: [], hasMore: false };
+    if (!res.ok) return null;
     const data = await res.json();
     const blogs: Blog[] = data.blogs ?? [];
     const pages: number = data.pages ?? data.totalPages ?? 0;
     const currentPage: number = data.page ?? data.currentPage ?? 1;
     return { blogs: blogs.map(plainSummary), hasMore: currentPage < pages };
   } catch {
-    return { blogs: [], hasMore: false };
+    return null;
   }
 }
 
@@ -45,22 +47,27 @@ export function InfiniteBlogGrid({
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
   // Prevent double-firing while a fetch is in-flight
   const fetchingRef = useRef(false);
 
-  const loadMore = useCallback(async () => {
-    if (fetchingRef.current || !hasMore) return;
+  const loadMore = useCallback(async (retry = false) => {
+    // After a failure only the button asks again.
+    if (fetchingRef.current || !hasMore || (failed && !retry)) return;
+    setFailed(false);
     fetchingRef.current = true;
     setLoading(true);
     const nextPage = page + 1;
-    const { blogs: newBlogs, hasMore: more } = await fetchPage(buildUrl(nextPage));
-    setBlogs((prev) => [...prev, ...newBlogs]);
-    setPage(nextPage);
-    setHasMore(more);
+    const next = await fetchPage(buildUrl(nextPage));
+    if (next) {
+      setBlogs((prev) => [...prev, ...next.blogs]);
+      setPage(nextPage);
+      setHasMore(next.hasMore);
+    } else setFailed(true);
     setLoading(false);
     fetchingRef.current = false;
-  }, [hasMore, page, buildUrl]);
+  }, [hasMore, page, buildUrl, failed]);
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -79,11 +86,18 @@ export function InfiniteBlogGrid({
         {blogs.map((blog) => (
           <BlogCard key={blog.id} blog={blog} views compact />
         ))}
+        {loading && [0, 1, 2].map((i) => <BlogCardSkeleton key={i} />)}
       </div>
 
       {/* Sentinel — triggers next load when it enters the viewport */}
       <div ref={sentinelRef} className="mt-10 flex h-12 items-center justify-center">
-        {loading && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
+        {loading && <span role="status" className="sr-only">Loading more blogs</span>}
+        {failed && !loading && (
+          <p role="alert" className="flex flex-wrap items-center justify-center gap-3 text-sm text-muted-foreground">
+            More blogs could not be loaded.
+            <Button size="sm" variant="outline" onClick={() => void loadMore(true)}>Retry</Button>
+          </p>
+        )}
         {!loading && !hasMore && blogs.length > 0 && (
           <p className="text-xs text-muted-foreground">You&apos;ve reached the end.</p>
         )}

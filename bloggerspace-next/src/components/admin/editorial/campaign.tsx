@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CircleAlert, Loader2, Plus, X } from "lucide-react";
+import { CircleAlert, Plus, X } from "lucide-react";
 import { num } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -117,7 +117,7 @@ export function StartDialog({ state, onClose }: { state: StudioState; onClose: (
         )}
         {preview.error ? <p role="alert" className="text-sm text-destructive">{apiMessage(preview.error)}</p> : !p ? <Skeleton className="h-48 w-full" /> : <div className={cn("transition-opacity", preview.isFetching && "opacity-60")}><Calendar preview={p} /></div>}
         <div className="rounded-lg bg-muted p-3 text-sm"><p>{portion && first ? `First portion: ${blogs(portion.count)}, ${portion.time === "now" ? "within ten minutes" : `${dayName(first.day)} at ${portion.time}`}.` : "No first portion yet."} {preset.label}: {preset.model}, {preset.effort} effort.</p><p className="mt-1 text-xs text-muted-foreground">Your Claude plan limit can stop work earlier. It then waits and goes on by itself. No extra usage is bought. The model is chosen in <TabLink to="settings" onClick={onClose} className="font-medium text-primary underline underline-offset-2">Settings</TabLink>.</p></div>
-        <DialogFooter><Button variant="ghost" onClick={onClose}>Not yet</Button><Button disabled={start.isPending || !startDate || !p?.planned || preview.isFetching || !isValid(schedule)} onClick={() => start.mutate(undefined)}>{start.isPending && <Loader2 className="animate-spin" />} Start campaign</Button></DialogFooter>
+        <DialogFooter><Button variant="ghost" onClick={onClose}>Not yet</Button><Button disabled={start.isPending || !startDate || !p?.planned || preview.isFetching || !isValid(schedule)} onClick={() => start.mutate(undefined)} busy={start.isPending} busyLabel="Starting…">Start campaign</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

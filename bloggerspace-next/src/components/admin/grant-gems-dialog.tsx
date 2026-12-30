@@ -5,7 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Gem, Loader2, AlertCircle, Sparkles } from "lucide-react";
+import { Gem, AlertCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -138,12 +138,8 @@ export function GrantGemsDialog({
               className="gap-1.5"
               disabled={!canSubmit || mutation.isPending}
               onClick={() => mutation.mutate()}
-            >
-              {mutation.isPending ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Gem className="size-3.5" />
-              )}
+ busy={mutation.isPending} busyLabel="Granting…">
+              <Gem className="size-3.5" />
               Grant {numAmount > 0 ? `${numAmount} gems` : "gems"}
             </Button>
           </div>

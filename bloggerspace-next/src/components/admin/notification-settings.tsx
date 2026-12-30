@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Bell, Loader2, Save, Send, Users, History, FileText, Clock } from "lucide-react";
+import { Bell, Save, Send, Users, History, FileText, Clock } from "lucide-react";
 import { adminApi, type NotificationConfig, type NotificationLogEntry } from "@/lib/api/admin";
 import { isPushConfigured, requestPushToken } from "@/lib/firebase/messaging";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 
 const FREQUENCIES = [1, 2, 3, 7, 14];
 
@@ -20,10 +21,11 @@ export function NotificationSettings({ adminId }: { adminId: string }) {
   const [draft, setDraft] = useState<Partial<NotificationConfig> | null>(null);
   const [testing, setTesting] = useState(false);
 
-  const { data: config, isLoading } = useQuery({
+  const configQuery = useQuery({
     queryKey: ["admin-notification-config", adminId],
     queryFn: () => adminApi.getNotificationConfig(adminId).then((r) => r.data),
   });
+  const { data: config, isLoading } = configQuery;
 
   const saveMutation = useMutation({
     mutationFn: (body: Partial<NotificationConfig>) =>
@@ -50,6 +52,7 @@ export function NotificationSettings({ adminId }: { adminId: string }) {
     onError: () => toast.error("Failed to run notification cycle."),
   });
 
+  if (loadFailed(configQuery)) return <LoadError query={configQuery} what="the notification settings" />;
   if (isLoading || !config) {
     return <Skeleton className="h-64 rounded-xl" />;
   }
@@ -166,8 +169,8 @@ export function NotificationSettings({ adminId }: { adminId: string }) {
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={handleTest} disabled={testing} className="gap-1.5">
-              {testing ? <Loader2 className="size-3.5 animate-spin" /> : <Bell className="size-3.5" />}
+            <Button variant="outline" size="sm" onClick={handleTest} className="gap-1.5" busy={testing} busyLabel="Sending…">
+              <Bell className="size-3.5" />
               Send test
             </Button>
             <Button
@@ -177,13 +180,13 @@ export function NotificationSettings({ adminId }: { adminId: string }) {
               disabled={runMutation.isPending || !config.notificationsEnabled}
               className="gap-1.5"
               title={config.notificationsEnabled ? "Send a digest now (respects dedup)" : "Enable notifications first"}
-            >
-              {runMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+ busy={runMutation.isPending} busyLabel="Starting…">
+              <Send className="size-3.5" />
               Run now
             </Button>
           </div>
-          <Button size="sm" onClick={handleSave} disabled={!dirty || saveMutation.isPending} className="gap-1.5">
-            {saveMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+          <Button size="sm" onClick={handleSave} disabled={!dirty || saveMutation.isPending} className="gap-1.5" busy={saveMutation.isPending} busyLabel="Saving…">
+            <Save className="size-3.5" />
             Save
           </Button>
         </div>
@@ -217,7 +220,7 @@ function NotificationHistory({ adminId }: { adminId: string }) {
       </div>
 
       {isLoading ? (
-        <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 rounded-lg" />)}</div>
+        <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 rounded-lg" />)}</div>
       ) : logs.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground">
           <FileText className="size-6" />

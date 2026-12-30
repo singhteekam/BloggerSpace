@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
-import { Loader2, ShieldCheck, AlertTriangle } from "lucide-react";
+import { ShieldCheck, AlertTriangle } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { AuthShell } from "@/components/layout/auth-shell";
@@ -197,8 +198,7 @@ export default function ReverifyPage() {
                   type="submit"
                   className="w-full"
                   disabled={isVerifying || otp.length !== 6}
-                >
-                  {isVerifying && <Loader2 className="size-4 animate-spin" />}
+ busy={isVerifying} busyLabel="Verifying…">
                   Verify &amp; continue
                 </Button>
               </form>
@@ -216,7 +216,7 @@ export default function ReverifyPage() {
                 >
                   {isResending ? (
                     <>
-                      <Loader2 className="mr-1.5 size-3 animate-spin" />
+                      <Spinner className="mr-1.5 size-3" />
                       Sending…
                     </>
                   ) : cooldown > 0 ? (

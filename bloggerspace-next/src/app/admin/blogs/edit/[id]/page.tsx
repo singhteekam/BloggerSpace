@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Loader2, Save,
+  ArrowLeft, Save,
   CheckCheck, FileMinus, Star, Gem, User, Pencil, Plus,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageLoadError } from "@/components/ui/load-error";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { SubmissionNotesView } from "@/components/blog/submission-notes";
 import { TagsInput } from "@/components/blog/tags-input";
@@ -58,6 +59,8 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
   const [content, setContent] = useState("");
   const [slug, setSlug] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [blogStatus, setBlogStatus] = useState("");
   const [authorEmail, setAuthorEmail] = useState("");
@@ -109,9 +112,9 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
         if (b.reviewedBy) setReviewedBy(b.reviewedBy);
         if (b.reviewHistory) setReviewHistory(b.reviewHistory);
       })
-      .catch(() => toast.error("Failed to load blog."))
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
-  }, [blogId, user]);
+  }, [blogId, user, attempt]);
 
   // Loading a blog to change only the cover must preserve its existing URL.
   const changeTitle = (next: string) => {
@@ -260,6 +263,7 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
 
 
   if (authLoading || loading) return <EditorSkeleton />;
+  if (loadError) return <PageLoadError what="this blog" onRetry={() => { setLoadError(false); setLoading(true); setAttempt((n) => n + 1); }} />;
   if (!user) return null;
 
   const statusLabel = blogStatus.toLowerCase().replace(/_/g, " ");
@@ -311,8 +315,8 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-              <Button size="sm" disabled={isPublishing || rating === 0 || !isApprovalNoteReady(remarks)} onClick={handlePublish} className="gap-1.5">
-                {isPublishing ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCheck className="size-3.5" />}
+              <Button size="sm" disabled={isPublishing || rating === 0 || !isApprovalNoteReady(remarks)} onClick={handlePublish} className="gap-1.5" busy={isPublishing} busyLabel="Publishing…">
+                <CheckCheck className="size-3.5" />
                 Publish
               </Button>
             </div>
@@ -331,8 +335,8 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
             </Dialog.Description>
             <div className="mt-5 flex justify-end gap-2">
               <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-              <Button variant="destructive" size="sm" disabled={isDiscarding} onClick={handleDiscard} className="gap-1.5">
-                {isDiscarding ? <Loader2 className="size-3.5 animate-spin" /> : <FileMinus className="size-3.5" />}
+              <Button variant="destructive" size="sm" onClick={handleDiscard} className="gap-1.5" busy={isDiscarding} busyLabel="Discarding…">
+                <FileMinus className="size-3.5" />
                 Discard
               </Button>
             </div>
@@ -515,8 +519,8 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
                 disabled={isSaving || !title || !category}
                 onClick={handleSaveDraft}
                 className="gap-2"
-              >
-                {isSaving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+ busy={isSaving} busyLabel="Saving…">
+                <Save className="size-4" />
                 Save as draft
               </Button>
 
@@ -551,7 +555,8 @@ export default function AdminBlogEditPage({ params }: { params: Promise<{ id: st
 
 function EditorSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10 space-y-6">
+    <div className="mx-auto max-w-4xl px-6 py-10 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-11 w-full rounded-md" />
       <div className="grid gap-4 sm:grid-cols-2">

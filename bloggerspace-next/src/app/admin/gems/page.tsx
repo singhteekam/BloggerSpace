@@ -9,6 +9,7 @@ import { adminApi, type GemsTransaction, type GemsTxnSource } from "@/lib/api/ad
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { formatDate } from "@/lib/utils/html";
 
 const SOURCE_LABELS: Record<GemsTxnSource, string> = {
@@ -32,12 +33,13 @@ function GemsTransactions({ adminId }: { adminId: string }) {
   const [page, setPage] = useState(1);
   const [source, setSource] = useState<GemsTxnSource | "">("");
 
-  const { data, isLoading } = useQuery({
+  const query = useQuery({
     queryKey: ["admin-gems-transactions", adminId, page, source],
     queryFn: () =>
       adminApi.getGemsTransactions(adminId, page, undefined, source || undefined).then((r) => r.data),
     staleTime: 60 * 1000,
   });
+  const { data, isLoading } = query;
 
   const transactions = data?.transactions ?? [];
   const totalPages = data?.pages ?? 1;
@@ -74,13 +76,15 @@ function GemsTransactions({ adminId }: { adminId: string }) {
             <option key={s} value={s}>{SOURCE_LABELS[s]}</option>
           ))}
         </select>
-        {!isLoading && (
+        {data && (
           <span className="text-xs text-muted-foreground">{(data?.total ?? 0).toLocaleString()} transactions</span>
         )}
       </div>
 
-      {isLoading ? (
-        <div className="space-y-2">
+      {loadFailed(query) ? (
+        <LoadError query={query} what="the transactions" />
+      ) : isLoading ? (
+        <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading">
           {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
         </div>
       ) : transactions.length === 0 ? (
@@ -163,7 +167,8 @@ function TransactionRow({ tx }: { tx: GemsTransaction }) {
 
 function PageSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10 space-y-6">
+    <div className="mx-auto max-w-4xl px-6 py-10 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-56" />
       <Skeleton className="h-9 w-40" />
       <div className="space-y-2">

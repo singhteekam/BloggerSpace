@@ -2,7 +2,8 @@
 
 import Link from "@/components/ui/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, Loader2, Radar } from "lucide-react";
+import { CircleAlert, CircleCheck, Radar } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { AdminOnly, ErrorBox, num, Page, Panel, Stats } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ function SiteHealth() {
   const live = useMutation({ mutationFn: editorialApi.liveHealth, onError: (e) => toast.error(apiMessage(e)) });
   return (
     <Page title="SEO and site health" intro="Counted from the stored blogs, or read from the live site when you ask. Search rankings and traffic from Google are not shown, because Search Console is not connected."
-      actions={<Button size="sm" disabled={live.isPending} onClick={() => live.mutate()}>{live.isPending ? <Loader2 className="animate-spin" /> : <Radar />} {live.isPending ? "Reading the site" : "Check the live site"}</Button>}>
+      actions={<Button size="sm" disabled={live.isPending} onClick={() => live.mutate()}>{live.isPending ? <Spinner /> : <Radar />} {live.isPending ? "Reading the site" : "Check the live site"}</Button>}>
       {live.data && (
         <Panel title="Live site" aside={`${live.data.site}, ${formatTime(live.data.checkedAt)}`}>
           <ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2">{live.data.checks.map((c) => <li key={c.label} className="flex gap-2.5 text-sm">{mark(c.ok)}<span className="min-w-0 break-words">{c.label}<span className="block text-xs text-muted-foreground">{!c.ok && "Problem: "}{c.detail}</span></span></li>)}</ul>

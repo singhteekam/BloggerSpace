@@ -7,7 +7,7 @@ import { isAxiosError } from "axios";
 import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import {
-  Gift, Loader2, AlertCircle, CheckCircle2, XCircle, Clock,
+  Gift, AlertCircle, CheckCircle2, XCircle, Clock,
   IndianRupee, Sparkles, History,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import {
   redemptionApi,
   REDEMPTION_METHOD_LABELS,
@@ -40,10 +41,11 @@ export function RedemptionSection({ gemsBalance }: { gemsBalance: number }) {
   const qc = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const historyQuery = useQuery({
     queryKey: ["redemption-history"],
     queryFn: () => redemptionApi.listMine(1).then((r) => r.data),
   });
+  const { data, isLoading } = historyQuery;
 
   const requests = data?.requests ?? [];
   const cfg = data?.config;
@@ -108,8 +110,10 @@ export function RedemptionSection({ gemsBalance }: { gemsBalance: number }) {
         <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <History className="size-3" />Redemption history
         </p>
-        {isLoading ? (
-          <div className="space-y-2">
+        {loadFailed(historyQuery) ? (
+          <LoadError query={historyQuery} what="your requests" />
+        ) : isLoading ? (
+          <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading">
             {[0, 1].map((i) => <Skeleton key={i} className="h-16 rounded-lg" />)}
           </div>
         ) : requests.length === 0 ? (
@@ -354,8 +358,8 @@ function RedeemDialog({
               className="gap-1.5"
               disabled={!canSubmit || mutation.isPending}
               onClick={() => mutation.mutate()}
-            >
-              {mutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Gift className="size-3.5" />}
+ busy={mutation.isPending} busyLabel="Submitting…">
+              <Gift className="size-3.5" />
               Submit request
             </Button>
           </div>

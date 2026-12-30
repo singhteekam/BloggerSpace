@@ -2,7 +2,7 @@
 
 import Link from "@/components/ui/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Mail, Check, Loader2 } from "lucide-react";
+import { Mail, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { userApi } from "@/lib/api/user";
@@ -45,10 +45,10 @@ export function NewsletterCta() {
       {user ? (
         <Button
           onClick={() => subscribe.mutate()}
-          disabled={subscribe.isPending}
+         
           className="shrink-0 gap-1.5"
-        >
-          {subscribe.isPending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+ busy={subscribe.isPending} busyLabel="Subscribing…">
+          <Check className="size-4" />
           Subscribe
         </Button>
       ) : (

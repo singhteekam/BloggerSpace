@@ -5,7 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Star, Loader2, AlertCircle, MessageSquare } from "lucide-react";
+import { Star, AlertCircle, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -128,8 +128,8 @@ export function ReviewerScoreDialog({
               className="gap-1.5"
               disabled={outOfRange || noChange || isEmpty || mutation.isPending}
               onClick={() => mutation.mutate()}
-            >
-              {mutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Star className="size-3.5" />}
+ busy={mutation.isPending} busyLabel="Saving…">
+              <Star className="size-3.5" />
               Save score
             </Button>
           </div>

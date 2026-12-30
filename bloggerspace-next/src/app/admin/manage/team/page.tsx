@@ -5,9 +5,10 @@ import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tansta
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  Users, UserCheck, UserX, Loader2, Trash2, Clock, Ban, ShieldCheck, Search, X, Eye, Gem,
+  Users, UserCheck, UserX, Trash2, Clock, Ban, ShieldCheck, Search, X, Eye, Gem,
   RotateCcw, AlertCircle, LogIn, AlertTriangle,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState, useMemo } from "react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
@@ -16,6 +17,7 @@ import { adminApi, type ReviewerItem, type UserItem, type DeletedUserItem } from
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/utils/html";
@@ -35,31 +37,35 @@ function TeamManagement({ adminId }: { adminId: string }) {
   // Debounced query drives the SERVER-side users search (across all users in DB).
   const dq = useDebounce(search.trim(), 400);
 
-  const { data: verifiedReviewers = [], isLoading: verifiedLoading } = useQuery({
+  const verifiedQuery = useQuery({
     queryKey: ["admin-verified-reviewers", adminId],
     queryFn: () => adminApi.getVerifiedReviewers(adminId).then((r) => r.data),
   });
-  const { data: pendingReviewers = [], isLoading: pendingLoading } = useQuery({
+  const { data: verifiedReviewers = [], isLoading: verifiedLoading } = verifiedQuery;
+  const pendingQuery = useQuery({
     queryKey: ["admin-pending-reviewers", adminId],
     queryFn: () => adminApi.getPendingReviewers(adminId).then((r) => r.data),
   });
+  const { data: pendingReviewers = [], isLoading: pendingLoading } = pendingQuery;
   // Users tab: server-side search + "load more" (the only unbounded list here).
+  const usersQuery = useInfiniteQuery({
+    queryKey: ["admin-users", adminId, dq],
+    queryFn: ({ pageParam }) => adminApi.getUsers(adminId, pageParam, dq).then((r) => r.data),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page < last.pages ? last.page + 1 : undefined),
+  });
   const {
     data: usersData,
     isLoading: usersLoading,
     fetchNextPage: fetchMoreUsers,
     hasNextPage: hasMoreUsers,
     isFetchingNextPage: fetchingMoreUsers,
-  } = useInfiniteQuery({
-    queryKey: ["admin-users", adminId, dq],
-    queryFn: ({ pageParam }) => adminApi.getUsers(adminId, pageParam, dq).then((r) => r.data),
-    initialPageParam: 1,
-    getNextPageParam: (last) => (last.page < last.pages ? last.page + 1 : undefined),
-  });
-  const { data: deletedUsers = [], isLoading: deletedLoading } = useQuery({
+  } = usersQuery;
+  const deletedQuery = useQuery({
     queryKey: ["admin-deleted-users", adminId],
     queryFn: () => adminApi.getDeletedUsers(adminId).then((r) => r.data),
   });
+  const { data: deletedUsers = [], isLoading: deletedLoading } = deletedQuery;
 
   const matchReviewer = (r: ReviewerItem) =>
     r.fullName.toLowerCase().includes(q) ||
@@ -180,7 +186,7 @@ function TeamManagement({ adminId }: { adminId: string }) {
           {/* ── Pending Reviewer Requests ─── */}
           <TabsContent value="pending">
             <SectionHeader title="Pending Reviewer Requests" desc="New reviewer sign-up requests awaiting your approval." />
-            {pendingLoading ? <TabSkeleton /> : fPending.length === 0 ? (
+            {loadFailed(pendingQuery) ? <LoadError query={pendingQuery} what="the applications" /> : pendingLoading ? <TabSkeleton /> : fPending.length === 0 ? (
               <EmptyState icon={<UserCheck />} msg={q ? `No results for "${search}".` : "No pending reviewer requests."} />
             ) : (
               <div className="space-y-3">
@@ -218,7 +224,7 @@ function TeamManagement({ adminId }: { adminId: string }) {
           {/* ── Active Reviewers ─────────── */}
           <TabsContent value="reviewers">
             <SectionHeader title="Active Reviewers" desc="Currently verified reviewers who can be assigned blogs." />
-            {verifiedLoading ? <TabSkeleton /> : fVerified.length === 0 ? (
+            {loadFailed(verifiedQuery) ? <LoadError query={verifiedQuery} what="the reviewers" /> : verifiedLoading ? <TabSkeleton /> : fVerified.length === 0 ? (
               <EmptyState icon={<Users />} msg={q ? `No results for "${search}".` : "No active reviewers."} />
             ) : (
               <div className="space-y-3">
@@ -245,7 +251,7 @@ function TeamManagement({ adminId }: { adminId: string }) {
           {/* ── Users ────────────────────── */}
           <TabsContent value="users">
             <SectionHeader title="Registered Users" desc="All user accounts on BloggerSpace, including inactive ones." />
-            {usersLoading ? <TabSkeleton /> : fUsers.length === 0 ? (
+            {loadFailed(usersQuery) ? <LoadError query={usersQuery} what="the members" /> : usersLoading ? <TabSkeleton /> : fUsers.length === 0 ? (
               <EmptyState icon={<Users />} msg={dq ? `No results for "${search}".` : "No users found."} />
             ) : (
               <div className="space-y-3">
@@ -297,10 +303,9 @@ function TeamManagement({ adminId }: { adminId: string }) {
                       variant="outline"
                       size="sm"
                       className="gap-1.5"
-                      disabled={fetchingMoreUsers}
+                     
                       onClick={() => fetchMoreUsers()}
-                    >
-                      {fetchingMoreUsers && <Loader2 className="size-3.5 animate-spin" />}
+ busy={fetchingMoreUsers} busyLabel="Loading…">
                       Load more ({(usersTotal - fUsers.length).toLocaleString()} more)
                     </Button>
                   )}
@@ -318,7 +323,7 @@ function TeamManagement({ adminId }: { adminId: string }) {
               title="Deleted Users"
               desc="Accounts users have deleted themselves. Each is purged automatically 7 days after deletion — remove one sooner below if needed."
             />
-            {deletedLoading ? <TabSkeleton /> : fDeleted.length === 0 ? (
+            {loadFailed(deletedQuery) ? <LoadError query={deletedQuery} what="the deleted accounts" /> : deletedLoading ? <TabSkeleton /> : fDeleted.length === 0 ? (
               <EmptyState icon={<Trash2 />} msg={q ? `No results for "${search}".` : "No deleted accounts."} />
             ) : (
               <div className="space-y-3">
@@ -584,12 +589,13 @@ function EmptyState({ icon, msg }: { icon: React.ReactNode; msg: string }) {
 }
 
 function TabSkeleton() {
-  return <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>;
+  return <div className="space-y-3" aria-busy="true"><span role="status" className="sr-only">Loading</span>{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>;
 }
 
 function PageSkeleton() {
   return (
-    <div className="px-6 py-8 max-w-5xl mx-auto space-y-6">
+    <div className="px-6 py-8 max-w-5xl mx-auto space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-10 w-full" />
       <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
@@ -621,7 +627,7 @@ function ConfirmActionButton({
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         <Button variant={triggerVariant} size="sm" className={`gap-1.5 ${triggerClassName}`} disabled={isPending}>
-          {isPending ? <Loader2 className="size-3.5 animate-spin" /> : icon}
+          {isPending ? <Spinner className="size-3.5" /> : icon}
           {label}
         </Button>
       </Dialog.Trigger>
@@ -639,7 +645,7 @@ function ConfirmActionButton({
               onClick={() => { onConfirm(); setOpen(false); }}
               className="gap-1.5"
             >
-              {isPending ? <Loader2 className="size-3.5 animate-spin" /> : icon}
+              {isPending ? <Spinner className="size-3.5" /> : icon}
               {confirmLabel}
             </Button>
           </div>

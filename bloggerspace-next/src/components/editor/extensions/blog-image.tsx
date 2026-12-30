@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import Image from "@tiptap/extension-image";
 import { mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { AlignCenter, AlignLeft, AlignRight, Loader2, Replace, Trash2 } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Replace, Trash2 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils/cn";
 import { IMAGE_ACCEPT, uploadImage } from "../image-upload";
@@ -104,7 +105,7 @@ function ImageView({ node, updateAttributes, selected, deleteNode, extension, ed
       <div ref={figure} className={cn("blog-figure", align && `fig-${align}`, open && "is-open")} style={width ? { width: `${width}%` } : undefined}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the writer's own picture, any host */}
         <img src={src} alt={alt ?? ""} title={title} draggable={false} />
-        {busy && <span className="image-busy"><Loader2 className="size-5 animate-spin" /></span>}
+        {busy && <span className="image-busy"><Spinner className="size-5" /></span>}
         {open && !simple && <button type="button" aria-label="Drag to resize" className={cn("image-grip", align === "right" && "is-left")} onPointerDown={resize} />}
         {!open && caption && <p className="figcaption">{caption}</p>}
       </div>

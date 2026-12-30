@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "@/components/ui/link";
-import { Send, CornerDownRight, Loader2, Heart, ChevronDown, ChevronUp, EyeOff, Flag, Pencil, Trash2 } from "lucide-react";
+import { Send, CornerDownRight, Heart, ChevronDown, ChevronUp, EyeOff, Flag, Pencil, Trash2 } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils/html";
@@ -179,8 +179,8 @@ export function CommentsSection({ slug, blogId, initialCount }: Props) {
             An admin reads comments before they appear.
             {!user && <> <button type="button" onClick={() => window.open("/login", "_blank", "noopener")} className="font-medium text-primary underline underline-offset-4">Sign in</button></>}
           </p>
-          <Button size="sm" onClick={submitComment} disabled={!user || submitting || !newComment.trim()}>
-            {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+          <Button size="sm" onClick={submitComment} disabled={!user || submitting || !newComment.trim()} busy={submitting} busyLabel="Sending…">
+            <Send className="size-3.5" />
             Send comment
           </Button>
         </div>
@@ -373,8 +373,8 @@ function CommentCard({
                 Cancel
               </Button>
               <Button size="sm" variant="outline" onClick={onReplySubmit}
-                disabled={replySubmitting || !replyText.trim()}>
-                {replySubmitting ? <Loader2 className="size-3 animate-spin" /> : <Send className="size-3" />}
+                disabled={replySubmitting || !replyText.trim()} busy={replySubmitting} busyLabel="Sending…">
+                <Send className="size-3" />
                 Reply
               </Button>
             </div>
@@ -517,7 +517,8 @@ function AuthorName({
 /* ─── Skeletons ────────────────────────────────────────────────────── */
 function CommentSkeleton() {
   return (
-    <div className="flex gap-3">
+    <div className="flex gap-3" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="size-8 rounded-full shrink-0" />
       <div className="flex-1 space-y-2">
         <Skeleton className="h-4 w-32" />

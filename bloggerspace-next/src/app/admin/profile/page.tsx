@@ -5,7 +5,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Pencil, Camera, CheckCircle2, BadgeCheck, CalendarDays, ShieldCheck, KeyRound } from "lucide-react";
+import { Pencil, Camera, CheckCircle2, BadgeCheck, CalendarDays, ShieldCheck, KeyRound } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { UserAvatar } from "@/components/user/user-avatar";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -17,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils/cn";
 
@@ -33,7 +35,8 @@ type FormValues = z.infer<typeof schema>;
 
 function ProfileSkeleton() {
   return (
-    <div className="mx-auto max-w-2xl px-6 py-12">
+    <div className="mx-auto max-w-2xl px-6 py-12" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="mb-8 h-9 w-40" />
       <div className="flex items-center gap-6">
         <Skeleton className="size-20 rounded-full" />
@@ -54,11 +57,12 @@ export default function AdminProfilePage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
 
-  const { data: profile, isLoading: profileLoading } = useQuery({
+  const profileQuery = useQuery({
     queryKey: ["admin-profile-info"],
     queryFn: () => adminApi.getAdminInfo(user!._id).then((r) => r.data),
     enabled: !!user,
   });
+  const { data: profile, isLoading: profileLoading } = profileQuery;
 
   const {
     register,
@@ -107,6 +111,7 @@ export default function AdminProfilePage() {
 
   if (authLoading || profileLoading) return <ProfileSkeleton />;
   if (!user) return null;
+  if (loadFailed(profileQuery)) return <main className="mx-auto max-w-2xl px-4 py-12"><LoadError query={profileQuery} what="your profile" /></main>;
 
   const joinedDate = profile?.createdAt
     ? new Date(profile.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })
@@ -136,7 +141,7 @@ export default function AdminProfilePage() {
             title="Upload profile picture"
           >
             {picMutation.isPending
-              ? <Loader2 className="size-3.5 animate-spin" />
+              ? <Spinner className="size-3.5" />
               : <Camera className="size-3.5" />}
           </button>
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
@@ -190,8 +195,8 @@ export default function AdminProfilePage() {
           </div>
 
           <div className="flex gap-2">
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+            <Button type="submit" busy={isSubmitting} busyLabel="Saving…">
+              <CheckCircle2 className="size-4" />
               Save changes
             </Button>
             <Button type="button" variant="outline" onClick={() => { setEditing(false); reset(); }}>
@@ -294,8 +299,8 @@ function SecurityKeySection({
             </p>
           </div>
           <div className="flex gap-2">
-            <Button size="sm" disabled={!canSubmit || mutation.isPending} onClick={() => mutation.mutate()}>
-              {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+            <Button size="sm" disabled={!canSubmit || mutation.isPending} onClick={() => mutation.mutate()} busy={mutation.isPending} busyLabel="Saving…">
+              <CheckCircle2 className="size-4" />
               Save
             </Button>
             <Button size="sm" variant="outline"

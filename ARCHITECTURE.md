@@ -489,6 +489,18 @@ text); the writer's preview offers it for the writer's own JavaScript.
 A published text is a **blog** in everything people read. "Article" stays only in code, endpoints and schema.org data.
 Shared labels: `lib/constants/terms.ts`. `test/site.test.mjs` checks the public pages.
 
+### 5.8 Loading, failure and offline states
+- **Placeholders:** `ui/skeleton.tsx` (shimmer, appears after 150 ms, still under reduced motion). Where there is no
+  shape to draw: `ui/spinner.tsx` (`Spinner`, `PageLoader`). No `loading.tsx` above pages that can 404 (§4.10).
+- **Buttons:** `<Button busy={…} busyLabel="Saving…">` disables, labels and keeps the size.
+- **Failed or offline reads:** `ui/load-error.tsx` (`loadFailed(query)` + `LoadError`), so a failed request never reads
+  as "empty" or waits for ever. Editors use `PageLoadError` instead of opening an empty form. An auto-loading list
+  must stop after `isFetchNextPageError` and offer Retry.
+- **Old rows:** `keepWhilePaging` keeps them while turning a page only, never under another filter or search.
+- **Page changes:** `instrumentation-client.ts` → `layout/nav-progress.tsx` (top bar after 150 ms). Tabs that use
+  `history.pushState` do not start it. `layout/offline-notice.tsx` listens to the browser only; nothing polls.
+- **Another member on the same device:** the query cache is emptied (`providers/query-provider.tsx`).
+
 ---
 
 ## 6. Key end-to-end flows

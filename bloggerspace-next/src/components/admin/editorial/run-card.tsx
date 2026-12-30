@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert, ExternalLink, Loader2, Pause, Play, RotateCcw, Sparkles, Square, StopCircle } from "lucide-react";
+import { CircleAlert, ExternalLink, Pause, Play, RotateCcw, Sparkles, Square, StopCircle } from "lucide-react";
 import { Meter, num, Panel } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
 import { duration, editorialApi, formatTime, timeAgo, type Live, type StudioState } from "@/lib/api/editorial";
@@ -42,8 +42,8 @@ export function RunCard({ live, state }: { live: Live; state: StudioState }) {
             <div className="min-w-0"><p className="break-words font-medium">{failed.error || "The last run failed."}</p><p className="mt-0.5 break-words text-muted-foreground">{failed.action} <span className="whitespace-nowrap">{formatTime(failed.startedAt)}</span></p></div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {(waiting > 0 || failed.trigger === "TEST") && <Button size="sm" className="h-10" disabled={busy || !canStart} onClick={() => retry.mutate(failed._id)}>{retry.isPending ? <Loader2 className="animate-spin" /> : <RotateCcw />} Retry this run</Button>}
-            {failed.trigger !== "TEST" && <Button size="sm" className="h-10" variant="outline" disabled={busy || !canStart} onClick={() => test.mutate(failed.preset)}>{test.isPending && <Loader2 className="animate-spin" />} Test connection first</Button>}
+            {(waiting > 0 || failed.trigger === "TEST") && <Button size="sm" className="h-10" disabled={busy || !canStart} onClick={() => retry.mutate(failed._id)} busy={retry.isPending} busyLabel="Retrying…"><RotateCcw /> Retry this run</Button>}
+            {failed.trigger !== "TEST" && <Button size="sm" className="h-10" variant="outline" disabled={busy || !canStart} onClick={() => test.mutate(failed.preset)} busy={test.isPending} busyLabel="Testing…">Test connection first</Button>}
           </div>
         </div>
       )}

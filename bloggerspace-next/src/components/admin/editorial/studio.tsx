@@ -25,7 +25,7 @@ const StudioSettingsForm = dynamic(() => import("./settings-form").then((m) => m
 const Connections = dynamic(() => import("./connection").then((m) => m.Connections), { loading: wait });
 
 export function PanelSkeleton() {
-  return <div className="space-y-4" aria-hidden="true"><Skeleton className="h-36 w-full" /><Skeleton className="h-64 w-full" /></div>;
+  return <div className="space-y-4" aria-hidden="true" aria-busy="true"><span role="status" className="sr-only">Loading</span><Skeleton className="h-36 w-full" /><Skeleton className="h-64 w-full" /></div>;
 }
 
 export type PanelProps = { query: string; live: Live; state: StudioState };

@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -103,7 +102,7 @@ function Edit({ s, close }: { s: MySubmission; close: () => void }) {
       )}
       {s.kind === "post" ? <TipTapEditor simple content={content} onChange={setContent} minHeight="220px" /> : <Textarea aria-label="Text" rows={5} required value={content} onChange={(e) => setContent(e.target.value)} className="text-base sm:text-sm" />}
       <p className="text-xs text-muted-foreground">{s.isPublic ? "The approved text stays public until an admin accepts this change." : "An admin reads it again before others can see it."}</p>
-      <div className="flex gap-2"><Button type="submit" className="h-10" disabled={save.isPending}>{save.isPending && <Loader2 className="animate-spin" />}Send for review</Button><Button type="button" variant="outline" className="h-10" onClick={close}>Cancel</Button></div>
+      <div className="flex gap-2"><Button type="submit" className="h-10" busy={save.isPending} busyLabel="Sending…">Send for review</Button><Button type="button" variant="outline" className="h-10" onClick={close}>Cancel</Button></div>
     </form>
   );
 }

@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Mail, Search, CheckSquare, Square, Loader2, Send, Users, History, BellRing } from "lucide-react";
+import { Mail, Search, CheckSquare, Square, Send, Users, History, BellRing } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { adminApi, type UserItem, type NewsletterRecord } from "@/lib/api/admin";
 
@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { TipTapEditor } from "@/components/editor/tiptap-editor";
 import { formatDate } from "@/lib/utils/html";
@@ -64,10 +65,11 @@ function ComposeTab({ adminId }: { adminId: string }) {
   // Composer needs the full recipient list (for select-all + subscriber
   // preselect), so use the lightweight all-recipients endpoint, not the
   // paginated team-users list.
-  const { data: users = [], isLoading } = useQuery({
+  const recipientsQuery = useQuery({
     queryKey: ["newsletter-recipients", adminId],
     queryFn: () => adminApi.getNewsletterRecipients(adminId).then((r) => r.data),
   });
+  const { data: users = [], isLoading } = recipientsQuery;
 
   const subscriberCount = useMemo(() => users.filter((u) => u.newsletterOptIn).length, [users]);
 
@@ -199,7 +201,9 @@ function ComposeTab({ adminId }: { adminId: string }) {
 
           {/* User list */}
           <div className="max-h-80 overflow-y-auto rounded-md border divide-y divide-border">
-            {isLoading ? (
+            {loadFailed(recipientsQuery) ? (
+              <LoadError query={recipientsQuery} what="the recipients" className="m-2 border-0" />
+            ) : isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="flex items-center gap-3 px-3 py-2.5">
                   <Skeleton className="size-4 rounded" />
@@ -267,12 +271,8 @@ function ComposeTab({ adminId }: { adminId: string }) {
             <Button
               onClick={() => sendMutation.mutate()}
               disabled={!canSend || sendMutation.isPending}
-            >
-              {sendMutation.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Send className="size-4" />
-              )}
+ busy={sendMutation.isPending} busyLabel="Sending…">
+              <Send className="size-4" />
               Send newsletter
             </Button>
           </div>
@@ -283,16 +283,18 @@ function ComposeTab({ adminId }: { adminId: string }) {
 
 function HistoryTab({ adminId }: { adminId: string }) {
   const [page, setPage] = useState(1);
-  const { data, isLoading } = useQuery({
+  const query = useQuery({
     queryKey: ["newsletter-history", adminId, page],
     queryFn: () => adminApi.getNewsletterHistory(adminId, page).then((r) => r.data),
   });
+  const { data, isLoading } = query;
 
   const newsletters = data?.newsletters ?? [];
   const totalPages = data?.pages ?? 1;
 
+  if (loadFailed(query)) return <LoadError query={query} what="the sent newsletters" />;
   if (isLoading) return (
-    <div className="space-y-3">
+    <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading">
       {[0,1,2,3].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
     </div>
   );
@@ -374,7 +376,8 @@ function UserRow({
 
 function PageSkeleton() {
   return (
-    <main className="mx-auto max-w-4xl px-6 py-12 space-y-6">
+    <main className="mx-auto max-w-4xl px-6 py-12 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-10 w-64" />
       <div className="grid gap-8 lg:grid-cols-2">
         <Skeleton className="h-96 rounded-xl" />

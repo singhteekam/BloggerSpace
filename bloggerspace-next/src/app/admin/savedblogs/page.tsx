@@ -2,7 +2,8 @@
 
 import Link from "@/components/ui/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Trash2, Loader2, ArrowRight } from "lucide-react";
+import { Bookmark, Trash2, ArrowRight } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
@@ -10,16 +11,18 @@ import { adminApi } from "@/lib/api/admin";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 
 export default function AdminSavedBlogsPage() {
   const { user, isLoading: authLoading } = useRequireAdmin();
   const qc = useQueryClient();
 
-  const { data: saved = [], isLoading } = useQuery({
+  const query = useQuery({
     queryKey: ["admin-savedblogs", user?._id],
     queryFn: () => adminApi.getAdminSavedBlogs(user!._id).then((r) => r.data),
     enabled: !!user,
   });
+  const { data: saved = [], isLoading } = query;
 
   const remove = useMutation({
     mutationFn: (slug: string) => adminApi.removeAdminSavedBlog(user!._id, slug),
@@ -37,6 +40,7 @@ export default function AdminSavedBlogsPage() {
 
   if (authLoading || isLoading) return <SavedSkeleton />;
   if (!user) return null;
+  if (loadFailed(query)) return <main className="mx-auto max-w-4xl px-4 py-10"><LoadError query={query} what="your saved blogs" /></main>;
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-12">
@@ -117,7 +121,7 @@ export default function AdminSavedBlogsPage() {
                   aria-label="Remove from saved"
                 >
                   {remove.isPending ? (
-                    <Loader2 className="size-3.5 animate-spin" />
+                    <Spinner className="size-3.5" />
                   ) : (
                     <Trash2 className="size-3.5" />
                   )}
@@ -133,7 +137,8 @@ export default function AdminSavedBlogsPage() {
 
 function SavedSkeleton() {
   return (
-    <div className="mx-auto max-w-3xl px-6 py-12">
+    <div className="mx-auto max-w-3xl px-6 py-12" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="mb-8 h-9 w-44" />
       <div className="space-y-3">
         {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}

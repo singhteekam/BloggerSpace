@@ -7,13 +7,14 @@ import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
   MessageSquare, Star, CheckCircle2, XCircle, Clock,
-  Loader2, Trash2, AlertCircle,
+  Trash2, AlertCircle,
 } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { adminReviewsApi, type Review, type ReviewStatus } from "@/lib/api/reviews";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/utils/html";
 import { UserAvatar } from "@/components/user/user-avatar";
@@ -86,11 +87,12 @@ function ReviewsPanel() {
 }
 
 function ReviewList({ status, qc }: { status: Tab; qc: ReturnType<typeof useQueryClient> }) {
-  const { data, isLoading } = useQuery({
+  const query = useQuery({
     queryKey: ["admin-reviews", status],
     queryFn: () => adminReviewsApi.list(status, 1).then((r) => r.data),
     staleTime: 60_000,
   });
+  const { data, isLoading } = query;
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["admin-reviews"] });
@@ -111,9 +113,10 @@ function ReviewList({ status, qc }: { status: Tab; qc: ReturnType<typeof useQuer
     onError: (err) => toast.error(isAxiosError(err) ? err.response?.data?.message : "Failed."),
   });
 
+  if (loadFailed(query)) return <LoadError query={query} what="the reviews" />;
   if (isLoading) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading">
         {[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
       </div>
     );
@@ -218,8 +221,8 @@ function ReviewCard({
         <div className="flex shrink-0 flex-col gap-1.5">
           {review.status === "pending" && (
             <>
-              <Button size="sm" className="h-7 gap-1 text-xs" onClick={onApprove} disabled={approving}>
-                {approving ? <Loader2 className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />}
+              <Button size="sm" className="h-7 gap-1 text-xs" onClick={onApprove} busy={approving} busyLabel="Approving…">
+                <CheckCircle2 className="size-3" />
                 Approve
               </Button>
               <Button size="sm" variant="outline" className="h-7 gap-1 text-xs border-destructive/40 text-destructive hover:bg-destructive/5" onClick={onReject}>
@@ -237,9 +240,9 @@ function ReviewCard({
             variant="ghost"
             className="h-7 gap-1 text-xs text-muted-foreground hover:text-destructive"
             onClick={onDelete}
-            disabled={deleting}
-          >
-            {deleting ? <Loader2 className="size-3 animate-spin" /> : <Trash2 className="size-3" />}
+           
+ busy={deleting} busyLabel="Deleting…">
+            <Trash2 className="size-3" />
             Delete
           </Button>
         </div>
@@ -295,10 +298,10 @@ function RejectDialog({
               size="sm"
               variant="destructive"
               className="gap-1.5"
-              disabled={mutation.isPending}
+             
               onClick={() => mutation.mutate()}
-            >
-              {mutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <XCircle className="size-3.5" />}
+ busy={mutation.isPending} busyLabel="Rejecting…">
+              <XCircle className="size-3.5" />
               Reject
             </Button>
           </div>
@@ -310,7 +313,8 @@ function RejectDialog({
 
 function PageSkeleton() {
   return (
-    <main className="mx-auto max-w-5xl px-6 py-12 space-y-6">
+    <main className="mx-auto max-w-5xl px-6 py-12 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-10 w-48" />
       <Skeleton className="h-10 w-72" />
       {[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-xl" />)}

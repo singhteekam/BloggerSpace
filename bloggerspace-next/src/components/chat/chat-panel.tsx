@@ -7,11 +7,11 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   Send,
-  Loader2,
   ChevronDown,
   Bot,
   Sparkles,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -134,7 +134,7 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
           {/* Streaming indicator */}
           {isLoading && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="size-3 animate-spin" />
+              <Spinner className="size-3" />
               <span>{CHAT_BOT_NAME} is thinking…</span>
             </div>
           )}
@@ -171,7 +171,7 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
               className="shrink-0"
             >
               {isLoading ? (
-                <Loader2 className="size-4 animate-spin" />
+                <Spinner />
               ) : (
                 <Send className="size-4" />
               )}

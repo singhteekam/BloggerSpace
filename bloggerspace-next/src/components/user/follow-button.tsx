@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { UserPlus, UserCheck, Loader2 } from "lucide-react";
+import { UserPlus, UserCheck } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { userApi } from "@/lib/api/user";
@@ -87,7 +88,7 @@ export function FollowButton({ targetId, initialFollowing, onCountChange, classN
       )}
     >
       {mutation.isPending ? (
-        <><Loader2 className="size-3.5 animate-spin" />{following ? "Following" : "Follow"}</>
+        <><Spinner className="size-3.5" />{following ? "Following" : "Follow"}</>
       ) : following ? (
         <><UserCheck className="size-3.5" />Following</>
       ) : (

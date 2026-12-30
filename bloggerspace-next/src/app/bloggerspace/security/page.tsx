@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState } from "react";
-import { Eye, EyeOff, Loader2, Lock } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { useRequireAuth } from "@/hooks/use-require-auth";
@@ -88,8 +88,7 @@ export default function SecurityPage() {
             {errors.confirmPassword && <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>}
           </div>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+          <Button type="submit" className="w-full" busy={isSubmitting} busyLabel="Updating…">
             Update password
           </Button>
         </form>
@@ -100,7 +99,8 @@ export default function SecurityPage() {
 
 function PageSkeleton() {
   return (
-    <div className="mx-auto max-w-md px-6 py-12 space-y-6">
+    <div className="mx-auto max-w-md px-6 py-12 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-9 w-48" />
       <Skeleton className="h-64 rounded-2xl" />
     </div>

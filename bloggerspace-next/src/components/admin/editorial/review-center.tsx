@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/ui/link";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Circle, Copy, Lock, MoreHorizontal, Pencil, Search, SkipForward, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { AiPanel } from "@/components/admin/content/ai-panel";
@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils/cn";
 import { Chips, Pager, useAction, useStudioNav } from "./context";
 import { ImproveDialog } from "./improve-dialog";
 import type { PanelProps } from "./studio";
+import { keepWhilePaging } from "@/lib/utils/keep-while-paging";
 
 const GROUPS: [ReviewGroup, string, string][] = [
   ["ready", "Ready", "No draft is ready at the moment."], ["partial", "Partial", "No partially improved draft is waiting."], ["technical", "Technical", "No draft needs a technical review."],
@@ -44,7 +45,7 @@ export function ReviewCenter({ query, state }: PanelProps) {
   const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 350);
   const [need, category, sort] = [params.get("need") ?? "", params.get("category") ?? "", params.get("sort") ?? ""];
-  const list = useQuery({ queryKey: ["editorial", "review", group, search, page, need, category, sort], queryFn: ({ signal }) => editorialApi.review({ group, search, page, need, category, sort }, signal), placeholderData: keepPreviousData, staleTime: 20_000 });
+  const list = useQuery({ queryKey: ["editorial", "review", group, search, page, need, category, sort], queryFn: ({ signal }) => editorialApi.review({ group, search, page, need, category, sort }, signal), placeholderData: keepWhilePaging(["editorial", "review", group, search, page, need, category, sort], 4), staleTime: 20_000 });
   const [place] = useStored<Place | null>("bs-review-place", NO_PLACE);
   // The order is kept while reading: a decided draft leaves the list, but Next still works.
   const [trail, setTrail] = useState<string[]>([]);
@@ -77,7 +78,7 @@ export function ReviewCenter({ query, state }: PanelProps) {
         <select aria-label="What is open" className={filterClass} value={need} onChange={(e) => to({ need: e.target.value }, false)}>{NEEDS.map(([k, l]) => <option key={k} value={k}>{l}{k && list.data ? ` (${list.data.needs[k]})` : ""}</option>)}</select>
         <select aria-label="Subject" className={filterClass} value={category} onChange={(e) => to({ category: e.target.value }, false)}><option value="">Every subject</option>{(list.data?.categories ?? []).map((c) => <option key={c.name} value={c.name}>{c.name} ({c.count})</option>)}</select>
       </div>
-      {list.error && !list.data ? <ErrorBox message={apiMessage(list.error)} retry={() => list.refetch()} /> : !list.data ? <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)}</div>
+      {list.error && !list.data ? <ErrorBox message={apiMessage(list.error)} retry={() => list.refetch()} /> : !list.data ? <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)}</div>
         : !rows.length ? <Empty>{search ? "No draft matches this search." : GROUPS.find(([g]) => g === group)![2]}{others > 0 && ` ${others} ${others === 1 ? "waits" : "wait"} in the other groups above.`}</Empty> : (
           <ul className={cn("divide-y divide-border overflow-hidden rounded-xl border border-border bg-card transition-opacity", list.isPlaceholderData && "opacity-60")}>
             {rows.map((r, i) => (

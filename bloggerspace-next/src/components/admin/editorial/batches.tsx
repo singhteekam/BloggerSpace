@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CircleAlert, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
+import { CircleAlert, Pause, Play, RotateCcw, X } from "lucide-react";
 import { ErrorBox, Meter, num, Panel } from "@/components/admin/kit";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -88,7 +88,7 @@ export function RunDialog({ request, state, onClose, onDone }: { request: RunReq
         {usable.length > 0 && <Choice label="Model" value={preset} onChange={(v) => setPreset(v as PresetId | "")} options={[["", scope === "NEXT" ? "As set in Settings" : "As set for each blog"], ...usable.map((x) => [x.id, `${x.label}: ${x.model}, ${x.effort}`] as [string, string])]} />}
         {preview.error ? <p role="alert" className="text-sm text-destructive">{apiMessage(preview.error)}</p> : !p ? <Skeleton className="h-36 w-full" /> : <div className={cn("transition-opacity", !settled && "opacity-60")} aria-live="polite"><BatchSummary preview={p} /></div>}
         <p className="text-xs text-muted-foreground">Every result is a private draft. You can lock the phone or close the page: the site starts the next group by itself. When the plan limit is reached, work waits and no extra usage is bought.</p>
-        <DialogFooter><Button variant="ghost" disabled={start.isPending} onClick={onClose}>Cancel</Button><Button disabled={!p?.count || !valid || !settled || start.isPending || p.presets.some((x) => !x.available)} onClick={() => start.mutate(p!.count)}>{start.isPending ? <Loader2 className="animate-spin" /> : <Play />} {p?.count && settled ? `Run ${blogs(p.count)}` : "Run"}</Button></DialogFooter>
+        <DialogFooter><Button variant="ghost" disabled={start.isPending} onClick={onClose}>Cancel</Button><Button disabled={!p?.count || !valid || !settled || start.isPending || p.presets.some((x) => !x.available)} onClick={() => start.mutate(p!.count)} busy={start.isPending} busyLabel="Starting…"><Play /> {p?.count && settled ? `Run ${blogs(p.count)}` : "Run"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -114,7 +114,7 @@ export function BatchCard({ batch: b, live, onOpen }: { batch: Batch; live: Live
       {b.note && open && <p className="flex gap-2 rounded-lg bg-warning/10 p-3 text-sm"><CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" /><span className="min-w-0 break-words">{b.note}</span></p>}
       <div className="flex flex-wrap gap-2">
         {own && b.state === "ACTIVE" && <Button size="sm" className="h-11" variant="outline" disabled={act.isPending} onClick={() => send("pause")}><Pause /> Pause</Button>}
-        {own && b.state === "PAUSED" && <Button size="sm" className="h-11" disabled={act.isPending} onClick={() => send("resume")}>{act.isPending ? <Loader2 className="animate-spin" /> : <Play />} Resume</Button>}
+        {own && b.state === "PAUSED" && <Button size="sm" className="h-11" onClick={() => send("resume")} busy={act.isPending} busyLabel="Resuming…"><Play /> Resume</Button>}
         {open && b.waiting > 0 && <SureButton size="sm" className="h-11" variant="outline" sure={`Cancel ${blogs(b.waiting)}`} pending={act.isPending} onSure={() => send("cancel")}><X /> Cancel waiting</SureButton>}
         {b.failed + (open ? 0 : b.cancelled) > 0 && <Button size="sm" className="h-11" variant="outline" disabled={act.isPending} onClick={() => send("retry")}><RotateCcw /> Retry {num(b.failed + (open ? 0 : b.cancelled))}</Button>}
         {onOpen && <Button size="sm" className="h-11" variant="ghost" onClick={onOpen}>Each blog</Button>}

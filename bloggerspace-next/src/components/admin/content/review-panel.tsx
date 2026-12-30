@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "@/components/ui/link";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,7 +75,7 @@ export function ReviewPanel({ data, onSaved }: { data: ArticleDetail; onSaved: (
             </div>
           ))}
         </fieldset>
-        <Button onClick={saveReview} disabled={save.isPending}>{save.isPending && <Loader2 className="animate-spin" />} Save label and score</Button>
+        <Button onClick={saveReview} busy={save.isPending} busyLabel="Saving…">Save label and score</Button>
       </section>
 
       <aside className="min-w-0 space-y-6 text-sm">

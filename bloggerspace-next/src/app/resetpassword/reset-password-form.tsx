@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2, AlertTriangle } from "lucide-react";
+import { Eye, EyeOff, AlertTriangle } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { AuthShell } from "@/components/layout/auth-shell";
@@ -142,8 +142,7 @@ export function ResetPasswordForm() {
               )}
             </div>
 
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+            <Button type="submit" className="w-full" busy={isSubmitting} busyLabel="Resetting…">
               Reset password
             </Button>
           </form>

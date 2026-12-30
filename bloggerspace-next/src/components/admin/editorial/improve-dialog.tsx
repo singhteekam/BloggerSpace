@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "@/components/ui/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -69,7 +69,7 @@ export function ImproveDialog({ request, onClose, onDone }: { request: ImproveRe
         )}
         <DialogFooter>
           <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" disabled={!data || add.isPending || (now && (!preview.data?.count || preview.isFetching)) || (action === "PARAGRAPH" && paragraph.trim().length < 20)} onClick={() => add.mutate()}>{add.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />} {now ? `Run ${preview.data?.count ?? ""}` : "Add to queue"}</Button>
+          <Button size="sm" disabled={!data || add.isPending || (now && (!preview.data?.count || preview.isFetching)) || (action === "PARAGRAPH" && paragraph.trim().length < 20)} onClick={() => add.mutate()} busy={add.isPending} busyLabel="Starting…"><Sparkles /> {now ? `Run ${preview.data?.count ?? ""}` : "Add to queue"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

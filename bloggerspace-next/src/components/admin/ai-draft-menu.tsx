@@ -1,4 +1,5 @@
-import { Loader2, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -7,7 +8,7 @@ export function AiDraftMenu({ busy, disabled, onDraft }: { busy: boolean; disabl
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" size="sm" variant="ghost" className="h-8 px-2" aria-label="Other options" disabled={busy}>{busy ? <><Loader2 className="size-4 animate-spin" />Generating…</> : <MoreHorizontal className="size-4" />}</Button>
+        <Button type="button" size="sm" variant="ghost" className="h-8 px-2" aria-label="Other options" disabled={busy}>{busy ? <><Spinner />Generating…</> : <MoreHorizontal className="size-4" />}</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem disabled={disabled} onSelect={onDraft}>Draft from the title with AI</DropdownMenuItem>

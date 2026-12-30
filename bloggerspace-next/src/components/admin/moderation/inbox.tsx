@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/ui/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, Loader2, Search, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ExternalLink, Search, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, ErrorBox, num, Page, Panel } from "@/components/admin/kit";
 import { Chips, Pager } from "@/components/admin/editorial/context";
@@ -147,7 +147,7 @@ function Detail({ id, onBack, onNext }: { id: string; onBack: () => void; onNext
   const s = d.data;
   const waiting = s.status === "PENDING_REVIEW";
   const [label, tone] = STATUS[s.status];
-  const button = (action: Decision, text: string, variant: "default" | "outline" | "destructive" = "outline") => <Button key={action} variant={variant} className="h-11 flex-1 sm:h-10 sm:flex-none" disabled={decide.isPending} onClick={() => act(action)}>{decide.isPending && decide.variables === action && <Loader2 className="animate-spin" />}{text}</Button>;
+  const button = (action: Decision, text: string, variant: "default" | "outline" | "destructive" = "outline") => <Button key={action} variant={variant} className="h-11 flex-1 sm:h-10 sm:flex-none" disabled={decide.isPending} busy={decide.isPending && decide.variables === action} busyLabel="Saving…" onClick={() => act(action)}>{text}</Button>;
 
   return (
     <section aria-label="Text and decision" className="min-w-0 space-y-4">
@@ -236,7 +236,7 @@ function Scan() {
   const r = scan.data;
   return (
     <Panel className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 basis-60 text-sm">Check what is already public<span className="block text-xs text-muted-foreground">Looks for outside links and spam words in discussions, comments and profiles. It opens no link and changes nothing.</span></p><Button variant="outline" disabled={scan.isPending} onClick={() => scan.mutate()}>{scan.isPending && <Loader2 className="animate-spin" />}Check now</Button></div>
+      <div className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 basis-60 text-sm">Check what is already public<span className="block text-xs text-muted-foreground">Looks for outside links and spam words in discussions, comments and profiles. It opens no link and changes nothing.</span></p><Button variant="outline" onClick={() => scan.mutate()} busy={scan.isPending} busyLabel="Checking…">Check now</Button></div>
       {r && (!r.found.length ? <p className="text-sm text-muted-foreground">Nothing found in {num(r.checked.posts)} discussions, the comments of {num(r.checked.blogs)} blogs and {num(r.checked.profiles)} profiles.</p>
         : <ul className="divide-y divide-border">{r.found.map((f, i) => <li key={i} className="space-y-1.5 py-3 text-sm"><p className="break-words font-medium">{f.title} <span className="font-normal text-muted-foreground">{f.kind === "profile" ? "Profile" : KIND[f.kind]}</span></p>{!!f.words?.length && <p className="text-xs text-muted-foreground">Words about: {f.words.join(", ")}</p>}<Links links={f.links} /></li>)}</ul>)}
     </Panel>

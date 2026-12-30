@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Send, Loader2 } from "lucide-react";
+import { Send } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,8 +63,8 @@ export function ContactForm() {
           className="resize-none"
         />
       </div>
-      <Button type="submit" className="w-full" disabled={sending}>
-        {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+      <Button type="submit" className="w-full" busy={sending} busyLabel="Sending…">
+        <Send className="size-4" />
         Send message
       </Button>
     </form>

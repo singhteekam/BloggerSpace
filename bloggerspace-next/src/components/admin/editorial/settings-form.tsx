@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Save, Trash2 } from "lucide-react";
+import { Save, Trash2 } from "lucide-react";
 import { Panel } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,7 +61,7 @@ export function StudioSettingsForm({ state: data }: PanelProps) {
         <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-end gap-2 rounded-xl border border-primary/40 bg-card p-2 shadow-lg lg:bottom-4">
           <span className="mr-auto pl-2 text-sm" role="status">Not saved yet</span>
           <Button type="button" variant="ghost" onClick={() => setEdits({})}>Discard</Button>
-          <Button disabled={save.isPending}>{save.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save</Button>
+          <Button busy={save.isPending} busyLabel="Saving…"><Save /> Save</Button>
         </div>
       )}
     </form>

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
-import { Loader2 } from "lucide-react";
+import { PageLoader } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { env } from "@/lib/env";
@@ -40,10 +40,7 @@ export default function AuthSuccessPage() {
 
   return (
     <main className="flex min-h-[calc(100dvh-4rem)] items-center justify-center">
-      <div className="flex flex-col items-center gap-3 text-muted-foreground">
-        <Loader2 className="size-8 animate-spin text-primary" />
-        <p className="text-sm">Completing sign-in…</p>
-      </div>
+      <PageLoader label="Completing sign-in…" />
     </main>
   );
 }

@@ -707,3 +707,48 @@ a img, button img, [role="button"] img {
 #admin-main h1:not(.blog-prose *) { font-size: clamp(1.125rem, 1rem + .42vw, 1.375rem); }
 #admin-main h2:not(.blog-prose *) { font-size: 1rem; }
 #admin-main :is(strong,p,span,div,dd):is(.text-3xl,.text-2xl):not(.blog-prose *) { font-size: 1.375rem; overflow-wrap: anywhere; }
+
+/* Loading states. Indicators wait a moment before they appear; the content itself never waits. */
+@layer components {
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--muted);
+    animation: appear 0.18s ease-out 0.15s backwards;
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--primary) 9%, transparent), transparent);
+    animation: shimmer 1.5s ease-in-out infinite;
+  }
+  .appear-late { animation: appear 0.2s ease-out 0.18s backwards; }
+  .nav-progress {
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    z-index: 100;
+    height: 2px;
+    overflow: hidden;
+    pointer-events: none;
+    background-color: color-mix(in oklab, var(--primary) 18%, transparent);
+  }
+  .nav-progress::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    width: 40%;
+    border-radius: 2px;
+    background-color: var(--primary);
+    animation: sweep 1.1s ease-in-out infinite;
+  }
+}
+@keyframes appear { from { opacity: 0; } }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { display: none; }
+  .nav-progress::after { width: 100%; animation: none; opacity: 0.6; }
+}

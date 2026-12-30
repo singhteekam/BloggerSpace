@@ -2,9 +2,10 @@
 
 import { Fragment, useEffect, useState } from "react";
 import Link from "@/components/ui/link";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Archive, ArrowDown, ArrowUp, Download, FileUp, Loader2, MoreHorizontal, RotateCcw, ScanSearch, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, Download, FileUp, MoreHorizontal, RotateCcw, ScanSearch, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { BulkDialog, type BulkRequest } from "@/components/admin/content/bulk-dialog";
 import { ImportDialog } from "@/components/admin/content/import-dialog";
 import { CLASSIFICATIONS, ClassificationBadge, FLAGS, issueLabel, ScoreText, STATUSES, StatusBadge } from "@/components/admin/content/labels";
@@ -26,6 +27,7 @@ import { Chips, Pager, SelectionBar, useStudioNav } from "./context";
 import { ImproveDialog } from "./improve-dialog";
 import { fieldClass } from "./options";
 import type { PanelProps } from "./studio";
+import { keepWhilePaging } from "@/lib/utils/keep-while-paging";
 
 const FILTER_KEYS = ["search", "status", "classification", "category", "tag", "author", "issue", "flag", "editorial", ...RANGE_KEYS] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
@@ -61,7 +63,7 @@ export function Library({ query, state }: PanelProps) {
   const summary = useQuery({ queryKey: ["content", "summary"], queryFn: contentApi.summary, staleTime: 120_000 });
   const list = useQuery({
     queryKey: ["content", "articles", filters, sort, dir, page, limit], queryFn: ({ signal }) => contentApi.articles({ ...filters, sort, dir, page, limit }, signal),
-    placeholderData: keepPreviousData, staleTime: 30_000,
+    placeholderData: keepWhilePaging(["content", "articles", filters, sort, dir, page, limit], 5), staleTime: 30_000,
   });
 
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -136,7 +138,7 @@ export function Library({ query, state }: PanelProps) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      {analyse.isPending && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Analysing, {num(analysed)} done</p>}
+      {analyse.isPending && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> Analysing, {num(analysed)} done</p>}
       {chips.length > 0 && view === "-" && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Active filters">
           {chips.map(([k, v]) => <li key={k}><button type="button" onClick={() => setParams({ [k]: undefined })} className="inline-flex min-h-9 max-w-64 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-medium text-primary"><span className="truncate">{label(k, v)}</span><X className="size-3.5 shrink-0" /><span className="sr-only">Remove this filter</span></button></li>)}
@@ -147,7 +149,7 @@ export function Library({ query, state }: PanelProps) {
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 text-sm">
         <label className="flex min-h-10 items-center gap-2.5"><input type="checkbox" className="size-5 accent-primary" disabled={!rows.length} checked={pageSelected} onChange={(e) => toggle(rows.map((r) => r._id), e.target.checked)} /> Select page</label>
         <span className="text-muted-foreground" role="status">{list.isPending ? "Loading" : `${num(total)} ${total === 1 ? "blog" : "blogs"}`}</span>
-        {selected.size > 0 && total > rows.length && selected.size !== total && <Button variant="link" size="sm" className="h-10 px-0" disabled={selectAll.isPending} onClick={() => selectAll.mutate()}>{selectAll.isPending && <Loader2 className="animate-spin" />}Select all {num(total)} matching</Button>}
+        {selected.size > 0 && total > rows.length && selected.size !== total && <Button variant="link" size="sm" className="h-10 px-0" onClick={() => selectAll.mutate()} busy={selectAll.isPending} busyLabel="Selecting…">Select all {num(total)} matching</Button>}
       </div>
 
       {list.isError && !list.data ? <ErrorBox message={apiMessage(list.error)} retry={() => list.refetch()} /> : list.isPending ? <div className="space-y-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-20 w-full" />)}</div>

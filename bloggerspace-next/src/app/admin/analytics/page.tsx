@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import {
   BarChart2, Monitor, Smartphone, Tablet, RefreshCw, Link2, Clock, Eye, Users,
   Globe, MonitorSmartphone, Search, X, ChevronLeft, ChevronRight, Trash2,
-  Loader2, Activity, ListFilter,
+  Activity, ListFilter,
 } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
 import {
@@ -398,8 +398,8 @@ function VisitorsTab({ userId }: { userId: string }) {
             <Button variant='outline' onClick={() => setDelVisitor(null)} disabled={deleteVisitorMutation.isPending}>Cancel</Button>
             <Button variant='destructive' className='gap-1.5'
               onClick={() => delVisitor && deleteVisitorMutation.mutate(delVisitor)}
-              disabled={deleteVisitorMutation.isPending}>
-              {deleteVisitorMutation.isPending ? <Loader2 className='size-4 animate-spin' /> : <Trash2 className='size-4' />}
+ busy={deleteVisitorMutation.isPending} busyLabel="Deleting…">
+              <Trash2 className='size-4' />
               Delete visitor
             </Button>
           </DialogFooter>
@@ -427,7 +427,7 @@ function JourneyDialog({ userId, visitorId, onClose }: { userId: string; visitor
         </DialogHeader>
 
         {isLoading ? (
-          <div className="space-y-2 py-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10 rounded-lg" />)}</div>
+          <div className="space-y-2 py-4" role="status" aria-busy="true" aria-label="Loading">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10 rounded-lg" />)}</div>
         ) : !data || !data.summary ? (
           <p className="py-8 text-center text-sm text-muted-foreground">No activity found.</p>
         ) : (
@@ -638,8 +638,8 @@ function LogsTab({ userId }: { userId: string }) {
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={delMutation.isPending}>Cancel</Button>
-            <Button variant="destructive" className="gap-1.5" onClick={() => delMutation.mutate()} disabled={delMutation.isPending}>
-              {delMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+            <Button variant="destructive" className="gap-1.5" onClick={() => delMutation.mutate()} busy={delMutation.isPending} busyLabel="Deleting…">
+              <Trash2 className="size-4" />
               Delete logs
             </Button>
 
@@ -662,8 +662,8 @@ function LogsTab({ userId }: { userId: string }) {
             <Button variant='outline' onClick={() => setDelLog(null)} disabled={deleteLogMutation.isPending}>Cancel</Button>
             <Button variant='destructive' className='gap-1.5'
               onClick={() => delLog && deleteLogMutation.mutate(delLog._id)}
-              disabled={deleteLogMutation.isPending}>
-              {deleteLogMutation.isPending ? <Loader2 className='size-4 animate-spin' /> : <Trash2 className='size-4' />}
+ busy={deleteLogMutation.isPending} busyLabel="Deleting…">
+              <Trash2 className='size-4' />
               Delete entry
             </Button>
           </DialogFooter>
@@ -782,7 +782,8 @@ function MiniBar({ pct }: { pct: number }) {
 // ── Skeletons ─────────────────────────────────────────────────────────────────
 function OverviewSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
       <Skeleton className="h-36 rounded-2xl" /><Skeleton className="h-28 rounded-2xl" />
       <div className="grid gap-6 lg:grid-cols-2"><Skeleton className="h-56 rounded-2xl" /><Skeleton className="h-56 rounded-2xl" /></div>
@@ -790,11 +791,12 @@ function OverviewSkeleton() {
   );
 }
 function TableSkeleton() {
-  return <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 rounded-lg" />)}</div>;
+  return <div className="space-y-2" aria-busy="true"><span role="status" className="sr-only">Loading</span>{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 rounded-lg" />)}</div>;
 }
 function AnalyticsSkeleton() {
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 py-10">
+    <div className="mx-auto max-w-5xl space-y-6 px-6 py-10" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-12 w-64" /><Skeleton className="h-10 w-72 rounded-lg" />
       <div className="grid grid-cols-4 gap-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
       <Skeleton className="h-36 rounded-2xl" />

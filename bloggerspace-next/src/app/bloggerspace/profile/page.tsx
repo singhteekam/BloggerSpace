@@ -7,10 +7,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Loader2, Pencil, Camera, CheckCircle2, BadgeCheck, CalendarDays,
+  Pencil, Camera, CheckCircle2, BadgeCheck, CalendarDays,
   Gem, TrendingUp, TrendingDown, ChevronLeft, ChevronRight,
   ShieldCheck, Clock, LayoutDashboard, Globe,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { LinkedInIcon, GitHubIcon } from "@/components/icons/brand";
 import { UserAvatar } from "@/components/user/user-avatar";
 import { isAxiosError } from "axios";
@@ -27,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/html";
@@ -55,7 +57,8 @@ type FormValues = z.infer<typeof schema>;
 
 function ProfileSkeleton() {
   return (
-    <div className="mx-auto max-w-2xl px-6 py-12">
+    <div className="mx-auto max-w-2xl px-6 py-12" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="mb-8 h-9 w-40" />
       <div className="flex items-center gap-6">
         <Skeleton className="size-20 rounded-full" />
@@ -78,11 +81,13 @@ export default function MyProfilePage() {
   const [gemsPage, setGemsPage] = useState(1);
   const [followDialog, setFollowDialog] = useState<"followers" | "following" | null>(null);
 
-  const { data: profile, isLoading: profileLoading } = useQuery({
+  const profileQuery = useQuery({
     queryKey: ["userinfo"],
     queryFn: () => userApi.getInfo().then((r) => r.data),
     enabled: !!user,
   });
+
+  const { data: profile, isLoading: profileLoading } = profileQuery;
 
   const { data: gemsHistory, isLoading: gemsLoading } = useQuery({
     queryKey: ["user-gems-history", gemsPage],
@@ -163,6 +168,7 @@ export default function MyProfilePage() {
 
   if (authLoading || profileLoading) return <ProfileSkeleton />;
   if (!user) return null;
+  if (loadFailed(profileQuery)) return <main className="mx-auto max-w-2xl px-4 py-12"><LoadError query={profileQuery} what="your profile" /></main>;
 
   const isElevatedRole = user.role === "reviewer" || user.role === "Admin";
   const joinedDate = profile?.createdAt
@@ -197,7 +203,7 @@ export default function MyProfilePage() {
             title="Upload profile picture"
           >
             {picMutation.isPending
-              ? <Loader2 className="size-3.5 animate-spin" />
+              ? <Spinner className="size-3.5" />
               : <Camera className="size-3.5" />}
           </button>
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
@@ -301,8 +307,8 @@ export default function MyProfilePage() {
           </div>
 
           <div className="flex gap-2">
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+            <Button type="submit" busy={isSubmitting} busyLabel="Saving…">
+              <CheckCircle2 className="size-4" />
               Save changes
             </Button>
             <Button type="button" variant="outline" onClick={() => { setEditing(false); reset(); }}>
@@ -443,7 +449,7 @@ export default function MyProfilePage() {
         </div>
 
         {gemsLoading ? (
-          <div className="p-4 space-y-2">
+          <div className="p-4 space-y-2" role="status" aria-busy="true" aria-label="Loading">
             {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 rounded-lg" />)}
           </div>
         ) : transactions.length === 0 ? (

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "@/components/ui/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileUp, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, FileUp, XCircle } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiMessage, contentApi, type ArchivePlan, type ImportPayload, type ImportReport, type LabelReport } from "@/lib/api/content";
@@ -64,7 +65,7 @@ export function ImportDialog({ onClose, onPlan }: { onClose: () => void; onPlan:
             />
           </label>
         )}
-        {(read.isPending || run.isPending) && <p className="flex items-center gap-2 text-sm" role="status"><Loader2 className="size-4 animate-spin" /> Working…</p>}
+        {(read.isPending || run.isPending) && <p className="flex items-center gap-2 text-sm" role="status"><Spinner /> Working…</p>}
         {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{apiMessage(error, error instanceof Error ? error.message : undefined)}</p>}
 
         {labels && (

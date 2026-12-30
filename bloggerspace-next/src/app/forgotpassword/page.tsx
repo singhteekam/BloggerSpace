@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, KeyRound, CheckCircle2, ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { KeyRound, CheckCircle2, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { AuthShell } from "@/components/layout/auth-shell";
@@ -164,8 +164,7 @@ export default function ForgotPasswordPage() {
                     <p className="text-xs text-destructive">{passwordForm.formState.errors.confirm.message}</p>
                   )}
                 </div>
-                <Button type="submit" className="w-full" disabled={passwordForm.formState.isSubmitting}>
-                  {passwordForm.formState.isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                <Button type="submit" className="w-full" busy={passwordForm.formState.isSubmitting} busyLabel="Saving…">
                   Set new password
                 </Button>
               </form>
@@ -198,8 +197,7 @@ export default function ForgotPasswordPage() {
                     <p className="text-xs text-destructive">{otpForm.formState.errors.otp.message}</p>
                   )}
                 </div>
-                <Button type="submit" className="w-full" disabled={otpForm.formState.isSubmitting}>
-                  {otpForm.formState.isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                <Button type="submit" className="w-full" busy={otpForm.formState.isSubmitting} busyLabel="Verifying…">
                   Verify code
                 </Button>
               </form>
@@ -234,8 +232,7 @@ export default function ForgotPasswordPage() {
                     <p className="text-xs text-destructive">{emailForm.formState.errors.email.message}</p>
                   )}
                 </div>
-                <Button type="submit" className="w-full" disabled={emailForm.formState.isSubmitting}>
-                  {emailForm.formState.isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                <Button type="submit" className="w-full" busy={emailForm.formState.isSubmitting} busyLabel="Sending…">
                   Send reset code
                 </Button>
               </form>

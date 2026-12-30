@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "@/components/ui/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Loader2, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
+import { BlogRowsSkeleton } from "@/components/blog/blog-skeletons";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { BlogCover } from "@/components/blog/blog-cover";
 import { CategoryName, cardLink } from "@/components/blog/blog-card";
 import { Button } from "@/components/ui/button";
@@ -29,7 +31,7 @@ export function ProfileBlogsList({
   const [search, setSearch] = useState("");
   const q = useDebounce(search.trim(), 400);
 
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+  const query = useInfiniteQuery({
     queryKey: ["profileBlogs", username, q],
     queryFn: ({ pageParam }) => fetchProfileBlogs(username, pageParam, q),
     initialPageParam: 1,
@@ -51,6 +53,7 @@ export function ProfileBlogsList({
         },
     staleTime: 60 * 1000,
   });
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = query;
 
   const blogs = data?.pages.flatMap((p) => p.blogs) ?? [];
   const matchTotal = data?.pages[0]?.total ?? 0;
@@ -73,10 +76,10 @@ export function ProfileBlogsList({
         )}
       </div>
 
-      {isLoading ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-lg bg-muted" />)}
-        </div>
+      {loadFailed(query) ? (
+        <LoadError query={query} what="these blogs" />
+      ) : isLoading ? (
+        <BlogRowsSkeleton cover="w-24 sm:w-44" />
       ) : blogs.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {q ? `No blogs match "${q}".` : "No published blogs yet."}
@@ -107,8 +110,7 @@ export function ProfileBlogsList({
 
           <div className="mt-6 flex flex-col items-center gap-2">
             {hasNextPage && (
-              <Button variant="outline" onClick={() => fetchNextPage()} disabled={isFetchingNextPage} className="gap-1.5">
-                {isFetchingNextPage && <Loader2 className="size-4 animate-spin" />}
+              <Button variant="outline" onClick={() => fetchNextPage()} className="gap-1.5" busy={isFetchingNextPage} busyLabel="Loading…">
                 Load more ({(matchTotal - blogs.length).toLocaleString()} more)
               </Button>
             )}

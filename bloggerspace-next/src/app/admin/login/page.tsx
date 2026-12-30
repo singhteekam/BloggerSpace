@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2, ShieldCheck, KeyRound, ArrowLeft, RefreshCw } from "lucide-react";
+import { Eye, EyeOff, ShieldCheck, KeyRound, ArrowLeft, RefreshCw } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Logo } from "@/components/brand/logo";
@@ -152,8 +153,7 @@ export default function AdminLoginPage() {
                   <p className="text-xs text-muted-foreground">Required only if you’ve set one in the Admin Panel.</p>
                 </div>
 
-                <Button type="submit" className="w-full" disabled={credForm.formState.isSubmitting}>
-                  {credForm.formState.isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                <Button type="submit" className="w-full" busy={credForm.formState.isSubmitting} busyLabel="Checking…">
                   Continue
                 </Button>
               </form>
@@ -187,15 +187,14 @@ export default function AdminLoginPage() {
                   )}
                 </div>
 
-                <Button type="submit" className="w-full" disabled={otpForm.formState.isSubmitting}>
-                  {otpForm.formState.isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                <Button type="submit" className="w-full" busy={otpForm.formState.isSubmitting} busyLabel="Signing in…">
                   Sign in as admin
                 </Button>
               </form>
 
               <button onClick={onResend} disabled={resending}
                 className="mt-3 flex w-full items-center justify-center gap-1.5 text-xs text-primary hover:underline disabled:opacity-50">
-                {resending ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+                {resending ? <Spinner className="size-3" /> : <RefreshCw className="size-3" />}
                 Resend code
               </button>
 

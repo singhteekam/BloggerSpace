@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, BookOpenCheck, CalendarDays, Files, History, LayoutDashboard, Lightbulb, ListChecks, Loader2, Plug, Settings, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpenCheck, CalendarDays, Files, History, LayoutDashboard, Lightbulb, ListChecks, Plug, Settings, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { apiMessage } from "@/lib/api/content";
@@ -189,5 +189,5 @@ export function SureButton({ children, sure, onSure, pending, ...props }: { sure
   useEffect(() => { if (!asked) return; const id = setTimeout(() => setAsked(false), 6000); return () => clearTimeout(id); }, [asked]);
   return asked
     ? <Button {...props} variant="destructive" disabled={pending} autoFocus onClick={() => { setAsked(false); onSure(); }}>{sure}</Button>
-    : <Button {...props} disabled={props.disabled || pending} onClick={() => setAsked(true)}>{pending && <Loader2 className="animate-spin" />}{children}</Button>;
+    : <Button {...props} busy={pending} busyLabel="Working…" onClick={() => setAsked(true)}>{children}</Button>;
 }

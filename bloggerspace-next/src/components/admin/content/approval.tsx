@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -40,7 +39,7 @@ export function ApproveDialog({ draft, checklist, onClose, onDone }: Props & { c
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader><DialogTitle>Approve version {draft.version}</DialogTitle><DialogDescription>Approving does not publish. Confirm only what you checked yourself.</DialogDescription></DialogHeader>
         <ApprovalFields checklist={checklist} approval={approval} />
-        <DialogFooter><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={approve.isPending || !approval.ready(checklist)} onClick={() => approve.mutate()}>{approve.isPending && <Loader2 className="animate-spin" />} Approve</Button></DialogFooter>
+        <DialogFooter><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={approve.isPending || !approval.ready(checklist)} onClick={() => approve.mutate()} busy={approve.isPending} busyLabel="Approving…">Approve</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -57,7 +56,7 @@ export function RejectDialog({ draft, onClose, onDone }: Props) {
       <DialogContent>
         <DialogHeader><DialogTitle>Reject version {draft.version}?</DialogTitle><DialogDescription>The draft is set aside and stays in the history. The blog does not change.</DialogDescription></DialogHeader>
         <div className="space-y-1.5"><Label htmlFor="rejectNote">Reason (optional)</Label><Textarea id="rejectNote" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: the example does not match the question." /></div>
-        <DialogFooter><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="destructive" disabled={discard.isPending} onClick={() => discard.mutate()}>{discard.isPending && <Loader2 className="animate-spin" />} Reject draft</Button></DialogFooter>
+        <DialogFooter><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="destructive" onClick={() => discard.mutate()} busy={discard.isPending} busyLabel="Rejecting…">Reject draft</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

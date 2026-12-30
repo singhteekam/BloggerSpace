@@ -14,6 +14,7 @@ import { RefreshButton } from "@/components/ui/refresh-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/utils/html";
 
@@ -29,25 +30,29 @@ export default function ReviewerDashboardPage() {
     qc.invalidateQueries({ queryKey: ["reviewer-profile"] });
   };
 
-  const { data: assigned = [], isLoading: assignedLoading } = useQuery({
+  const assignedQuery = useQuery({
     queryKey: ["reviewer-assigned", user?._id],
     queryFn: () => reviewerApi.getAssignedBlogs(user!._id, user!.email).then((r) => r.data),
     enabled: !!user,
     staleTime: 60_000,
   });
 
-  const { data: awaiting = [], isLoading: awaitingLoading } = useQuery({
+  const awaitingQuery = useQuery({
     queryKey: ["reviewer-awaiting", user?._id],
     queryFn: () => reviewerApi.getAwaitingAuthorBlogs(user!._id, user!.email).then((r) => r.data),
     enabled: !!user,
     staleTime: 60_000,
   });
 
-  const { data: profile, isLoading: profileLoading } = useQuery({
+  const profileQuery = useQuery({
     queryKey: ["reviewer-profile"],
     queryFn: () => reviewerApi.getProfile().then((r) => r.data),
     enabled: !!user,
   });
+
+  const { data: assigned = [], isLoading: assignedLoading } = assignedQuery;
+  const { data: awaiting = [], isLoading: awaitingLoading } = awaitingQuery;
+  const { data: profile, isLoading: profileLoading } = profileQuery;
 
   if (authLoading) return <DashboardSkeleton />;
   if (!user) return null;
@@ -68,13 +73,13 @@ export default function ReviewerDashboardPage() {
           </div>
         </div>
         <div className="mt-2 flex gap-2 sm:mt-0 flex-wrap items-center">
-          <Badge variant="secondary">{assigned.length} assigned</Badge>
+          <Badge variant="secondary">{assignedQuery.data ? assigned.length : "–"} assigned</Badge>
           {awaiting.length > 0 && (
             <Badge variant="outline" className="text-amber-600 border-amber-400">
               {awaiting.length} awaiting author
             </Badge>
           )}
-          <Badge variant="outline">{reviewedBlogs.length} reviewed</Badge>
+          <Badge variant="outline">{profile ? reviewedBlogs.length : "–"} reviewed</Badge>
           <RefreshButton onRefresh={refreshAll} />
         </div>
       </div>
@@ -84,22 +89,22 @@ export default function ReviewerDashboardPage() {
           <TabsList className="flex w-max gap-1">
             <TabsTrigger value="assigned" className="gap-2">
               <ListTodo className="size-3.5" />
-              Assigned ({assigned.length})
+              Assigned {assignedQuery.data && `(${assigned.length})`}
             </TabsTrigger>
             <TabsTrigger value="awaiting" className="gap-2">
               <MessageCircleWarning className="size-3.5" />
-              Awaiting Author ({awaiting.length})
+              Awaiting Author {awaitingQuery.data && `(${awaiting.length})`}
             </TabsTrigger>
             <TabsTrigger value="history" className="gap-2">
               <CheckCheck className="size-3.5" />
-              Review History ({reviewedBlogs.length})
+              Review History {profile && `(${reviewedBlogs.length})`}
             </TabsTrigger>
           </TabsList>
         </div>
 
         {/* ── Assigned ── */}
         <TabsContent value="assigned">
-          {assignedLoading ? <TabSkeleton /> : (
+          {loadFailed(assignedQuery) ? <LoadError query={assignedQuery} what="your assigned blogs" /> : assignedLoading ? <TabSkeleton /> : (
             <FilteredList
               items={assigned}
               emptyIcon={<BookOpen className="size-6" />}
@@ -125,7 +130,7 @@ export default function ReviewerDashboardPage() {
 
         {/* ── Awaiting Author ── */}
         <TabsContent value="awaiting">
-          {awaitingLoading ? <TabSkeleton /> : (
+          {loadFailed(awaitingQuery) ? <LoadError query={awaitingQuery} what="these blogs" /> : awaitingLoading ? <TabSkeleton /> : (
             <FilteredList
               items={awaiting}
               emptyIcon={<MessageCircleWarning className="size-6" />}
@@ -156,7 +161,7 @@ export default function ReviewerDashboardPage() {
 
         {/* ── History ── */}
         <TabsContent value="history">
-          {profileLoading ? <TabSkeleton /> : reviewedBlogs.length === 0 ? (
+          {loadFailed(profileQuery) ? <LoadError query={profileQuery} what="your review history" /> : profileLoading ? <TabSkeleton /> : reviewedBlogs.length === 0 ? (
             <EmptyState
               icon={<CheckCheck className="size-6" />}
               title="No reviews yet"
@@ -419,12 +424,13 @@ function EmptyState({ icon, title, desc }: { icon: React.ReactNode; title: strin
 }
 
 function TabSkeleton() {
-  return <div className="space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>;
+  return <div className="space-y-4" aria-busy="true"><span role="status" className="sr-only">Loading</span>{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>;
 }
 
 function DashboardSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl px-6 py-12 space-y-6">
+    <div className="mx-auto max-w-4xl px-6 py-12 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-12 w-72" />
       <Skeleton className="h-10 w-64 rounded-full" />
       <Skeleton className="h-10 w-full rounded-lg" />

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { DatabaseZap, Loader2 } from "lucide-react";
+import { DatabaseZap } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { adminApi } from "@/lib/api/admin";
 import { Button } from "@/components/ui/button";
@@ -60,12 +60,10 @@ function MaintenancePanel({ adminId }: { adminId: string }) {
           )}
           <Button
             onClick={() => migrateMutation.mutate()}
-            disabled={migrateMutation.isPending}
+           
             className="gap-2"
-          >
-            {migrateMutation.isPending
-              ? <Loader2 className="size-4 animate-spin" />
-              : <DatabaseZap className="size-4" />}
+ busy={migrateMutation.isPending} busyLabel="Starting…">
+            <DatabaseZap className="size-4" />
             Run Migration
           </Button>
         </div>
@@ -76,7 +74,8 @@ function MaintenancePanel({ adminId }: { adminId: string }) {
 
 function PageSkeleton() {
   return (
-    <div className="px-6 py-8 max-w-3xl mx-auto space-y-6">
+    <div className="px-6 py-8 max-w-3xl mx-auto space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-48 rounded-xl" />
     </div>

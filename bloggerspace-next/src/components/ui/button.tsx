@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils/cn";
 
 const buttonVariants = cva(
@@ -41,17 +42,34 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  /** The action is running: the button is off and says `busyLabel`. */
+  busy?: boolean;
+  /** Its room is kept from the start, so the button does not change size. Give it together with `busy`. */
+  busyLabel?: string;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, busy = false, busyLabel, disabled, children, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
     return (
       <Comp
         ref={ref}
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(buttonVariants({ variant, size, className }), busy && "disabled:opacity-75")}
+        disabled={disabled || busy || undefined}
+        aria-busy={busy || undefined}
         {...props}
-      />
+      >
+        {busyLabel === undefined ? children : (
+          // Both faces share one cell; the wider one sets the size.
+          <span className="grid justify-items-center gap-[inherit]">
+            <span className={cn("col-start-1 row-start-1 inline-flex items-center gap-[inherit]", busy && "invisible")}>{children}</span>
+            <span aria-hidden={!busy} className={cn("col-start-1 row-start-1 inline-flex items-center gap-2", !busy && "invisible")}>
+              {busy ? <Spinner /> : <span className="size-4" />}
+              {busyLabel}
+            </span>
+          </span>
+        )}
+      </Comp>
     );
   },
 );

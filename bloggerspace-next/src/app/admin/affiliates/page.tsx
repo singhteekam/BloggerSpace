@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, CirclePause, ShieldCheck, Link2, ChartNoAxesCombined } from "lucide-react";
 import { toast } from "sonner";
 import { AdminOnly, Page, Panel, ErrorBox } from "@/components/admin/kit";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { affiliates, istToday, reportError, type PartnerLink } from "@/lib/api/affiliates";
@@ -50,7 +51,7 @@ function Workspace() {
   if (!query.data)
     return (
       <Page title="Affiliates">
-        <p role="status">Loading links…</p>
+        <div role="status" aria-busy="true" className="space-y-3"><span className="sr-only">Loading partner links</span><Skeleton className="h-10 w-full max-w-sm" /><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-24 rounded-xl" /></div>
       </Page>
     );
   const { products, enabled, revision, publicReads } = query.data;

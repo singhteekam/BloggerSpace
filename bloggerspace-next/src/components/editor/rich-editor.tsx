@@ -21,7 +21,8 @@ import TaskItem from "@tiptap/extension-task-item";
 import Youtube from "@tiptap/extension-youtube";
 import Typography from "@tiptap/extension-typography";
 import Focus from "@tiptap/extension-focus";
-import { Check, Cloud, Crosshair, Eye, Loader2, Maximize2, Minimize2, MoveHorizontal, Save, TriangleAlert } from "lucide-react";
+import { Check, Cloud, Crosshair, Eye, Maximize2, Minimize2, MoveHorizontal, Save, TriangleAlert } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils/cn";
 import { EditorToolbar } from "./editor-toolbar";
 import { Btn, Tooltips } from "./editor-ui";
@@ -241,7 +242,7 @@ export default function RichEditor({
           <Btn label="Focus mode" active={focusMode} onClick={() => setFocusMode(!focusMode)} className="max-sm:hidden"><Crosshair className="size-4" /></Btn>
           <Btn label={wideText ? "Narrow text" : "Wide text"} active={wideText} onClick={() => setWideText(!wideText)} className="max-lg:hidden"><MoveHorizontal className="size-4" /></Btn>
           <Btn label="Preview" onClick={openPreview}><Eye className="size-4" /><span className="text-sm max-sm:hidden">Preview</span></Btn>
-          {onSave && <button type="button" aria-label={saveLabel} disabled={saving} onMouseDown={(e) => e.preventDefault()} onClick={save} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60 max-sm:h-10">{saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}<span className="max-sm:hidden">{saveLabel}</span></button>}
+          {onSave && <button type="button" aria-label={saveLabel} disabled={saving} onMouseDown={(e) => e.preventDefault()} onClick={save} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60 max-sm:h-10">{saving ? <Spinner /> : <Save className="size-4" />}<span className="max-sm:hidden">{saveLabel}</span></button>}
         </div>
         {editor && <EditorToolbar editor={editor} simple={simple} sourceMode={source !== null} onToggleSource={toggleSource} findOpen={findOpen} setFindOpen={setFindOpen} actions={actions} />}
       </div>
@@ -273,11 +274,11 @@ export default function RichEditor({
 function SaveState({ guard, saving, className }: { guard?: RichEditorProps["guard"]; saving: boolean; className?: string }) {
   if (!guard) return null;
   const [Icon, text, tone] = saving
-    ? [Loader2, "Saving…", ""]
+    ? [Spinner, "Saving…", ""]
     : guard.dirty
       ? [Cloud, <>Not saved yet{guard.localAt && <span className="max-sm:hidden">. Copy on this device {time(guard.localAt)}</span>}</>, "text-warning"]
       : guard.savedAt ? [Check, `Saved ${time(guard.savedAt)}`, "text-success"] : [Check, "No changes", ""];
-  return <span role="status" className={cn("inline-flex shrink-0 items-center gap-1.5 text-xs", tone || "text-muted-foreground", className)}><Icon className={cn("size-3.5", saving && "animate-spin")} />{text}</span>;
+  return <span role="status" className={cn("inline-flex shrink-0 items-center gap-1.5 text-xs", tone || "text-muted-foreground", className)}><Icon className="size-3.5" />{text}</span>;
 }
 
 const scrollBox = (el: HTMLElement): HTMLElement | null => {

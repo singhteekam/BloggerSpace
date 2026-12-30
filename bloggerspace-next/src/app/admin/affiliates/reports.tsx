@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileUp } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, Stats, Empty, ErrorBox, num } from "@/components/admin/kit";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { affiliates, istToday, reportError, type PartnerLink, type Report } from "@/lib/api/affiliates";
@@ -43,7 +44,7 @@ export function Reports({ products, admin }: { products: PartnerLink[]; admin: s
     onError: (err) => warn(reportError(err)),
   });
   if (query.isError) return <ErrorBox message="Could not load reports" retry={() => query.refetch()} />;
-  if (!query.data) return <p role="status">Loading reports…</p>;
+  if (!query.data) return <div role="status" aria-busy="true" className="space-y-3"><span className="sr-only">Loading reports</span><Skeleton className="h-10 w-full max-w-sm" /><Skeleton className="h-40 rounded-xl" /></div>;
   const ledger = query.data.reports;
   const rows = ledger.filter(
     (r) => (!code || r.code === code) && (!from || r.date >= from) && (!until || r.date <= until),

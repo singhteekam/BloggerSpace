@@ -6,6 +6,7 @@ import { BadgeCheck, Users } from "lucide-react";
 import { userApi } from "@/lib/api/user";
 import { UserAvatar } from "@/components/user/user-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -22,12 +23,13 @@ export function FollowListDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { data, isLoading } = useQuery({
+  const query = useQuery({
     queryKey: ["follow-list", userId, type],
     queryFn: () => userApi.getFollowList(userId, type).then((r) => r.data.users),
     enabled: open && !!userId,
     staleTime: 60 * 1000,
   });
+  const { data, isLoading } = query;
 
   const users = data ?? [];
 
@@ -38,8 +40,10 @@ export function FollowListDialog({
           <DialogTitle className="capitalize">{type}</DialogTitle>
         </DialogHeader>
 
-        {isLoading ? (
-          <div className="space-y-2 py-2">
+        {loadFailed(query) ? (
+          <LoadError query={query} what="this list" />
+        ) : isLoading ? (
+          <div className="space-y-2 py-2" role="status" aria-busy="true" aria-label="Loading">
             {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12 rounded-lg" />)}
           </div>
         ) : users.length === 0 ? (

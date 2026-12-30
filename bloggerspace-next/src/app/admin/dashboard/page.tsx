@@ -2,7 +2,7 @@
 
 import Link from "@/components/ui/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Bot, Loader2 } from "lucide-react";
+import { ArrowRight, Bot } from "lucide-react";
 import { toast } from "sonner";
 import { AdminOnly, Bars, ErrorBox, Meter, num, Page, Panel, Stats } from "@/components/admin/kit";
 import { Events } from "@/components/admin/editorial/activity";
@@ -115,7 +115,7 @@ function TopicWriter() {
     <Panel className="flex flex-wrap items-center gap-3">
       <Bot aria-hidden="true" className="size-5 text-muted-foreground" />
       <p className="min-w-0 flex-1 basis-60 text-sm">New topic draft<span className="block text-xs text-muted-foreground">The older AI writer drafts the next topic from its list. Nothing is published without your approval.</span></p>
-      <Button variant="outline" size="sm" disabled={write.isPending} onClick={() => write.mutate()}>{write.isPending && <Loader2 className="animate-spin" />} Write a draft</Button>
+      <Button variant="outline" size="sm" onClick={() => write.mutate()} busy={write.isPending} busyLabel="Writing…">Write a draft</Button>
       <Button asChild variant="ghost" size="sm"><Link href="/admin/manage/adminblogs">Read drafts</Link></Button>
     </Panel>
   );

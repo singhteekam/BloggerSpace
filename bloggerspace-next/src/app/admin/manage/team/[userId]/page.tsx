@@ -7,9 +7,10 @@ import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
   ArrowLeft, BookOpen, MessageSquare, Trash2, Gem, BadgeCheck,
-  CalendarDays, Mail, Loader2, CheckCheck, Clock, Sparkles, Undo2, History, Star,
+  CalendarDays, Mail, CheckCheck, Clock, Sparkles, Undo2, History, Star,
   ShieldCheck, ShieldX, RotateCw, Power, AlertCircle,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { useAdminConfig } from "@/hooks/use-admin-config";
 import { adminApi, type GemsTransaction as GemsTxn } from "@/lib/api/admin";
@@ -19,6 +20,7 @@ import { ReviewerScoreDialog } from "@/components/admin/reviewer-score-dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { UserAvatar } from "@/components/user/user-avatar";
@@ -65,10 +67,11 @@ export default function UserContentPage({ params }: { params: Promise<{ userId: 
 function UserProfile({ adminId, targetUserId }: { adminId: string; targetUserId: string }) {
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const contentQuery = useQuery({
     queryKey: ["admin-user-content", adminId, targetUserId],
     queryFn: () => adminApi.getUserContent(adminId, targetUserId).then((r) => r.data),
   });
+  const { data, isLoading } = contentQuery;
 
   const deleteBlogMutation = useMutation({
     mutationFn: (blogId: string) => adminApi.forceDeleteBlog(adminId, targetUserId, blogId),
@@ -91,6 +94,7 @@ function UserProfile({ adminId, targetUserId }: { adminId: string; targetUserId:
   const [grantOpen, setGrantOpen] = useState(false);
 
   if (isLoading) return <PageSkeleton />;
+  if (loadFailed(contentQuery)) return <main className="mx-auto max-w-2xl px-4 py-12"><LoadError query={contentQuery} what="this member" /></main>;
   if (!data) return <div className="p-10 text-center text-muted-foreground">User not found.</div>;
 
   const { user, blogs, communityPosts } = data;
@@ -605,13 +609,14 @@ function GrantsTabContent({ adminId, targetUserId }: { adminId: string; targetUs
   const { data: cfg } = useAdminConfig(adminId);
   const windowHours = cfg?.grantReverseWindowHours ?? 24;
 
-  const { data, isLoading } = useQuery({
+  const grantsQuery = useQuery({
     queryKey: ["admin-gem-grants", targetUserId],
     queryFn: () =>
       adminApi
         .getGemsTransactions(adminId, 1, targetUserId, "ADMIN_GRANT,ADMIN_GRANT_REVERSE")
         .then((r) => r.data),
   });
+  const { data, isLoading } = grantsQuery;
 
   const reverseMutation = useMutation({
     mutationFn: ({ txnId, reason }: { txnId: string; reason: string }) =>
@@ -631,12 +636,13 @@ function GrantsTabContent({ adminId, targetUserId }: { adminId: string; targetUs
 
   if (isLoading) {
     return (
-      <div className="space-y-2">
+      <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading">
         {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 rounded-lg" />)}
       </div>
     );
   }
 
+  if (loadFailed(grantsQuery)) return <LoadError query={grantsQuery} what="the grants" />;
   const txns = data?.transactions ?? [];
   if (txns.length === 0) {
     return <Empty icon={<History />} msg="No admin grants for this user yet." />;
@@ -745,8 +751,8 @@ function ReverseGrantButton({
             <Dialog.Close asChild>
               <Button variant="outline" size="sm" disabled={loading}>Cancel</Button>
             </Dialog.Close>
-            <Button size="sm" variant="destructive" disabled={loading} onClick={handleConfirm} className="gap-1.5">
-              {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Undo2 className="size-3.5" />}
+            <Button size="sm" variant="destructive" onClick={handleConfirm} className="gap-1.5" busy={loading} busyLabel="Reversing…">
+              <Undo2 className="size-3.5" />
               Reverse
             </Button>
           </div>
@@ -777,7 +783,7 @@ function ConfirmDelete({
             </Dialog.Close>
             <Dialog.Close asChild>
               <Button variant="destructive" size="sm" onClick={onConfirm} disabled={loading}>
-                {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+                {loading ? <Spinner className="size-3.5" /> : <Trash2 className="size-3.5" />}
                 {label}
               </Button>
             </Dialog.Close>
@@ -838,10 +844,10 @@ function ProfilePhoto({
                 <div className="mt-5 flex justify-end gap-2">
                   <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
                   <Button
-                    variant="destructive" size="sm" disabled={mutation.isPending}
+                    variant="destructive" size="sm"
                     onClick={() => mutation.mutate()} className="gap-1.5"
-                  >
-                    {mutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+ busy={mutation.isPending} busyLabel="Removing…">
+                    <Trash2 className="size-3.5" />
                     Remove photo
                   </Button>
                 </div>
@@ -996,10 +1002,10 @@ function AccountSection({
         {isEmailAuth && (
           <Button
             variant="outline" size="sm" className="shrink-0 gap-1.5"
-            disabled={mutation.isPending}
+           
             onClick={() => mutation.mutate({ reverifyNow: true })}
-          >
-            {mutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCw className="size-3.5" />}
+ busy={mutation.isPending} busyLabel="Sending…">
+            <RotateCw className="size-3.5" />
             Reverify now
           </Button>
         )}
@@ -1016,11 +1022,10 @@ function AccountSection({
               <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
               <Button
                 variant={confirm?.destructive ? "destructive" : "default"}
-                size="sm" disabled={mutation.isPending}
+                size="sm" busy={mutation.isPending} busyLabel="Working…"
                 onClick={() => confirm && mutation.mutate(confirm.body)}
                 className="gap-1.5"
               >
-                {mutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
                 {confirm?.confirmLabel}
               </Button>
             </div>
@@ -1033,7 +1038,8 @@ function AccountSection({
 
 function PageSkeleton() {
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10 space-y-4">
+    <main className="mx-auto max-w-4xl px-6 py-10 space-y-4" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-32" />
       <Skeleton className="h-28 rounded-xl" />
       <Skeleton className="h-64 rounded-xl" />

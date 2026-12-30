@@ -4,7 +4,7 @@ import { useState, useRef } from "react";
 import Link from "@/components/ui/link";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Clock, Send, Loader2, ArrowLeft, EyeOff, Flag, Pencil } from "lucide-react";
+import { Clock, Send, ArrowLeft, EyeOff, Flag, Pencil } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { communityApi, type CommunityPost, type CommunityReply } from "@/lib/api/community";
 import { moderationApi, submissionsApi, type Target } from "@/lib/api/moderation";
@@ -176,12 +176,8 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
             size="sm"
             onClick={handleReply}
             disabled={!user || submitting || !replyText.trim()}
-          >
-            {submitting ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Send className="size-3.5" />
-            )}
+ busy={submitting} busyLabel="Sending…">
+            <Send className="size-3.5" />
             Send reply
           </Button>
         </div>

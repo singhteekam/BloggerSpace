@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { blogWriteApi } from "@/lib/api/blog-write";
 
 // Live SLUG-availability indicator (debounced). The slug — not the title — is the
@@ -33,7 +34,7 @@ export function SlugAvailability({ slug, excludeId }: { slug: string; excludeId?
   if (status === "checking")
     return (
       <span className="flex items-center gap-1 text-xs text-muted-foreground">
-        <Loader2 className="size-3 animate-spin" /> Checking…
+        <Spinner className="size-3" /> Checking…
       </span>
     );
   if (status === "available")

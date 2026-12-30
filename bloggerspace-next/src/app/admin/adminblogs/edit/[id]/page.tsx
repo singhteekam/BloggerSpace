@@ -6,7 +6,7 @@ import Link from "@/components/ui/link";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Loader2, Save, Globe, FileMinus,
+  ArrowLeft, Save, Globe, FileMinus,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageLoadError } from "@/components/ui/load-error";
 import { CategoryCombobox } from "@/components/blog/category-combobox";
 import { TagsInput } from "@/components/blog/tags-input";
 import { AiDraftMenu } from "@/components/admin/ai-draft-menu";
@@ -44,6 +45,8 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
   const router = useRouter();
   const [blog, setBlog] = useState<AdminBlogDetail | null>(null);
   const [loadingBlog, setLoadingBlog] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
@@ -80,9 +83,9 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
         setCover(b.cover ?? "");
         setContent(b.content ?? "");
       })
-      .catch(() => toast.error("Failed to load blog."))
+      .catch(() => setLoadError(true))
       .finally(() => setLoadingBlog(false));
-  }, [blogId, adminId]);
+  }, [blogId, adminId, attempt]);
 
   const written = useMemo(() => ({ title, slug, category, otherCategory, tags, cover, content, aiUsed }), [title, slug, category, otherCategory, tags, cover, content, aiUsed]);
   const guard = useDraftGuard({
@@ -184,6 +187,7 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
   };
 
   if (loadingBlog) return <EditorSkeleton />;
+  if (loadError) return <PageLoadError what="this blog" onRetry={() => { setLoadError(false); setLoadingBlog(true); setAttempt((n) => n + 1); }} />;
 
   return (
     <>
@@ -200,8 +204,9 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
             </Dialog.Description>
             <div className="mt-5 flex justify-end gap-2">
               <Dialog.Close asChild><Button variant="outline" size="sm">Cancel</Button></Dialog.Close>
-              <Button variant="destructive" size="sm" disabled={discarding} onClick={handleDiscard} className="gap-1.5">
-                {discarding ? <Loader2 className="size-3.5 animate-spin" /> : <FileMinus className="size-3.5" />}Discard
+              <Button variant="destructive" size="sm" onClick={handleDiscard} className="gap-1.5" busy={discarding} busyLabel="Discarding…">
+                <FileMinus className="size-3.5" />
+                Discard
               </Button>
             </div>
           </Dialog.Content>
@@ -301,12 +306,13 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
           {/* Actions */}
           <div className="flex flex-wrap gap-3 pt-2 border-t border-border">
             {!isLive && (
-              <Button variant="outline" size="sm" className="gap-1.5" disabled={saving || isArchived} onClick={handleSaveDraft}>
-                {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}Save as Draft
+              <Button variant="outline" size="sm" className="gap-1.5" disabled={saving || isArchived} onClick={handleSaveDraft} busy={saving} busyLabel="Saving…">
+                <Save className="size-3.5" />
+                Save as Draft
               </Button>
             )}
-            <Button size="sm" className="gap-1.5" disabled={publishing || isArchived} onClick={handlePublish}>
-              {publishing ? <Loader2 className="size-3.5 animate-spin" /> : <Globe className="size-3.5" />}
+            <Button size="sm" className="gap-1.5" disabled={publishing || isArchived} onClick={handlePublish} busy={publishing} busyLabel="Publishing…">
+              <Globe className="size-3.5" />
               {isLive ? "Update live blog" : "Publish"}
             </Button>
             <Button variant="ghost" size="sm" className="gap-1.5 text-destructive hover:text-destructive" disabled={isArchived} onClick={() => setDiscardOpen(true)}>
@@ -321,7 +327,8 @@ function EditBlogEditor({ blogId, adminId }: { blogId: string; adminId: string }
 
 function EditorSkeleton() {
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10 space-y-5">
+    <div className="mx-auto max-w-3xl px-6 py-10 space-y-5" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-8 w-56" />
       <Skeleton className="h-9 w-full" />
       <Skeleton className="h-9 w-full" />

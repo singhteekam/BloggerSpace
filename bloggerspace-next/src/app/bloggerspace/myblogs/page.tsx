@@ -3,7 +3,8 @@
 import Link from "@/components/ui/link";
 import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye, Pencil, Trash2, Loader2, Search, X, Gem } from "lucide-react";
+import { Eye, Pencil, Trash2, Search, X, Gem } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import * as Dialog from "@radix-ui/react-dialog";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -18,6 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/utils/html";
+import { BlogRowsSkeleton } from "@/components/blog/blog-skeletons";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 
 const STATUS_BADGE: Record<string, { label: string; variant: "default" | "secondary" | "outline" }> = {
   DRAFT:            { label: "Draft",           variant: "outline" },
@@ -110,13 +113,14 @@ function BlogTab({
 
   // Server-side search + "load more": filters across ALL the author's blogs of
   // this status (not just the loaded page), then loads pages on demand.
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+  const query = useInfiniteQuery({
     queryKey: ["myblogs", tabKey, userId, q],
     queryFn: ({ pageParam }) => fetcher(userId, { page: pageParam, search: q }).then((r) => r.data),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page < last.pages ? last.page + 1 : undefined),
     enabled: activeTab === tabKey,
   });
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = query;
 
   const blogs = data?.pages.flatMap((p) => p.blogs) ?? [];
   const total = data?.pages[0]?.total ?? 0;
@@ -134,13 +138,9 @@ function BlogTab({
     },
   });
 
-  if (isLoading) {
-    return (
-      <div className="space-y-3 pt-4">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
-      </div>
-    );
-  }
+  if (loadFailed(query)) return <LoadError query={query} what="your blogs" className="mt-4" />;
+  // A new search keeps the box; only the list below waits.
+  if (isLoading && !q) return <div className="pt-4"><BlogRowsSkeleton cover="w-20 sm:w-32" /></div>;
 
   const showSearch = blogs.length > 0 || q.length > 0;
 
@@ -237,10 +237,9 @@ function BlogTab({
                 variant="outline"
                 size="sm"
                 className="gap-1.5"
-                disabled={isFetchingNextPage}
+               
                 onClick={() => fetchNextPage()}
-              >
-                {isFetchingNextPage && <Loader2 className="size-3.5 animate-spin" />}
+ busy={isFetchingNextPage} busyLabel="Loading…">
                 Load more ({(total - blogs.length).toLocaleString()} more)
               </Button>
             )}
@@ -263,7 +262,7 @@ function DiscardConfirmButton({
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={isPending}>
-          {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+          {isPending ? <Spinner className="size-3.5" /> : <Trash2 className="size-3.5" />}
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -279,11 +278,11 @@ function DiscardConfirmButton({
             </Dialog.Close>
             <Button
               variant="destructive" size="sm"
-              disabled={isPending}
+             
               onClick={() => { onConfirm(); setOpen(false); }}
               className="gap-1.5"
-            >
-              {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+ busy={isPending} busyLabel="Discarding…">
+              <Trash2 className="size-3.5" />
               Discard
             </Button>
           </div>
@@ -295,7 +294,8 @@ function DiscardConfirmButton({
 
 function PageSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="mb-8 h-9 w-36" />
       <Skeleton className="mb-4 h-10 w-96 rounded-full" />
       <Skeleton className="mb-4 h-10 w-full rounded-lg" />

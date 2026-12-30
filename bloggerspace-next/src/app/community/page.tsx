@@ -3,12 +3,13 @@
 import { useEffect, useRef } from "react";
 import Link from "@/components/ui/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/contexts/auth-context";
 import { communityApi } from "@/lib/api/community";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
+import { Spinner } from "@/components/ui/spinner";
 import { formatDate } from "@/lib/utils/html";
 import type { CommunityPost } from "@/lib/api/community";
 
@@ -17,6 +18,8 @@ export default function CommunityPage() {
 
   const {
     data,
+    fetchStatus,
+    isFetchNextPageError,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -41,12 +44,12 @@ export default function CommunityPage() {
     const el = sentinelRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting && hasNextPage && !isFetchingNextPage) fetchNextPage(); },
+      ([entry]) => { if (entry.isIntersecting && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) fetchNextPage(); },
       { rootMargin: "200px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
@@ -63,20 +66,14 @@ export default function CommunityPage() {
         }
       />
 
-      {isLoading ? (
-        <div className="space-y-4">
+      {loadFailed({ data, isError, fetchStatus }) ? (
+        <LoadError query={{ data, isError, fetchStatus, refetch }} what="the discussions" />
+      ) : isLoading ? (
+        <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading">
           {[0, 1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-20 rounded-lg" />
           ))}
         </div>
-      ) : isError && posts.length === 0 ? (
-        <EmptyState
-          art="plugs"
-          tint="sun"
-          title="Discussions could not load"
-          text="Check your connection and try again."
-          action={<Button variant="outline" onClick={() => refetch()}>Try again</Button>}
-        />
       ) : posts.length === 0 ? (
         <EmptyState art="notes" tint="plum" title="No discussions yet" text="Be the first to start a conversation." />
       ) : (
@@ -88,7 +85,12 @@ export default function CommunityPage() {
           {/* Sentinel */}
           <div ref={sentinelRef} className="mt-6 flex h-10 items-center justify-center">
             {isFetchingNextPage ? (
-              <Loader2 className="size-4 animate-spin text-muted-foreground" />
+              <Spinner className="text-primary" />
+            ) : isFetchNextPageError ? (
+              <p role="alert" className="flex items-center gap-3 text-sm text-muted-foreground">
+              More discussions could not be loaded.
+              <Button size="sm" variant="outline" onClick={() => void fetchNextPage()}>Retry</Button>
+              </p>
             ) : !hasNextPage ? (
               <p className="text-xs text-muted-foreground">
                 {total} discussion{total !== 1 ? "s" : ""} total

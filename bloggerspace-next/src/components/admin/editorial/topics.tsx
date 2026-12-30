@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { CircleAlert, ImagePlus, Lightbulb, Loader2, NotebookPen, Pencil, Search, Sparkles, Star, X } from "lucide-react";
+import { CircleAlert, ImagePlus, Lightbulb, NotebookPen, Pencil, Search, Sparkles, Star, X } from "lucide-react";
 import { Empty, ErrorBox, num, Panel } from "@/components/admin/kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils/cn";
 import { Chips, Pager, SureButton, TabLink, useAction, useStudioNav } from "./context";
 import { Check, Choice } from "./options";
 import type { PanelProps } from "./studio";
+import { keepWhilePaging } from "@/lib/utils/keep-while-paging";
 
 type Mode = "OWN" | "NOTES" | "SEARCH";
 const GROUPS: [TopicGroup, string, string][] = [
@@ -38,7 +39,7 @@ export function Topics({ query, live, state }: PanelProps) {
   const [edit, setEdit] = useState<Topic | null>(null);
   const [write, setWrite] = useState<Topic | null>(null);
   const busy = live.batches.some((b) => b.kind === "TOPICS") || live.run !== null;
-  const { data, error, refetch, isPlaceholderData } = useQuery({ queryKey: ["editorial", "topics", group, page], queryFn: ({ signal }) => editorialApi.topics({ group, page }, signal), placeholderData: keepPreviousData, staleTime: 15_000, refetchInterval: (q) => (busy && q.state.data?.counts.working ? 60_000 : false) });
+  const { data, error, refetch, isPlaceholderData } = useQuery({ queryKey: ["editorial", "topics", group, page], queryFn: ({ signal }) => editorialApi.topics({ group, page }, signal), placeholderData: keepWhilePaging(["editorial", "topics", group, page], 3), staleTime: 15_000, refetchInterval: (q) => (busy && q.state.data?.counts.working ? 60_000 : false) });
   const cancel = useAction((id: string) => editorialApi.updateJob(id, { action: "cancel" }));
   const search = data?.searches[0];
 
@@ -54,7 +55,7 @@ export function Topics({ query, live, state }: PanelProps) {
         </Panel>
       )}
       <Chips label="Topics" value={group} onChange={(g) => to(g)} options={GROUPS.map(([g, l]) => [g, l, data?.counts[g]] as const)} />
-      {error && !data ? <ErrorBox message={apiMessage(error)} retry={() => refetch()} /> : !data ? <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-44 w-full" />)}</div>
+      {error && !data ? <ErrorBox message={apiMessage(error)} retry={() => refetch()} /> : !data ? <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading">{[0, 1].map((i) => <Skeleton key={i} className="h-44 w-full" />)}</div>
         : !data.ideas.length ? <Empty>{GROUPS.find(([g]) => g === group)![2]}</Empty> : (
           <div className={cn("grid items-start gap-3 transition-opacity lg:grid-cols-2", isPlaceholderData && "opacity-60")}>
             {data.ideas.map((t) => <TopicCard key={t._id} topic={t} others={data.ideas.filter((x) => x._id !== t._id && !["DISMISSED", "MERGED", "DRAFTED", "QUEUED", "WORKING"].includes(x.state))} onEdit={() => setEdit(t)} onWrite={() => setWrite(t)} />)}
@@ -171,7 +172,7 @@ function TopicForm({ mode, topic, state, onClose, onDone }: { mode: Mode; topic:
               </fieldset>
             </>
           )}
-          <DialogFooter><Button type="button" variant="ghost" disabled={save.isPending} onClick={onClose}>Cancel</Button><Button disabled={!ready || save.isPending}>{save.isPending && <Loader2 className="animate-spin" />} {topic ? "Save" : action}</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="ghost" disabled={save.isPending} onClick={onClose}>Cancel</Button><Button disabled={!ready || save.isPending} busy={save.isPending} busyLabel="Saving…">{topic ? "Save" : action}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -191,7 +192,7 @@ function WriteDialog({ topic: t, state, onClose, onDone }: { topic: Topic; state
         {!usable.length ? <p className="text-sm">Claude is not connected yet. <TabLink to="connections" onClick={onClose} className="font-medium text-primary underline underline-offset-2">Open Connections</TabLink></p> : <Choice label="Model" value={preset} onChange={(v) => setPreset(v as PresetId)} options={usable.map((p) => [p.id, `${p.label}: ${p.model}, ${p.effort}`])} />}
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground"><li>One blog, in one cloud run of your Claude plan.</li><li>Nobody but you sees it. There is no public page before you approve and publish it.</li><li>{t.brief.notes || t.answers ? "Personal parts come only from your notes and answers." : "Without notes from you it is written as an outside author, without personal experience."}</li></ul>
         {overlap && <div className="space-y-2 rounded-lg bg-warning/10 p-3 text-sm"><p>{overlap}</p><Check label="I want a second blog on this" checked={same} onChange={setSame} /></div>}
-        <DialogFooter><Button variant="ghost" disabled={write.isPending} onClick={onClose}>Not yet</Button><Button disabled={!usable.length || write.isPending || (Boolean(overlap) && !same)} onClick={() => write.mutate(undefined)}>{write.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />} Create draft</Button></DialogFooter>
+        <DialogFooter><Button variant="ghost" disabled={write.isPending} onClick={onClose}>Not yet</Button><Button disabled={!usable.length || write.isPending || (Boolean(overlap) && !same)} onClick={() => write.mutate(undefined)} busy={write.isPending} busyLabel="Creating…"><Sparkles /> Create draft</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

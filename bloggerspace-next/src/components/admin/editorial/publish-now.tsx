@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Lock, RotateCcw, Send } from "lucide-react";
+import { ArrowLeft, Lock, RotateCcw, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, ErrorBox, Meter, Panel } from "@/components/admin/kit";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export function PublishNow({ ids, locked, onClose }: { ids: string[]; locked: bo
           <ul className="divide-y divide-border">{list.map((c) => <li key={c.blog} className="py-2.5 text-sm first:pt-0"><p className="break-words font-medium">{c.title}</p><p className="break-words text-xs text-muted-foreground">{c.author}, /blogs/{c.slug}</p></li>)}</ul>
           <form className="mt-3 grid gap-3 border-t border-border pt-4 sm:flex sm:items-end" onSubmit={(e) => { e.preventDefault(); check.mutate(); }}>
             <label className="block flex-1 space-y-1.5 text-sm font-medium sm:max-w-80">Reason, kept in the history<Input value={reason} onChange={(e) => setReason(e.target.value)} className="h-11 rounded-lg" placeholder="For example: January, part 1" /></label>
-            <Button disabled={reason.trim().length < 3 || check.isPending}>{check.isPending && <Loader2 className="animate-spin" />} Check before publishing</Button>
+            <Button disabled={reason.trim().length < 3 || check.isPending} busy={check.isPending} busyLabel="Checking…">Check before publishing</Button>
           </form>
         </Panel>
       )}
@@ -65,7 +65,7 @@ function Confirm({ preview: p, locked, back, done }: { preview: PublishPreview; 
       {apply.isPending && <Meter value={progress} max={p.ready} label="Published" />}
       <form className="grid gap-3 sm:flex sm:items-end" onSubmit={(e) => { e.preventDefault(); apply.mutate(); }}>
         {p.ready > 0 && !locked && <label className="block space-y-1.5 text-sm font-medium">Type {p.ready} to make {p.ready === 1 ? "this blog" : "these blogs"} public<Input inputMode="numeric" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className="h-11 rounded-lg sm:w-40" /></label>}
-        {p.ready > 0 && !locked && <Button disabled={typed !== String(p.ready) || apply.isPending}>{apply.isPending ? <Loader2 className="animate-spin" /> : <Send />} Publish {p.ready}</Button>}
+        {p.ready > 0 && !locked && <Button disabled={typed !== String(p.ready) || apply.isPending} busy={apply.isPending} busyLabel="Publishing…"><Send /> Publish {p.ready}</Button>}
         <Button type="button" variant="ghost" disabled={apply.isPending} onClick={back}>Back</Button>
       </form>
     </div>

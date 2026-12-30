@@ -150,7 +150,7 @@ function Picker({ blog, content, change, busy, setBusy, close }: Props & { busy:
     {error && <p role="alert" className="px-4 pb-2 text-sm text-destructive">{error}</p>}
     <div className="relative z-10 flex shrink-0 justify-end bg-card gap-2 border-t border-border p-3 sm:px-6">
       <Button type="button" disabled={busy} variant="ghost" onClick={close}>Cancel</Button>
-      <Button type="button" disabled={busy || (mode === "Upload" && !file && !isCoverPhoto(choice)) || (mode === "Blog images" && !photos.includes(choice))} onClick={apply}>{busy ? "Saving…" : local ? "Upload and use" : "Use cover"}</Button>
+      <Button type="button" disabled={(mode === "Upload" && !file && !isCoverPhoto(choice)) || (mode === "Blog images" && !photos.includes(choice))} busy={busy} busyLabel={local ? "Uploading…" : "Saving…"} onClick={apply}>{local ? "Upload and use" : "Use cover"}</Button>
     </div>
   </DialogContent>;
 }

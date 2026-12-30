@@ -6,7 +6,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  Gift, Loader2, AlertCircle, CheckCircle2, XCircle, Clock, Mail,
+  Gift, AlertCircle, CheckCircle2, XCircle, Clock, Mail,
   IndianRupee, AlertTriangle, ExternalLink, User as UserIcon,
 } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
@@ -15,6 +15,7 @@ import { REDEMPTION_METHOD_LABELS } from "@/lib/api/user";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/utils/html";
 import Link from "@/components/ui/link";
@@ -82,14 +83,16 @@ function RedemptionsList({ adminId }: { adminId: string }) {
 
 function RequestList({ adminId, status }: { adminId: string; status: StatusFilter }) {
   const [page, setPage] = useState(1);
-  const { data, isLoading } = useQuery({
+  const query = useQuery({
     queryKey: ["admin-redemptions", adminId, status, page],
     queryFn: () => adminApi.listRedemptions(adminId, page, status).then((r) => r.data),
   });
+  const { data, isLoading } = query;
 
+  if (loadFailed(query)) return <LoadError query={query} what="the requests" />;
   if (isLoading) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading">
         {[0, 1, 2].map((i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
       </div>
     );
@@ -292,8 +295,8 @@ function FulfillButton({
             <Dialog.Close asChild>
               <Button variant="outline" size="sm" disabled={mutation.isPending}>Cancel</Button>
             </Dialog.Close>
-            <Button size="sm" className="gap-1.5" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-              {mutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
+            <Button size="sm" className="gap-1.5" onClick={() => mutation.mutate()} busy={mutation.isPending} busyLabel="Confirming…">
+              <CheckCircle2 className="size-3.5" />
               Confirm — {amount} gems sent
             </Button>
           </div>
@@ -363,8 +366,8 @@ function RejectButton({ adminId, requestId }: { adminId: string; requestId: stri
               className="gap-1.5"
               disabled={mutation.isPending || tooShort}
               onClick={() => mutation.mutate()}
-            >
-              {mutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <XCircle className="size-3.5" />}
+ busy={mutation.isPending} busyLabel="Rejecting…">
+              <XCircle className="size-3.5" />
               Reject &amp; refund
             </Button>
           </div>
@@ -376,7 +379,8 @@ function RejectButton({ adminId, requestId }: { adminId: string; requestId: stri
 
 function PageSkeleton() {
   return (
-    <main className="mx-auto max-w-5xl px-6 py-12 space-y-6">
+    <main className="mx-auto max-w-5xl px-6 py-12 space-y-6" aria-busy="true">
+      <span role="status" className="sr-only">Loading</span>
       <Skeleton className="h-10 w-72" />
       {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
     </main>

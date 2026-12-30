@@ -6,6 +6,7 @@ import { BookOpen, Clock, ChevronRight } from "lucide-react";
 import { userApi } from "@/lib/api/user";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, loadFailed } from "@/components/ui/load-error";
 
 const IST = "Asia/Kolkata";
 function fmt(ts: string) {
@@ -29,12 +30,13 @@ function HistoryRow({ href, children }: { href?: string; children: React.ReactNo
 }
 
 export function ReadingHistorySection({ enabled }: { enabled: boolean }) {
-  const { data, isLoading } = useQuery({
+  const query = useQuery({
     queryKey: ["reading-history"],
     queryFn: () => userApi.getReadingHistory().then((r) => r.data.history),
     enabled,
     staleTime: 60 * 1000,
   });
+  const { data, isLoading } = query;
 
   const history = data ?? [];
 
@@ -50,8 +52,10 @@ export function ReadingHistorySection({ enabled }: { enabled: boolean }) {
         )}
       </div>
 
-      {isLoading ? (
-        <div className="space-y-2 p-4">
+      {loadFailed(query) ? (
+        <LoadError query={query} what="your reading history" className="m-3" />
+      ) : isLoading ? (
+        <div className="space-y-2 p-4" role="status" aria-busy="true" aria-label="Loading">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 rounded-lg" />)}
         </div>
       ) : history.length === 0 ? (
