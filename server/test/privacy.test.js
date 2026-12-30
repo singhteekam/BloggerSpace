@@ -148,3 +148,43 @@ test("suggestions include only public blog metadata and search stays literal acr
   assert.deepEqual(await find(".*"), []);
   assert.deepEqual(await find("hidden"), ["numbers"]);
 });
+
+test("userinfo rejects invalid sessions with 401 before a database lookup", async (t) => {
+  const jwt = require("jsonwebtoken");
+  const lookup = t.mock.method(models.User, "findById");
+  const claims = { userId: String(s.author._id) };
+  const issue = (opts) => "Bearer " + jwt.sign(claims, process.env.CURRENT_JWT_SECRET, opts);
+  for (const auth of [
+    undefined, "Bearer bad-token", "Basic not-a-session",
+    issue({ expiresIn: -1 }), issue({ notBefore: 3600 }),
+    "Bearer " + jwt.sign(claims, "unrelated-test-key"),
+    "Bearer " + jwt.sign({ userId: "invalid" }, process.env.CURRENT_JWT_SECRET),
+  ]) {
+    const result = await api.call("GET", "/api/users/userinfo", { auth });
+    assert.equal(result.status, 401);
+    assert.deepEqual(result.json, { error: "Authentication required. Please login!" });
+  }
+  assert.equal(lookup.mock.callCount(), 0);
+});
+
+test("userinfo keeps valid sessions working and leaves server failures distinguishable", async (t) => {
+  const jwt = require("jsonwebtoken");
+  const auth = tokenFor(s.author, "user");
+  const oldClaim = "Bearer " + jwt.sign({ currentuserId: String(s.author._id) }, process.env.CURRENT_JWT_SECRET);
+  const info = (token) => api.call("GET", "/api/users/userinfo", { auth: token });
+  for (const token of [auth, oldClaim]) {
+    const result = await info(token);
+    assert.equal(result.status, 200);
+    assert.equal(result.json._id, String(s.author._id));
+    assert.ok(!result.text.includes(SECRET.hash));
+  }
+  const secret = process.env.CURRENT_JWT_SECRET;
+  try {
+    delete process.env.CURRENT_JWT_SECRET;
+    assert.equal((await info(auth)).status, 500);
+  } finally { process.env.CURRENT_JWT_SECRET = secret; }
+  t.mock.method(models.User, "findById", async () => { throw new Error("synthetic data service outage"); });
+  const result = await info(auth);
+  assert.equal(result.status, 500);
+  assert.deepEqual(result.json, { error: "Internal server error" });
+});

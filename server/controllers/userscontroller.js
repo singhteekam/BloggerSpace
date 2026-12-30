@@ -824,52 +824,28 @@ exports.uploadProfilePicture2 = async (req, res) => {
 
 // User Info
 exports.loggedInUserInfo = async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const unauthorised = () => res.status(401).json({ error: "Authentication required. Please login!" });
+  const token = /^Bearer +([^\s]+)$/i.exec(req.headers.authorization || "")?.[1];
+  if (!token) return unauthorised();
+
   try {
-    // Get the token from the Authorization header (Bearer <token>)
-    const token = req.headers.authorization?.split(" ")[1];
-
-    if (!token) {
-      return res
-        .status(401)
-        .json({ error: "Authentication required. Please login!" });
+    const secret = process.env.CURRENT_JWT_SECRET;
+    if (!secret) throw new Error("Session verification is not configured");
+    let decoded;
+    try {
+      decoded = jwt.verify(token, secret);
+    } catch (error) {
+      // Expired and not-yet-valid tokens are also JsonWebTokenError instances.
+      if (error instanceof jwt.JsonWebTokenError) return unauthorised();
+      throw error;
     }
+    const userId = decoded?.userId || decoded?.currentuserId;
+    if (typeof userId !== "string" || !mongoose.isObjectIdOrHexString(userId)) return unauthorised();
 
-    // Verify and decode the JWT token
-    const decoded = jwt.verify(token, process.env.CURRENT_JWT_SECRET);
-    const userId = decoded.userId || decoded.currentuserId;
-
-    // Fetch the user information from the database
     const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
 
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
-    }
-
-    // Get the user ID from the session or token (depending on your authentication setup)
-    // const userId = req.session.userId; // Assuming you're using sessions
-    // const token = req.session.token; // Assuming you're using sessions
-
-    // console.log("LoggedIn fn User: ", req.session.user);
-    // console.log("LoggedIn fn Userid: ", req.session.userId);
-    // console.log("LoggedIn fn token: ", req.session.token);
-    // console.log("LoggedIn fn email: ", req.session.email);
-    // // console.log("LoggedIn fn userr: ", req.user);
-
-    // console.log("Tokn: " + req.session.token);
-    // console.log("userId: " + req.session.userId);
-    // logger.info("logged in User info: " + req.session.userId);
-
-    // if (!userId && !token) {
-    //   logger.error("You are not logged in. Please login!!!!");
-    //   return res.status(404).json({ error: "Please login!!!!" });
-    // }
-
-    // Fetch the user information from the database
-    // const user = await User.findById({
-    //   _id: new mongoose.Types.ObjectId(userId),
-    // });
-
-    // Return the user information as the response
     const userDetails = {
       _id: user._id,
       fullName: user.fullName,
@@ -896,12 +872,9 @@ exports.loggedInUserInfo = async (req, res) => {
       followersCount: user.followers?.length ?? 0,
       followingCount: user.following?.length ?? 0,
     };
-    // console.log("LoggedIn user details fetched");
-    logger.debug("LoggedIn user details fetched. Name: " + user.fullName);
     res.json(userDetails);
   } catch (error) {
-    // console.error("Error fetching user information:", error);
-    logger.error("Error fetching user information: " + error);
+    logger.error("Error fetching user information: " + error.name);
     res.status(500).json({ error: "Internal server error" });
   }
 };
