@@ -136,7 +136,7 @@ export default async function BlogDetailPage({ params }: Props) {
               <BackToBlogs />
               {blog.category && <Link href={`/blogs?category=${encodeURIComponent(blog.category)}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline">{blog.category}</Link>}
             </div>
-            <h1 className="mt-1 wrap-anywhere text-pretty font-serif text-[2rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.75rem] lg:text-[3rem]">{blog.title}</h1>
+            <h1 className="mt-1 wrap-anywhere text-pretty font-serif text-[1.875rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.5rem] lg:text-[2.75rem]">{blog.title}</h1>
 
             <div className="mt-5 flex items-center gap-3">
               <UserAvatar src={authorProfile?.profilePicture} name={authorName} size="md" />
@@ -161,7 +161,7 @@ export default async function BlogDetailPage({ params }: Props) {
                 <Outline headings={body.headings} className="max-h-80 overflow-y-auto border-t border-border px-4 py-2" />
               </details>
             )}
-            <div id="blog-body" className="blog-prose" dangerouslySetInnerHTML={{ __html: body.html }} />
+            <div id="blog-body" className="blog-prose text-[1.125rem] sm:text-[1.1875rem]" dangerouslySetInnerHTML={{ __html: body.html }} />
             <CodeCopy />
             <ReaderTools target="blog-body" blog={blog.slug} />
             <AiDisclosure origin={blog.contentOrigin} />
@@ -215,7 +215,7 @@ export default async function BlogDetailPage({ params }: Props) {
         <div className="mx-auto max-w-6xl px-4 pb-4 pt-9 sm:px-6 sm:pt-12">
           {more.length > 0 && (
             <section aria-labelledby="related">
-              <h2 id="related" className="font-serif text-[1.625rem] font-semibold leading-tight tracking-[-0.015em] sm:text-[1.875rem]">{UI.related}</h2>
+              <h2 id="related" className="font-serif text-2xl font-semibold leading-tight tracking-[-0.015em] sm:text-[1.75rem]">{UI.related}</h2>
               <div className="mt-5 grid gap-x-7 gap-y-5 sm:grid-cols-3 sm:gap-y-10">
                 {more.map((b) => <BlogCard key={String(b._id)} blog={summarise(b)} heading="h3" compact />)}
               </div>

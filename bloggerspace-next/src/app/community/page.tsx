@@ -116,7 +116,7 @@ function PostRow({ post }: { post: CommunityPost }) {
     >
       <div className="min-w-0">
         {post.communityPostCategory && <p className="text-[0.8125rem] font-semibold leading-5 text-primary">{post.communityPostCategory}</p>}
-        <h2 className="mt-0.5 text-pretty font-serif text-xl font-semibold leading-snug tracking-[-0.012em] decoration-primary/60 decoration-[0.07em] underline-offset-[0.16em] group-hover:underline">
+        <h2 className="mt-0.5 text-pretty font-serif text-[1.1875rem] font-semibold leading-snug tracking-[-0.012em] decoration-primary/60 decoration-[0.07em] underline-offset-[0.16em] group-hover:underline">
           {post.communityPostTopic}
         </h2>
         <p className="mt-1.5 text-[0.8125rem] leading-5 text-muted-foreground"><span className="font-medium text-foreground">{authorName}</span>{date && ` · ${date}`}</p>

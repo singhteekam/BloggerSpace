@@ -10,10 +10,11 @@ type Props = {
   options: string[];
   selected: string[];
   change: (next: string[]) => void;
+  apply: () => void;
 };
 
 /** The enclosing search form submits both sets together, including multi-select. */
-export function CategoryFilter({ kind, options, selected, change }: Props) {
+export function CategoryFilter({ kind, options, selected, change, apply }: Props) {
   if (!options.length && !selected.length) return null;
   const Icon = kind === "categories" ? LayoutGrid : Tag;
   const prefix = kind === "tags" ? "#" : "";
@@ -56,8 +57,8 @@ export function CategoryFilter({ kind, options, selected, change }: Props) {
             );
           })}
         </div>
-        <PopoverClose className="mt-1 min-h-10 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-          Done
+        <PopoverClose type="button" onClick={apply} className="mt-1 min-h-10 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+          Apply filters
         </PopoverClose>
       </PopoverContent>
     </Popover>

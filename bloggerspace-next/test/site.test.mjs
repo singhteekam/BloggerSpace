@@ -161,6 +161,31 @@ test("one search on each page, including paginated and filtered listings", async
   }
 });
 
+test("a category query uses one listing request and keeps pagination and title search", async () => {
+  const original = stub.state.articles;
+  const topics = Array.from({ length: 9 }, (_, n) => ({
+    ...original[0], category: "React.js", title: `State example ${n}`,
+    blogId: 20 + n, slug: `state-${n}`, _id: `topic-${n}`,
+  }));
+  stub.state.articles = [...original, ...topics];
+  try {
+    for (const q of ["React.js", "reactjs", "REACT", "React+JS"]) {
+      const start = stub.state.hits.length;
+      const page = await html("/blogs?q=" + q);
+      assert.match(page, /Showing the React\.js category/);
+      assert.equal((page.match(/href="\/blogs\/state-\d+"/g) ?? []).length, 6);
+      assert.ok(page.includes(`href="/blogs?q=${q}&amp;page=2"`));
+      assert.equal(stub.state.hits.slice(start).filter((h) => h === "/api/blogs/fetchallblogs").length, 1);
+    }
+    const next = await html("/blogs?q=React.js&page=2");
+    assert.equal((next.match(/href="\/blogs\/state-\d+"/g) ?? []).length, 3);
+    assert.match(next, /href="\/blogs\/state-8"/);
+    assert.match(await html("/blogs?q=React.js&scope=title"), /No blogs found/);
+    assert.match(await html("/blogs?q=React.js&category=Testing"), /No blogs found/);
+    assert.match(await html("/blogs?q=State+example+5&category=React.js"), /href="\/blogs\/state-5"/);
+  } finally { stub.state.articles = original; }
+});
+
 test("title search treats punctuation as literal text", async () => {
   const original = stub.state.articles[0];
   stub.state.articles[0] = { ...original, title: "C++ (guide)" };

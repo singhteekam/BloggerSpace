@@ -9,7 +9,7 @@ import type { BlogSummary } from "@/lib/blogs/plain-summary";
 import { cn } from "@/lib/utils/cn";
 
 const wrap = "mx-auto max-w-6xl px-4 sm:px-6";
-const heading = "font-serif text-[1.625rem] font-semibold leading-tight tracking-[-0.015em] sm:text-[1.875rem]";
+const heading = "font-serif text-2xl font-semibold leading-tight tracking-[-0.015em] sm:text-[1.75rem]";
 const more = "inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline";
 
 /** One linked story, including the cover and the reading cue. */
@@ -29,10 +29,10 @@ export function FeaturedSection({ blogs }: { blogs: BlogSummary[] }) {
             </span>
             {first.category && <span className="border-l border-input pl-3 leading-4">{first.category}</span>}
           </p>
-          <h3 className="mt-3 wrap-anywhere text-balance font-serif text-[clamp(2rem,7.7vw,2.75rem)] font-semibold leading-[1.06] tracking-[-0.03em] md:text-[clamp(2.1rem,4.1vw,3.3rem)] lg:mt-5">
+          <h3 className="mt-3 wrap-anywhere text-balance font-serif text-[clamp(1.875rem,7.1vw,2.5rem)] font-semibold leading-[1.06] tracking-[-0.03em] md:text-[clamp(2rem,3.75vw,3rem)] lg:mt-5">
             <Link href={`/blogs/${first.slug}`} className={cn(cardLink, "after:rounded-2xl group-hover:no-underline")}>{first.title}</Link>
           </h3>
-          {first.intro && <p className="mt-3 max-w-[49ch] text-pretty leading-[1.55] text-muted-foreground lg:mt-4 lg:text-lg">{first.intro}</p>}
+          {first.intro && <p className="mt-3 max-w-[49ch] text-pretty leading-[1.55] text-muted-foreground lg:mt-4 lg:text-[1.0625rem]">{first.intro}</p>}
           <p className="mt-4 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             <span className="wrap-anywhere font-semibold text-foreground">{first.author}</span>
             {[first.date, readTime(first)].filter(Boolean).map((fact) => <span key={fact} className="whitespace-nowrap">· &nbsp;{fact}</span>)}
@@ -86,7 +86,7 @@ export function LatestSection({ blogs, popular }: { blogs: BlogSummary[]; popula
                 <li key={b.id} className={cn("group relative flex gap-4 py-4", i > 0 && "border-t border-border", i > 2 && "max-sm:hidden")}>
                   <span aria-hidden="true" className="w-10 shrink-0 font-serif text-[2rem] tabular-nums font-medium leading-[0.95] tracking-tight text-primary">{String(i + 1).padStart(2, "0")}</span>
                   <span className="min-w-0">
-                    <Link href={`/blogs/${b.slug}`} className={cn(cardLink, "block wrap-anywhere text-pretty font-serif text-[1.125rem] font-semibold leading-[1.28]")}>{b.title}</Link>
+                    <Link href={`/blogs/${b.slug}`} className={cn(cardLink, "block wrap-anywhere text-pretty font-serif text-[1.0625rem] font-semibold leading-[1.28]")}>{b.title}</Link>
                     <span className="mt-1.5 block text-[0.8125rem] text-muted-foreground">{b.views.toLocaleString("en-IN")} views{readTime(b) && ` · ${readTime(b)}`}</span>
                   </span>
                 </li>
@@ -111,7 +111,7 @@ export function PicksSection({ picks }: { picks: BlogSummary[] }) {
           return (
             <li key={b.id} className={cn("cover group flex min-w-0 aspect-[3/4] w-[62vw] max-w-60 shrink-0 snap-start flex-col justify-between rounded-lg sm:w-auto sm:max-w-none sm:max-lg:aspect-auto", `tint-${tint}`)}>
               <div className="p-4 pb-0 lg:p-5 lg:pb-0">
-                <Link href={`/blogs/${b.slug}`} className={cn(cardLink, "wrap-anywhere text-pretty font-serif text-[1.25rem] font-semibold leading-[1.16] tracking-[-0.012em] decoration-current lg:text-[1.4375rem]")}>{b.title}</Link>
+                <Link href={`/blogs/${b.slug}`} className={cn(cardLink, "wrap-anywhere text-pretty font-serif text-[1.1875rem] font-semibold leading-[1.16] tracking-[-0.012em] decoration-current lg:text-[1.3125rem]")}>{b.title}</Link>
               </div>
               <Art art={art} tint={tint} className="mt-3 aspect-[5/4]" />
             </li>

@@ -20,7 +20,7 @@ import {
 // query/tag/category combination. SSR is cheaper and gives always-fresh results.
 export const dynamic = "force-dynamic";
 
-type Search = { page?: string; category?: string; tag?: string; q?: string };
+type Search = { page?: string; category?: string; tag?: string; q?: string; scope?: string };
 type Props = { searchParams: Promise<Search> };
 
 /** "abc", "0", "1.5" → null: those addresses are not pages of this listing. */
@@ -31,13 +31,28 @@ function parsePage(value: string | undefined): number | null {
 
 const splitList = (value?: string) => (value ? value.split(",").filter(Boolean) : []);
 
+// Resolve only whole category names from the public catalogue. Never strip
+// punctuation from free text (C, C++ and C# are different searches).
+function findCategory(query: string, categories: string[]) {
+  const key = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
+  const term = key(query);
+  return categories.find((name) => key(name) === term) ??
+    categories.find((name) => {
+      const category = key(name);
+      if (!category.endsWith(".js")) return false;
+      const base = category.slice(0, -3);
+      return term === base + "js" || term === base + " js" || term === base;
+    });
+}
+
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const { page: pageStr, category, tag, q } = await searchParams;
+  const { page: pageStr, category, tag, q, scope } = await searchParams;
   const page = parsePage(pageStr) ?? 1;
   const isFiltered = Boolean(q?.trim() || category || tag);
 
   const params = new URLSearchParams({
     ...(q && { q }),
+    ...(q && scope === "title" && { scope }),
     ...(category && { category }),
     ...(tag && { tag }),
     ...(page > 1 && { page: String(page) }),
@@ -58,7 +73,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function BlogsPage({ searchParams }: Props) {
-  const { page: pageStr, category, tag, q } = await searchParams;
+  const { page: pageStr, category, tag, q, scope } = await searchParams;
   const page = parsePage(pageStr);
   if (page === null) notFound();
 
@@ -66,17 +81,21 @@ export default async function BlogsPage({ searchParams }: Props) {
   const selectedTags = splitList(tag);
   const search = q?.trim();
 
-  // A failed listing request throws: an outage must not look like "no blogs".
-  const [categories, tags, { blogs, total, pages: totalPages }] = await Promise.all([
-    fetchDistinctCategories(),
+  // Reuse the category list needed by the form. Make just one paginated
+  // listing request, also when an exact topic has no literal title matches.
+  const categoryList = fetchDistinctCategories();
+  const topic = search && !selectedCategories.length && !selectedTags.length
+    ? categoryList.then((names) => findCategory(search, names))
+    : Promise.resolve(undefined);
+  const titleOnly = scope === "title";
+  const [categories, tags, match, { blogs, total, pages: totalPages }] = await Promise.all([
+    categoryList,
     fetchDistinctTags(),
+    topic,
     search || selectedTags.length || selectedCategories.length
-      ? fetchFilteredBlogs({
-          search,
-          tag: selectedTags.length ? selectedTags : undefined,
-          category: selectedCategories.length ? selectedCategories : undefined,
-          page,
-        })
+      ? topic.then((name) => fetchFilteredBlogs(name && !titleOnly
+          ? { category: name, page }
+          : { search, tag: selectedTags, category: selectedCategories, page }))
       : fetchBlogs(page),
   ]);
 
@@ -93,7 +112,7 @@ export default async function BlogsPage({ searchParams }: Props) {
   return (
     <main className="mx-auto max-w-6xl px-4 pb-14 pt-7 sm:px-6 sm:pt-11">
       <header className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
-        <h1 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">All Blogs</h1>
+        <h1 className="font-serif text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-[2.75rem]">All Blogs</h1>
         <p className="text-sm text-muted-foreground" role="status">
           {total} {filtered ? total === 1 ? "result" : "results" : total === 1 ? "blog" : "blogs"}
           {totalPages > 1 && <> · Page {page} of {totalPages}</>}
@@ -101,14 +120,27 @@ export default async function BlogsPage({ searchParams }: Props) {
       </header>
       <section id="categories" aria-label="Search and filters" className="mb-7 mt-5 scroll-mt-24 rounded-2xl bg-muted p-3 sm:mb-9 sm:p-4">
         <BlogSearch
-          key={JSON.stringify([page, category, tag, q])}
+          key={JSON.stringify([page, category, tag, q, scope])}
+          titleOnly={titleOnly}
+          topicSearch={Boolean(match && !titleOnly)}
           categories={categories}
           tags={tags}
           selectedCategories={selectedCategories}
           selectedTags={selectedTags}
           query={search ?? ""}
         />
-        {filtered && blogs.length > 0 && (
+        {match && search ? (
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-sm">
+            <span className="wrap-anywhere text-muted-foreground">
+              {titleOnly ? `Titles containing “${search}”` : `Showing the ${match} category`}
+            </span>
+            <Link href={`/blogs?${new URLSearchParams(titleOnly ? { q: search } : { q: search, scope: "title" })}`}
+              prefetch={false} className="font-semibold text-primary underline underline-offset-4">
+              {titleOnly ? `Browse ${match}` : "Search titles only"}
+            </Link>
+            <Link href="/blogs" className="ml-auto font-semibold text-primary underline underline-offset-4">Clear all</Link>
+          </div>
+        ) : filtered && blogs.length > 0 && (
           <div className="mt-3 flex items-start justify-between gap-3 px-1 text-sm">
             <span className="wrap-anywhere text-muted-foreground">
               {[search && `“${search}”`, ...selectedCategories, ...selectedTags.map((t) => "#" + t)].filter(Boolean).join(" · ")}
@@ -133,7 +165,7 @@ export default async function BlogsPage({ searchParams }: Props) {
                 page={page}
                 totalPages={totalPages}
                 basePath="/blogs"
-                preservedParams={new URLSearchParams({ ...(q && { q }), ...(category && { category }), ...(tag && { tag }) }).toString()}
+                preservedParams={new URLSearchParams({ ...(q && { q }), ...(q && titleOnly && { scope: "title" }), ...(category && { category }), ...(tag && { tag }) }).toString()}
               />
             </div>
           )}

@@ -95,7 +95,7 @@ export function createStub() {
       const p = paged(found);
       return send(200, { blogs: p.blogs, totalCount: p.total, currentPage: page, totalPages: p.pages });
     }
-    if (path === "/api/blogs/categories") return send(200, { categories: ["Testing"] });
+    if (path === "/api/blogs/categories") return send(200, { categories: ["Testing", "React.js"] });
     if (path === "/api/blogs/tags") return send(200, { tags: ["alpha"] });
     if (path === "/api/blogs/topviewedblogs") return send(200, live());
     if (path === "/api/blogs/sitemap")

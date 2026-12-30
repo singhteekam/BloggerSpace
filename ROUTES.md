@@ -63,7 +63,7 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | `/` | `app/page.tsx` | 🌐 | one `GET /api/blogs/allblogs?limit=50` for every section; `/recommended` for signed-in members only. Cover stories (one a day), featured blogs and editor's picks: `lib/constants/editors-picks.ts` |
 | `/gems` | `app/gems/page.tsx` | 🌐 | static content for members, noindex, no ads |
 | `/[slug]` | `app/[slug]/page.tsx` | 🌐 | Old article address: `308` to `/blogs/[slug]` if that article is public, else `404` |
-| `/blogs` | `app/blogs/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/tags`, `/searchblogs/:query` |
+| `/blogs` | `app/blogs/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/tags`, `/fetchallblogs`. A whole category name in `q` selects that category unless filters or `scope=title` override it. |
 | `/blogs/[slug]` | `app/blogs/[slug]/page.tsx` | 🌐 | `GET /api/blogs/:blogSlug`, `/:blogId/related`, comments + likes, `PATCH /api/blogs/updateblogviews` |
 | `/adminblogs` | `app/adminblogs/page.tsx` | 🌐 | `GET /api/blogs/adminpublished` |
 | `/community` | `app/community/page.tsx` | 🌐 | `GET /api/community/communityposts` |

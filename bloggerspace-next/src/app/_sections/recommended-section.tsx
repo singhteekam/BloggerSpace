@@ -26,7 +26,7 @@ export function RecommendedSection({ shown }: { shown: string[] }) {
 
   return (
     <section className="mx-auto max-w-6xl px-4 pt-11 sm:px-6 sm:pt-16">
-      <h2 className="font-serif text-[1.625rem] font-semibold leading-tight tracking-[-0.015em] sm:text-[1.875rem]">Recommended for you</h2>
+      <h2 className="font-serif text-2xl font-semibold leading-tight tracking-[-0.015em] sm:text-[1.75rem]">Recommended for you</h2>
       <p className="mt-1 text-sm text-muted-foreground">From the categories you read most.</p>
       <div className="mt-6 grid gap-x-7 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
         {blogs.map((blog) => <BlogCard key={String(blog._id)} blog={plainSummary(blog)} heading="h3" />)}
