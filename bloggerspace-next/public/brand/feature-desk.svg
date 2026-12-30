@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- An offset print, shared across the three cover stories. All lettering is geometry. -->
+  <defs>
+    <pattern id="lines" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path fill="none" stroke="#224640" opacity=".084" d="M30 0H0V30"/>
+    </pattern>
+    <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.5" fill="#103e40"/>
+    </pattern>
+    <path id="star" d="M0-21Q2-2 18 0Q2 2 0 21Q-2 2-18 0Q-2-2 0-21" />
+    <g id="sheet">
+      <path fill="url(#lines)" d="M0 0h640v440H0z"/>
+      <circle cx="426" cy="181" r="151" fill="#ffbb41"/>
+      <circle cx="173" cy="272" r="125" fill="#237b71"/>
+      <circle cx="163" cy="153" r="106" fill="url(#dots)" />
+      <path fill="url(#dots)" d="M391 249h183v129H391z"/>
+      <g fill="#0c3737">
+        <use href="#star" x="80" y="86"/><use href="#star" x="561" y="257"/>
+        <path d="M80 387v-26m-13 13h26M566 54v38m-19-19h38" stroke="#103e40" stroke-width="4" />
+      </g>
+      <use href="#star" x="542" y="121" fill="#fff6df"/>
+      <path d="M31 291q5-56 31-78M462 386q31-3 48-20" fill="none" stroke="#103e40" stroke-linecap="round" stroke-width="3"/>
+    </g>
+    <g id="window" stroke="#0d3536" stroke-width="4">
+      <rect x="136" y="110" width="376" height="240" rx="17" fill="#0d3536"/>
+      <rect x="124" y="97" width="376" height="240" rx="17" fill="#fffcf2"/>
+      <path d="M124 142h376M264 119h208" stroke-linecap="round"/>
+      <circle cx="151" cy="120" r="6" fill="#ed7454" stroke-width="2.5"/>
+      <circle cx="174" cy="120" r="6" fill="#ffbf42" stroke-width="2.5"/>
+      <circle cx="197" cy="120" r="6" fill="#65bda6" stroke-width="2.5"/>
+    </g>
+  </defs>
+  <symbol id="counter" viewBox="0 0 640 440">
+    <path fill="#c9e9df" d="M0 0h640v440H0z"/>
+    <use href="#sheet"/>
+    <g transform="rotate(-6 320 220)">
+      <use href="#window"/>
+      <rect fill="#143d3d" x="160" y="167" width="108" height="141" rx="13"/>
+      <rect fill="#143d3d" x="280" y="167" width="108" height="141" rx="13"/>
+      <g stroke="#fff6df" fill="none" stroke-width="16" stroke-linejoin="round">
+        <rect x="190" y="197" width="48" height="81" rx="24"/>
+        <path d="M312 216l25-19v86"/>
+      </g>
+      <path stroke="#0a2625" stroke-width="3" d="M160 237h108m12 0h108"/>
+      <circle cx="445" cy="205" r="31" stroke="#103737" stroke-width="4" fill="#ffb943"/>
+      <path d="M430 205h30m-15-15v30" stroke="#103737" stroke-width="6"/>
+      <circle cx="445" cy="279" r="31" stroke="#103737" stroke-width="4" fill="#c9e9df"/>
+      <path d="M430 279h30" stroke="#103737" stroke-width="6"/>
+    </g>
+    <g stroke="#0d3536" stroke-width="5" stroke-linejoin="round">
+      <path d="M450 214l102 70-49 6 29 58-33 15-26-61-35 32z" fill="#0d3536"/>
+      <path d="M444 206l102 70-49 6 29 58-33 15-26-61-35 32z" fill="#f77d58"/>
+    </g>
+    <path d="M445 167l-3-18m21 22 14-20m-3 37 24-7" stroke="#103737" stroke-width="4" stroke-linecap="round"/>
+    <g transform="translate(139 94) rotate(-14)">
+      <rect width="100" height="69" x="-46" y="-28" rx="16" fill="#0d3536"/>
+      <rect width="100" height="69" x="-51" y="-34" rx="16" fill="#f77d58" stroke="#0d3536" stroke-width="4"/>
+      <path d="M-19-11l-13 11 13 11M18-11 31 0 18 11M5-17-6 17" stroke="#0d3536" stroke-width="6" fill="none"/>
+    </g>
+  </symbol>
+  <symbol id="pagetree" viewBox="0 0 640 440">
+    <path fill="#fae4bd" d="M0 0h640v440H0z"/>
+    <use href="#sheet"/>
+    <g transform="rotate(-5 320 220)">
+      <use href="#window"/>
+      <g fill="#9fd9cf" stroke="#103737" stroke-width="4">
+        <path fill="none" d="M312 195v75m-118 0v-36h236v35"/>
+        <rect x="269" y="162" width="86" height="48" rx="6" fill="#ff805b"/>
+        <rect x="153" y="260" width="82" height="49" rx="6"/>
+        <rect x="271" y="260" width="82" height="49" rx="6"/>
+        <rect x="389" y="260" width="82" height="49" rx="6"/>
+        <path d="M286 186h51m-167 91h48m-48 14h29m88-14h48m-48 14h29m89-14h48m-48 14h29"/>
+      </g>
+    </g>
+    <g transform="rotate(36 474 136)" stroke="#103737">
+      <circle cx="476" cy="147" r="79" fill="#103737"/>
+      <circle cx="468" cy="142" r="79" fill="#ffeeb6" stroke-width="5"/>
+      <path d="M482 145h18a22 22 0 0 0 0-44h-23a22 22 0 0 0-22 22m0 16h-18a22 22 0 0 0 0 44h23a22 22 0 0 0 22-22m-39-19h51" fill="none" stroke-width="10" transform="rotate(-77 468 142)"/>
+    </g>
+  </symbol>
+  <symbol id="pipes" viewBox="0 0 640 440">
+    <path fill="#dcd8f0" d="M0 0h640v440H0z"/>
+    <use href="#sheet"/>
+    <g transform="rotate(-5 320 220)">
+      <use href="#window"/>
+      <rect x="149" y="162" width="324" height="150" rx="10" fill="#133b3b"/>
+      <g fill="none" stroke-width="10" stroke-linecap="round">
+        <path d="M177 190l13 12-13 12m32-11h65" stroke="#ffbf42" stroke-linejoin="round"/>
+        <path d="M178 243h102m16 0h58m-154 31h43" stroke="#98d7c2"/>
+        <path d="M265 274h70m19 0h32" stroke="#ff845e"/>
+      </g>
+    </g>
+    <g transform="rotate(10 460 197)" fill="#103737" stroke="#103737" stroke-width="5" stroke-linejoin="round">
+      <path d="M390 265l87-158 88 158z"/>
+      <path d="M380 255l87-158 88 158z" fill="#ff845e"/>
+      <path d="M462 161h11l-3 47h-5z"/><circle cx="467" cy="230" r="7"/>
+    </g>
+  </symbol>
+</svg>

@@ -14,7 +14,7 @@ export function Footer() {
         <div className="grid gap-9 md:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)] md:gap-16">
           <div>
             <Logo size={40} className="[&_*]:!text-white" />
-            <p className="mt-5 max-w-[24ch] font-serif text-[1.375rem] font-medium leading-[1.3] tracking-[-0.01em]">Written by people who know something worth sharing.</p>
+            <p className="mt-5 max-w-[24ch] font-serif text-[1.375rem] font-medium leading-[1.3] tracking-[-0.01em]">Personal stories and practical guides on the subjects you care about.</p>
             <ul className="mt-3 flex flex-wrap gap-x-5" aria-label="Teekam Singh elsewhere">
               {socialLinks.map((s) => <li key={s.href}><a href={s.href} target="_blank" rel="noopener noreferrer me" className={link}>{s.title}</a></li>)}
             </ul>

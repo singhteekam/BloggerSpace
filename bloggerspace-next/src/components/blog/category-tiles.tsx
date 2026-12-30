@@ -1,24 +1,34 @@
 import Link from "@/components/ui/link";
-import { cn } from "@/lib/utils/cn";
+import {
+  Atom, BookOpen, Braces, BriefcaseBusiness, CircleDot, Cloud, Database,
+  GitBranch, Globe, Hexagon, Network, Compass, CookingPot, Camera, Leaf,
+} from "lucide-react";
 
 export type CategoryCount = { name: string; count?: number };
 
-/** Real categories only, set like the index of a book. The chosen one leads back to all blogs. */
-export function CategoryIndex({ categories, active = [], small = false, className }: { categories: CategoryCount[]; active?: string[]; small?: boolean; className?: string }) {
+const symbols = new Map([
+  ["react.js", Atom], ["next.js", CircleDot], ["node.js", Hexagon], ["javascript", Braces],
+  ["mongodb", Database], ["firebase", Cloud], ["git", GitBranch], ["web development", Globe],
+  ["data structures and algorithms", Network], ["interview experience", BriefcaseBusiness],
+  ["travel", Compass], ["food", CookingPot], ["photography", Camera], ["lifestyle", Leaf],
+]);
+
+export function CategoryIndex({ categories }: { categories: CategoryCount[] }) {
   return (
-    <ul className={cn("flex flex-wrap items-baseline gap-x-6 gap-y-0.5 sm:gap-x-8 sm:gap-y-1", small && "scrollbar-none max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:whitespace-nowrap", className)}>
+    <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
       {categories.map(({ name, count }) => {
-        const on = active.includes(name);
+        const Icon = symbols.get(name.toLowerCase()) ?? BookOpen;
         return (
           <li key={name}>
             <Link
-              href={on ? "/blogs" : `/blogs?category=${encodeURIComponent(name)}`}
-              aria-current={on ? "true" : undefined}
+              prefetch={false}
+              href={`/blogs?category=${encodeURIComponent(name)}`}
               aria-label={count === undefined ? undefined : `${name}, ${count} ${count === 1 ? "blog" : "blogs"}`}
-              className={cn("inline-flex min-h-11 items-center rounded font-serif text-[1.375rem] font-medium leading-tight tracking-[-0.012em] decoration-accent decoration-[3px] underline-offset-[0.3em] transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[1.625rem]", small && "min-h-10 text-lg sm:text-xl", on && "text-primary underline")}
+              className="group flex h-full min-h-14 items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-2.5 text-sm font-semibold transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring sm:gap-3 sm:px-3.5"
             >
-              {name}
-              {count !== undefined && <span aria-hidden="true" className="mb-3 ml-1 font-sans text-xs font-medium tracking-normal text-muted-foreground">{count}</span>}
+              <Icon className="size-[1.125rem] shrink-0 text-primary" strokeWidth={1.8} aria-hidden="true" />
+              <span className="min-w-0 wrap-anywhere leading-tight">{name}</span>
+              {count !== undefined && <span aria-hidden="true" className="ml-auto text-xs font-medium tabular-nums text-muted-foreground">{count}</span>}
             </Link>
           </li>
         );

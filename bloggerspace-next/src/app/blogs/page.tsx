@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pageMetadata } from "@/lib/seo/page-metadata";
-import { Search } from "lucide-react";
+import { selectOnce } from "@/lib/blogs/selection";
 import Link from "@/components/ui/link";
 import { Button } from "@/components/ui/button";
-import { EmptyState, PageHeader } from "@/components/layout/page-header";
+import { EmptyState } from "@/components/layout/page-header";
 import { BlogCard } from "@/components/blog/blog-card";
 import { BlogSearch } from "@/components/blog/blog-search";
-import { CategoryIndex } from "@/components/blog/category-tiles";
-import { CategoryTabs } from "@/components/blog/category-tabs";
 import { Pagination } from "@/components/blog/pagination";
 import { summarise } from "@/lib/blogs/summary";
 import {
@@ -91,69 +89,41 @@ export default async function BlogsPage({ searchParams }: Props) {
     if (page > 1 || unknown(selectedCategories, categories) || unknown(selectedTags, tags)) notFound();
   }
 
+  const filtered = Boolean(search || selectedCategories.length || selectedTags.length);
   return (
-    <main className="mx-auto max-w-6xl px-4 py-9 sm:px-6 sm:py-12">
-      <PageHeader title="Blogs" intro="Guides, stories and ideas by Teekam Singh and community writers." />
-
-      {categories.length > 0 && (
-        <section id="categories" aria-label="Categories" className="mt-5 scroll-mt-24 border-t border-border pt-3 sm:mt-7 sm:pt-4">
-          <CategoryIndex small categories={categories.map((name) => ({ name }))} active={selectedCategories} />
-        </section>
-      )}
-
-      {/* Filters */}
-      <div className="mb-7 mt-4 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+    <main className="mx-auto max-w-6xl px-4 pb-14 pt-7 sm:px-6 sm:pt-11">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
+        <h1 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">All Blogs</h1>
+        <p className="text-sm text-muted-foreground" role="status">
+          {total} {filtered ? total === 1 ? "result" : "results" : total === 1 ? "blog" : "blogs"}
+          {totalPages > 1 && <> · Page {page} of {totalPages}</>}
+        </p>
+      </header>
+      <section id="categories" aria-label="Search and filters" className="mb-7 mt-5 scroll-mt-24 rounded-2xl bg-muted p-3 sm:mb-9 sm:p-4">
         <BlogSearch
-          initialValue={q ?? ""}
-          preservedParams={new URLSearchParams({ ...(category && { category }), ...(tag && { tag }) }).toString()}
-        />
-        <CategoryTabs
+          key={JSON.stringify([page, category, tag, q])}
           categories={categories}
           tags={tags}
-          defaultCategory={category ?? ""}
-          defaultTag={tag ?? ""}
-          currentSearch={q ?? ""}
+          selectedCategories={selectedCategories}
+          selectedTags={selectedTags}
+          query={search ?? ""}
         />
-      </div>
-
-      {/* Active filter banner */}
-      {q && (total > 0 || blogs.length > 0) && (
-        <div className="mb-6 flex items-center gap-2">
-          <Search className="size-4 shrink-0 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{total}</span>{" "}
-            result{total !== 1 ? "s" : ""} for{" "}
-            <span className="font-medium text-foreground">&ldquo;{q}&rdquo;</span>
-            {totalPages > 1 && (
-              <> &mdash; page <span className="font-medium text-foreground">{page}</span> of{" "}
-              <span className="font-medium text-foreground">{totalPages}</span></>
-            )}
-          </p>
-        </div>
-      )}
-
-      {(selectedCategories.length > 0 || selectedTags.length > 0) && (
-        <div className="mb-5">
-          <p className="text-sm text-muted-foreground">
-            Showing blogs
-            {selectedCategories.length > 0 && (
-              <> in <span className="font-medium text-foreground">{selectedCategories.join(", ")}</span></>
-            )}
-            {selectedCategories.length > 0 && selectedTags.length > 0 && " · "}
-            {selectedTags.length > 0 && (
-              <>tagged <span className="font-medium text-foreground">{selectedTags.map((t) => `#${t}`).join(", ")}</span></>
-            )}
-            {total > 0 && <> — {total} blog{total !== 1 ? "s" : ""}</>}
-          </p>
-        </div>
-      )}
+        {filtered && blogs.length > 0 && (
+          <div className="mt-3 flex items-start justify-between gap-3 px-1 text-sm">
+            <span className="wrap-anywhere text-muted-foreground">
+              {[search && `“${search}”`, ...selectedCategories, ...selectedTags.map((t) => "#" + t)].filter(Boolean).join(" · ")}
+            </span>
+            <Link href="/blogs" className="shrink-0 font-semibold text-primary underline underline-offset-4">Clear all</Link>
+          </div>
+        )}
+      </section>
 
       {/* Results */}
       {blogs.length > 0 ? (
         <>
           <div className="grid grid-cols-1 gap-x-7 gap-y-5 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3">
-            {blogs.map((blog) => (
-              <BlogCard key={String(blog._id)} blog={summarise(blog, { intro: 130 })} views compact />
+            {selectOnce().take(blogs, Infinity).map((blog) => (
+              <BlogCard key={String(blog._id)} blog={summarise(blog, { intro: 145 })} views compact />
             ))}
           </div>
 

@@ -428,7 +428,7 @@ When you add a backend endpoint: add a method here **and** update ROUTES.md.
 ### 5.4 Components (`src/components/`)
 - `ui/` — Radix + Tailwind primitives (shadcn-style): button, dialog, input, tabs, popover, etc.
 - `blog/` — `blog-card` (every grid; takes a `BlogSummary`, not a blog), `blog-cover` + `category-tiles` (looks from `lib/blogs/look.ts`,
-  drawings in `public/brand/covers-2.svg`, colours `.tint-*` in `globals.css`; rename the file when it changes, it is cached for long), `comments-section`, `blog-actions` (like/save), `live-view-count`,
+  drawings in `public/brand/covers-2.svg`, colours `.tint-*` in `globals.css`; rename the file when it changes, it is cached for long; the three homepage cover stories have larger drawings in `public/brand/feature-desk.svg`, same rule), `blog-search` + `category-tabs` (one form on `/blogs`; nothing loads until Search), `comments-section`, `blog-actions` (like/save), `live-view-count`,
   `category-combobox` + `tags-input` (**shared** searchable inputs with keyboard nav, used by every
   editor), `title-availability`, `blog-sidebar`, `reviewer-notes`.
 - `user/` — `follow-button`, `live-follower-count`, `user-avatar`, reading-history, redemption,
@@ -440,7 +440,7 @@ When you add a backend endpoint: add a method here **and** update ROUTES.md.
 - `layout/` (navbar/footer/reading-progress/theme-menu; `site-chrome` keeps them out of the admin area), `providers/` (React Query +
   theme), `analytics/`, `notifications/`, `chat/` (AI widget), `brand/`, `icons/`.
 - **Look:** one teal brand, white paper, amber accent. Newsreader for headlines and blog text, Instrument Sans for the rest. Flat colour drawings
-  instead of gradients, small corners, lines instead of card frames. Page tops and empty states: `layout/page-header.tsx`; sign-in pages: `layout/auth-shell.tsx`.
+  instead of gradients, small corners, lines instead of card frames. Every page has one search box: the header has it everywhere except `/blogs`, which has its own with the filters. A blog is shown once per page (`lib/blogs/selection.ts`). Page tops and empty states: `layout/page-header.tsx`; sign-in pages: `layout/auth-shell.tsx`.
 
 ### 5.5 Hooks, contexts, lib
 - `contexts/auth-context.tsx` — current user/session; `hooks/use-require-{auth,admin,reviewer}.ts`

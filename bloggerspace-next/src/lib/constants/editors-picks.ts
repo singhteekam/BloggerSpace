@@ -4,7 +4,14 @@
  */
 type Pick = { slug: string; note?: string };
 
-/** Another one of these leads the page every day; the next ones stand beside it. */
+/** Rotate the current cover stories once per day. Only slugs in the public feed qualify. */
+export const COVER_STORIES: Pick[] = [
+  { slug: "react-usestate-mistakes-state-not-updating", note: "You click once, update the counter three times and only see it go up by one. Follow the value through a render to see why." },
+  { slug: "nextjs-canonical-url-inherited-from-layout", note: "A single tag in a shared layout can point every blog back to the homepage. Here’s where to look in the HTML and how to fix it." },
+  { slug: "nodejs-async-error-handling-express-mistakes", note: "The request hangs, the server stops or the client gets a false success. Trace the error from the promise back to the route." },
+];
+
+/** Supporting blogs and a fallback when none of the cover stories are public. */
 export const FEATURED: Pick[] = [
   { slug: "q60-a-user-submits-a-form-but-the-data-isnt-appearing-in-the-database-walk-me-through-how-you-would-debug-this-from-the-frontend-to-the-backend", note: "The page reports success and nothing is there. Cut the road from the button to the database in half, and look in the middle first." },
   { slug: "difference-between-kadans-algorithm-and-sliding-window-algorithm", note: "Best days in a row, or the best three days? One set of shop figures shows when each method gives the right answer, and where a loss breaks the usual solution." },
@@ -14,7 +21,7 @@ export const FEATURED: Pick[] = [
   { slug: "q235-explain-about-storage-system-in-browser", note: "The theme should follow a reader into every tab. A half-written reply should not. It depends on who needs the data, and for how long." },
 ];
 
-/** Always beside the leading blog, never in its place: its title is too long for the large type. */
+/** A contributor’s own experience, alongside the lead story. */
 export const BESIDE: Pick[] = [{ slug: "interview-experience-tcs-entry-level-job-for-engineer-first-job-experience-100-genuine-feedback" }];
 
 export const EDITORS_PICKS: Pick[] = [

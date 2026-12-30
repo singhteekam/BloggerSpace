@@ -1,63 +1,55 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { UI } from "@/lib/constants/terms";
+import { CategoryFilter } from "./category-tabs";
 
 type Props = {
-  initialValue?: string;
-  preservedParams?: string; // serialised query string of params to keep (category, tag)
+  query: string;
+  categories: string[];
+  tags: string[];
+  selectedCategories: string[];
+  selectedTags: string[];
 };
 
-export function BlogSearch({ initialValue = "", preservedParams = "" }: Props) {
+export function BlogSearch({ query, categories, tags, selectedCategories, selectedTags }: Props) {
   const router = useRouter();
-  const pathname = usePathname();
-  const [value, setValue] = useState(initialValue);
-  const timer = useRef<ReturnType<typeof setTimeout>>(null);
-
-  useEffect(() => {
-    setValue(initialValue);
-  }, [initialValue]);
-
-  const push = (q: string) => {
-    const next = new URLSearchParams(preservedParams);
-    next.delete("page");
-    if (q) next.set("q", q);
-    else next.delete("q");
-    router.push(`${pathname}?${next.toString()}`);
-  };
-
-  const handleChange = (v: string) => {
-    setValue(v);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => push(v), 400);
-  };
-
-  const clear = () => {
-    setValue("");
-    push("");
-  };
-
+  const [pending, start] = useTransition();
+  const [value, setValue] = useState(query);
+  const [cats, setCats] = useState(selectedCategories);
+  const [chosen, setChosen] = useState(selectedTags);
+  function submit(q: string, category: string[], tag: string[]) {
+    const next = new URLSearchParams();
+    if (q.trim()) next.set("q", q.trim());
+    if (category.length) next.set("category", category.join(","));
+    if (tag.length) next.set("tag", tag.join(","));
+    const url = "/blogs" + (next.size ? "?" + next : "");
+    if (url !== location.pathname + location.search) start(() => router.push(url));
+  }
   return (
-    <div className="relative w-full sm:max-w-sm">
-      <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        type="search"
-        placeholder="Search blogs…"
-        value={value}
-        onChange={(e) => handleChange(e.target.value)}
-        className="pl-9 pr-9"
-      />
-      {value && (
-        <button
-          onClick={clear}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-          aria-label="Clear search"
-        >
-          <X className="size-4" />
-        </button>
-      )}
-    </div>
+    <form role="search" action="/blogs" aria-busy={pending}
+      onSubmit={(e) => { e.preventDefault(); submit(value, cats, chosen); }}
+      className="grid grid-cols-2 items-center gap-2.5 md:grid-cols-[minmax(0,1fr)_11rem_10rem_auto] lg:gap-3">
+      <div className="flex h-11 min-w-0 items-center rounded-xl border border-input bg-background px-3.5 focus-within:ring-2 focus-within:ring-ring max-md:col-span-2">
+        <Search className="mr-2.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <input name="q" type="search" aria-label={UI.search} placeholder="Search by title" enterKeyHint="search"
+          value={value} maxLength={100} onChange={(e) => setValue(e.target.value)}
+          className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
+        {value && (
+          <button type="button" aria-label="Clear search" className="-mr-3 grid size-10 place-items-center text-muted-foreground hover:text-foreground"
+            onClick={() => { setValue(""); if (query) submit("", cats, chosen); }}>
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+      <CategoryFilter kind="categories" options={categories} selected={cats} change={setCats} />
+      <CategoryFilter kind="tags" options={tags} selected={chosen} change={setChosen} />
+      <button type="submit" disabled={pending}
+        className="h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-70 max-md:col-span-2 md:col-start-4">
+        {pending ? "Searching…" : "Search"}
+      </button>
+    </form>
   );
 }

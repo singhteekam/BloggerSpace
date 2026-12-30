@@ -13,6 +13,7 @@ import { NewsletterCta } from "@/components/blog/newsletter-cta";
 import { BlogCard } from "@/components/blog/blog-card";
 import { BlogCover } from "@/components/blog/blog-cover";
 import { BlogSidebar, Outline } from "@/components/blog/blog-sidebar";
+import { selectOnce } from "@/lib/blogs/selection";
 import { plainSummary } from "@/lib/blogs/plain-summary";
 import { summarise } from "@/lib/blogs/summary";
 import { CodeCopy } from "@/components/blog/code-copy";
@@ -105,8 +106,9 @@ export default async function BlogDetailPage({ params }: Props) {
   const body = outlineOf(renderBlogHtml(blog.content, isReviewedSnippet));
   const hasOutline = body.headings.length > 2;
   const minutes = readingTime(blog.content);
-  const more = related.filter((b) => b.slug !== blog.slug).slice(0, 3);
-  const popular = topViewed.filter((b) => b.slug !== blog.slug && !more.some((m) => m.slug === b.slug)).slice(0, 5).map(plainSummary);
+  const { take } = selectOnce([blog.slug]);
+  const more = take(related, 3);
+  const popular = take(topViewed, 5).map(plainSummary);
   const ldArticle = articleJsonLd(blog);
   const ldBreadcrumb = breadcrumbJsonLd([
     { name: "Home", url: siteConfig.url },
@@ -134,7 +136,7 @@ export default async function BlogDetailPage({ params }: Props) {
               <BackToBlogs />
               {blog.category && <Link href={`/blogs?category=${encodeURIComponent(blog.category)}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline">{blog.category}</Link>}
             </div>
-            <h1 className="mt-1 text-pretty font-serif text-[2rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.75rem] lg:text-[3rem]">{blog.title}</h1>
+            <h1 className="mt-1 wrap-anywhere text-pretty font-serif text-[2rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.75rem] lg:text-[3rem]">{blog.title}</h1>
 
             <div className="mt-5 flex items-center gap-3">
               <UserAvatar src={authorProfile?.profilePicture} name={authorName} size="md" />

@@ -60,7 +60,7 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 
 | URL | Page file | Auth | Primary backend calls |
 |---|---|---|---|
-| `/` | `app/page.tsx` | 🌐 | one `GET /api/blogs/allblogs?limit=50` for every section; `/recommended` for signed-in members only. Featured blogs and editor's picks: `lib/constants/editors-picks.ts` |
+| `/` | `app/page.tsx` | 🌐 | one `GET /api/blogs/allblogs?limit=50` for every section; `/recommended` for signed-in members only. Cover stories (one a day), featured blogs and editor's picks: `lib/constants/editors-picks.ts` |
 | `/gems` | `app/gems/page.tsx` | 🌐 | static content for members, noindex, no ads |
 | `/[slug]` | `app/[slug]/page.tsx` | 🌐 | Old article address: `308` to `/blogs/[slug]` if that article is public, else `404` |
 | `/blogs` | `app/blogs/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/tags`, `/searchblogs/:query` |

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import Link from "@/components/ui/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, Pencil, LogOut, User } from "lucide-react";
@@ -13,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetTrigger,
   SheetTitle,
@@ -34,11 +34,6 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoading, logout } = useAuth();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
 
   const handleLogout = async () => {
     if (!(await mayLeaveDrafts(user?._id))) return;
@@ -47,7 +42,7 @@ export function Navbar() {
     router.push("/");
   };
 
-  // "Categories" is a place on the Blogs page, so it is never marked as the current page.
+  // Category navigation jumps to the topic index on the homepage.
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   const initials = user?.fullName
@@ -73,14 +68,14 @@ export function Navbar() {
       data-site-header
       className="sticky top-0 z-50 w-full border-b border-border bg-background"
     >
-      <div className="mx-auto flex h-15 max-w-6xl items-center gap-2 px-4 sm:h-16 sm:px-6">
+      <div className="mx-auto flex h-15 max-w-6xl items-center gap-1 px-4 max-[360px]:px-2.5 sm:h-18 sm:px-6">
         {/* Logo */}
         <Link href="/" aria-label="Go to BloggerSpace home" className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Logo size={36} />
+          <Logo size={36} className="max-[380px]:[&>img]:hidden" />
         </Link>
 
         {/* Desktop nav links */}
-        <nav className="ml-8 hidden h-full items-stretch gap-6 lg:flex" aria-label="Primary">
+        <nav className="ml-5 hidden h-full items-stretch gap-5 lg:flex xl:ml-9 xl:gap-7" aria-label="Primary">
           {primaryNav.slice(1).map((item) => {
             const active = isActive(item.href);
             return (
@@ -101,7 +96,7 @@ export function Navbar() {
 
         {/* Right: theme + auth */}
         <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
-          <NavSearch />
+          {pathname !== "/blogs" && <NavSearch key={`search-${pathname}`} />}
           <ThemeMenu className="max-sm:hidden" />
 
           {/* Desktop auth — hidden during hydration to prevent flash */}
@@ -109,16 +104,6 @@ export function Navbar() {
             <div className="hidden items-center gap-2 lg:flex">
               {user ? (
                 <>
-                  {/* Write button only for regular users */}
-                  {isRegularUser && (
-                    <Button asChild size="sm" className="ml-1 text-sm">
-                      <Link href="/bloggerspace/newblog">
-                        <Pencil className="size-3.5" />
-                        {UI.write}
-                      </Link>
-                    </Button>
-                  )}
-
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button
@@ -161,26 +146,20 @@ export function Navbar() {
                   <Button asChild variant="ghost" size="sm" className="px-3 text-sm">
                     <Link href="/login">Sign In</Link>
                   </Button>
-                  <Button asChild size="sm" className="text-sm">
-                    <Link href="/signup">
-                      <Pencil className="size-3.5" />
-                      {UI.write}
-                    </Link>
-                  </Button>
                 </>
               )}
             </div>
           )}
 
-          {/* Phones: writing is one tap away, not hidden in the menu */}
+          {/* A single writing action for every viewport. */}
           {!isLoading && isRegularUser && (
-            <Button asChild size="sm" className="px-3 text-sm lg:hidden">
-              <Link href={user ? "/bloggerspace/newblog" : "/signup"} aria-label={UI.write}><Pencil className="size-3.5" />Write</Link>
+            <Button asChild size="sm" className="h-10 rounded-full px-3 text-sm lg:ml-1 lg:px-5">
+              <Link href={user ? "/bloggerspace/newblog" : "/signup"} aria-label={UI.write}><Pencil className="size-3.5 max-[360px]:hidden" /><span className="lg:hidden">Write</span><span className="max-lg:hidden">{UI.write}</span></Link>
             </Button>
           )}
 
           {/* Mobile hamburger */}
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <Sheet key={`menu-${pathname}`}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="-mr-2 lg:hidden" aria-label="Open menu">
                 <Menu className="size-5" />
@@ -213,37 +192,35 @@ export function Navbar() {
               )}
 
               <nav className="mt-3 flex flex-1 flex-col gap-1 overflow-y-auto min-h-0" aria-label="Mobile navigation">
-                {primaryNav.map((item) => {
-                    const active = isActive(item.href);
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={cn(
-                          "flex items-center gap-3 rounded-lg min-h-11 px-3 py-2.5 text-[0.9375rem] font-medium transition-colors",
-                          active
-                            ? "bg-primary/10 text-primary"
-                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                        )}
-                      >
-                        {item.icon && <item.icon className="size-4 shrink-0" />}
-                        {item.title}
-                      </Link>
-                    );
-                  })}
-
+                {primaryNav.map((item) => (
+                  <SheetClose asChild key={item.href}>
+                    <Link
+                      href={item.href}
+                      className={cn(
+                        "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-[0.9375rem] font-medium transition-colors",
+                        isActive(item.href)
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      {item.icon && <item.icon className="size-4 shrink-0" />}
+                      {item.title}
+                    </Link>
+                  </SheetClose>
+                ))}
                 {user && (
                   <>
                     <Separator className="my-1" />
                     {menuNav.map((item) => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                      >
-                        {item.icon && <item.icon className="size-4 shrink-0" />}
-                        {item.title}
-                      </Link>
+                      <SheetClose asChild key={item.href}>
+                        <Link
+                          href={item.href}
+                          className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          {item.icon && <item.icon className="size-4 shrink-0" />}
+                          {item.title}
+                        </Link>
+                      </SheetClose>
                     ))}
                   </>
                 )}

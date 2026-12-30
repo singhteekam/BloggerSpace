@@ -30,7 +30,7 @@ export type NavItem = {
 export const primaryNav: NavItem[] = [
   { title: "Home", href: "/", icon: Home },
   { title: "Blogs", href: "/blogs", icon: BookOpen },
-  { title: "Categories", href: "/blogs#categories", icon: LayoutGrid },
+  { title: "Categories", href: "/#categories", icon: LayoutGrid },
   { title: "Community", href: "/community", icon: Users },
   { title: "About", href: "/about", icon: Info },
 ];
@@ -74,7 +74,7 @@ export const adminMenuNav: NavItem[] = [
 ];
 
 export const footerNav: { title: string; items: { title: string; href: string }[] }[] = [
-  { title: "Read", items: [{ title: "Blogs", href: "/blogs" }, { title: "Categories", href: "/blogs#categories" }, { title: "Community", href: "/community" }] },
+  { title: "Read", items: [{ title: "Blogs", href: "/blogs" }, { title: "Categories", href: "/#categories" }, { title: "Community", href: "/community" }] },
   { title: "About", items: [{ title: "About", href: "/about" }, { title: "Who runs the site", href: "/aboutdeveloper" }, { title: "Contact", href: "/contact" }] },
   { title: "Policies", items: [{ title: "Editorial Guidelines", href: "/guidelines" }, { title: "AI policy", href: "/guidelines#ai-policy" }, { title: "Privacy Policy", href: "/privacypolicy" }, { title: "Terms and Conditions", href: "/termsandconditions" }] },
 ];

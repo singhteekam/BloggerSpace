@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { Blog, BlogListResponse } from "@/types/blog";
 import { api } from "./client";
 import { CACHE_TAGS, REVALIDATE } from "@/lib/constants/revalidate";
-import { getOrNull, getWithMissing, getOrThrow, pathParam } from "./public-fetch";
+import { getWithMissing, getOrThrow, pathParam } from "./public-fetch";
 
 export type RecommendedResponse = { personalized: boolean; blogs: Blog[] };
 
@@ -51,7 +51,9 @@ export async function fetchFilteredBlogs({
   page?: number;
 }): Promise<BlogListResponse> {
   const params = new URLSearchParams({ page: String(page), limit: String(BLOGS_PER_PAGE) });
-  if (search) params.set("search", search.trim());
+  // fetchallblogs uses a regex for title search. Readers type literal text,
+  // including punctuation in names such as React.js and C++.
+  if (search) params.set("search", search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const tagValue = Array.isArray(tag) ? tag.join(",") : tag;
   const catValue = Array.isArray(category) ? category.join(",") : category;
   if (tagValue) params.set("tag", tagValue);

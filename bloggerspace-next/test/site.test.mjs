@@ -20,7 +20,7 @@ const adScripts = (page) => (page.match(AD_SCRIPT) ?? []).length;
 before(async () => {
   assert.ok(existsSync(".next/STUB_BUILD"), "Run `npm run test:build` first.");
   await stub.start();
-  next = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env: testEnv });
+  next = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(PORT)], { env: testEnv });
   for (let i = 0; i < 120; i++) {
     try { await fetch(`${ORIGIN}/ads.txt`); return; } catch { await new Promise((r) => setTimeout(r, 500)); }
   }
@@ -140,7 +140,7 @@ test("listing pages link to each other and to articles", async () => {
 test("the homepage is for readers; rewards have a page for members without ads", async () => {
   const main = (await html("/")).match(/<main[\s>][\s\S]*<\/main>/)[0];
   assert.doesNotMatch(main, /role="search"/, "the one search is in the header");
-  assert.equal([...main.matchAll(/>Write a Blog</g)].length, 1, "one way to start writing");
+  assert.doesNotMatch(main, />Write a Blog</, "the single writing action lives in the sticky header");
   for (const heading of ["Explore Categories", "Featured Blogs", "Latest Blogs"]) assert.match(main, new RegExp(`<h2[^>]*>${heading}</h2>`), heading);
   const links = [...main.matchAll(/href="(\/blogs\/[^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(links).size, links.length, "no blog is shown twice");
@@ -149,6 +149,33 @@ test("the homepage is for readers; rewards have a page for members without ads",
   assert.match(gems, /name="robots" content="noindex/);
   assert.equal(adScripts(gems), 0);
   assert.match(await html("/about"), /href="\/gems"/);
+});
+
+test("one search on each page, including paginated and filtered listings", async () => {
+  for (const path of ["/", "/blogs", "/blogs?page=2", "/blogs?q=Published&category=Testing", "/blogs/published-1"]) {
+    const markup = (await html(path)).replace(/<script[^>]*>[\s\S]*?<\/script>/g, "");
+    assert.equal((markup.match(/<input[^>]+type="search"/g) ?? []).length, 1, path);
+    const header = markup.match(/<header[^>]+data-site-header[\s\S]*?<\/header>/)?.[0];
+    assert.ok(header, path);
+    assert.equal(header.includes('type="search"'), !/^\/blogs(?:\?|$)/.test(path), path);
+  }
+});
+
+test("title search treats punctuation as literal text", async () => {
+  const original = stub.state.articles[0];
+  stub.state.articles[0] = { ...original, title: "C++ (guide)" };
+  try {
+    assert.match(await html("/blogs?q=C%2B%2B"), /href="\/blogs\/published-1"/);
+    assert.doesNotMatch(await html("/blogs?q=Published.blog"), /href="\/blogs\/published-2"/);
+  } finally { stub.state.articles[0] = original; }
+});
+
+test("a repeated response cannot repeat a card on the same results page", async () => {
+  stub.state.articles.unshift(stub.state.articles[0]);
+  try {
+    const results = (await html("/blogs?q=Published+blog+1")).match(/<main[\s>][\s\S]*<\/main>/)[0];
+    assert.equal((results.match(/href="\/blogs\/published-1"/g) ?? []).length, 1);
+  } finally { stub.state.articles.shift(); }
 });
 
 test("the sitemap lists public content only", async () => {

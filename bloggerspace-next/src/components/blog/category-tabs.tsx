@@ -1,172 +1,65 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
-import { LayoutGrid, Tag, ChevronDown, Check } from "lucide-react";
+import { Close as PopoverClose } from "@radix-ui/react-popover";
+import { Check, ChevronDown, LayoutGrid, Tag } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils/cn";
 
 type Props = {
-  categories: string[];
-  tags?: string[];
-  defaultCategory?: string;
-  defaultTag?: string;
-  currentSearch?: string;
-};
-
-function MultiSelect({
-  label,
-  icon,
-  options,
-  selected,
-  onToggle,
-  onClear,
-  onClose,
-  prefix,
-}: {
-  label: string;
-  icon: React.ReactNode;
+  kind: "categories" | "tags";
   options: string[];
   selected: string[];
-  onToggle: (value: string) => void;
-  onClear: () => void;
-  onClose: () => void;
-  prefix?: string;
-}) {
-  const displayLabel =
-    selected.length === 0
-      ? `All ${plural(label)}`
-      : selected.length === 1
-        ? `${prefix ?? ""}${selected[0]}`
-        : `${selected.length} ${plural(label)}`;
+  change: (next: string[]) => void;
+};
+
+/** The enclosing search form submits both sets together, including multi-select. */
+export function CategoryFilter({ kind, options, selected, change }: Props) {
+  if (!options.length && !selected.length) return null;
+  const Icon = kind === "categories" ? LayoutGrid : Tag;
+  const prefix = kind === "tags" ? "#" : "";
+  const label = selected.length === 0 ? "All " + kind
+    : selected.length === 1 ? prefix + selected[0] : selected.length + " " + kind;
 
   return (
-    <div className="min-w-36 flex-1 sm:w-48 sm:flex-none">
-            <Popover onOpenChange={(open) => { if (!open) onClose(); }}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            aria-label={`${label}: ${displayLabel}`}
-            className={`flex h-10 w-full items-center gap-2 rounded-lg border px-3 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              selected.length > 0
-                ? "border-primary/60 bg-primary/5 text-foreground"
-                : "border-input bg-background text-muted-foreground"
-            }`}
-          >
-            {icon}
-            <span className="truncate">{displayLabel}</span>
-            <ChevronDown className="ml-auto size-4 shrink-0 opacity-50" />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="max-h-64 w-52 overflow-y-auto p-1" align="start">
-          <button
-            onClick={onClear}
-            className={`flex w-full items-center rounded-sm px-2 py-1.5 text-sm transition-colors hover:bg-muted ${
-              selected.length === 0 ? "font-medium text-foreground" : "text-muted-foreground"
-            }`}
-          >
-            All {plural(label)}
-          </button>
-          <div className="my-1 h-px bg-border" />
-          {options.map((opt, i) => {
-            const active = selected.includes(opt);
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Filter by ${kind}, ${label}`}
+          className={cn(
+            "flex h-11 min-w-0 items-center gap-2 rounded-xl border border-input bg-background px-3 text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+            selected.length > 0 && "border-primary bg-primary/5 text-primary",
+          )}
+        >
+          <Icon className="size-4 shrink-0 max-[400px]:hidden" />
+          <span className="truncate">{selected.length === 0 ? <><span className="max-[360px]:hidden">All </span><span className="max-[360px]:capitalize">{kind}</span></> : label}</span>
+          <ChevronDown className="ml-auto size-4 shrink-0" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-1.5" align="start" collisionPadding={12} aria-label={`Choose ${kind}`}>
+        <button type="button" onClick={() => change([])}
+          className="w-full rounded-md px-3 py-2.5 text-left text-sm font-semibold text-primary hover:bg-muted">
+          All {kind}
+        </button>
+        <div className="max-h-[min(40dvh,17rem)] overflow-y-auto overscroll-contain border-t">
+          {[...new Set([...options, ...selected])].map((item) => {
+            const active = selected.includes(item);
             return (
-              <button
-                key={`${opt}-${i}`}
-                onClick={() => onToggle(opt)}
-                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm transition-colors hover:bg-muted"
-              >
-                <span
-                  className={`flex size-4 shrink-0 items-center justify-center rounded-sm border ${
-                    active ? "border-primary bg-primary text-primary-foreground" : "border-input"
-                  }`}
-                >
+              <button key={item} type="button" aria-pressed={active}
+                onClick={() => change(active ? selected.filter((v) => v !== item) : [...selected, item])}
+                className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-muted">
+                <span className={cn("grid size-4 shrink-0 place-items-center rounded-sm border border-input", active && "border-primary bg-primary text-primary-foreground")}>
                   {active && <Check className="size-3" />}
                 </span>
-                <span className="truncate">{prefix}{opt}</span>
+                <span className="wrap-anywhere">{prefix}{item}</span>
               </button>
             );
           })}
-        </PopoverContent>
-      </Popover>
-    </div>
-  );
-}
-
-const plural = (label: string) => (label.toLowerCase() === "category" ? "categories" : `${label.toLowerCase()}s`);
-
-export function CategoryTabs({
-  categories,
-  tags = [],
-  defaultCategory = "",
-  defaultTag = "",
-  currentSearch = "",
-}: Props) {
-  const router = useRouter();
-  const pathname = usePathname();
-
-  const [localCategories, setLocalCategories] = useState<string[]>(() =>
-    defaultCategory.split(",").filter(Boolean)
-  );
-  const [localTags, setLocalTags] = useState<string[]>(() =>
-    defaultTag.split(",").filter(Boolean)
-  );
-
-  const pushURL = (cats: string[], ts: string[]) => {
-    const next = new URLSearchParams();
-    if (currentSearch) next.set("q", currentSearch);
-    if (cats.length) next.set("category", cats.join(","));
-    if (ts.length) next.set("tag", ts.join(","));
-    const newQuery = next.toString();
-    const currentQuery = new URLSearchParams(
-      [
-        currentSearch ? `q=${encodeURIComponent(currentSearch)}` : "",
-        defaultCategory ? `category=${encodeURIComponent(defaultCategory)}` : "",
-        defaultTag ? `tag=${encodeURIComponent(defaultTag)}` : "",
-      ]
-        .filter(Boolean)
-        .join("&"),
-    ).toString();
-    if (newQuery !== currentQuery) {
-      router.push(`${pathname}${newQuery ? `?${newQuery}` : ""}`);
-    }
-  };
-
-  const toggleCategory = (cat: string) => {
-    setLocalCategories((prev) =>
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
-    );
-  };
-
-  const toggleTag = (tag: string) => {
-    setLocalTags((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-    );
-  };
-
-  return (
-    <div className="flex flex-wrap gap-3">
-      <MultiSelect
-        label="Category"
-        icon={<LayoutGrid className="size-4 shrink-0 opacity-70" />}
-        options={categories}
-        selected={localCategories}
-        onToggle={toggleCategory}
-        onClear={() => setLocalCategories([])}
-        onClose={() => pushURL(localCategories, localTags)}
-        prefix=""
-      />
-      {tags.length > 0 && (
-        <MultiSelect
-          label="Tag"
-          icon={<Tag className="size-4 shrink-0 opacity-70" />}
-          options={tags}
-          selected={localTags}
-          onToggle={toggleTag}
-          onClear={() => setLocalTags([])}
-          onClose={() => pushURL(localCategories, localTags)}
-          prefix="#"
-        />
-      )}
-    </div>
+        </div>
+        <PopoverClose className="mt-1 min-h-10 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+          Done
+        </PopoverClose>
+      </PopoverContent>
+    </Popover>
   );
 }

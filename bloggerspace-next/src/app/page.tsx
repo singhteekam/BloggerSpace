@@ -1,12 +1,14 @@
+import Link from "@/components/ui/link";
 import type { Metadata } from "next";
 import { AdSenseScript } from "@/components/ads/adsense-script";
 import { fetchHomeBlogs } from "@/lib/api/blogs";
+import { selectOnce } from "@/lib/blogs/selection";
 import { summarise } from "@/lib/blogs/summary";
-import { BESIDE, EDITORS_PICKS, FEATURED } from "@/lib/constants/editors-picks";
+import { BESIDE, COVER_STORIES, EDITORS_PICKS, FEATURED } from "@/lib/constants/editors-picks";
 import { siteConfig } from "@/lib/constants/site";
 import type { Blog } from "@/types/blog";
 import { RecommendedSection } from "./_sections/recommended-section";
-import { CategoriesSection, FeaturedSection, LatestSection, Masthead, PicksSection, WriteSection, type Writer } from "./_sections/reader-home";
+import { CategoriesSection, FeaturedSection, LatestSection, PicksSection, WriteSection, type Writer } from "./_sections/reader-home";
 
 // Rendered per request, from data that is cached for 5 minutes (REVALIDATE.CONTENT). A page
 // stored at build time would come back with old counts each time a new instance starts.
@@ -38,37 +40,41 @@ export const metadata: Metadata = {
 
 // The homepage also stands without the list of blogs, so a backend outage hides the lists
 // instead of taking the page down. Nothing of this answer is cached.
-async function loadBlogs(): Promise<Blog[]> {
+async function loadEdition() {
+  // One lead for the whole day in India, without a timer or another fetch.
+  const day = Math.floor((Date.now() + 330 * 60_000) / 86_400_000);
   try {
-    return (await fetchHomeBlogs()).blogs;
+    const { blogs, total } = await fetchHomeBlogs();
+    return { day, blogs: selectOnce().take(blogs, blogs.length), total };
   } catch {
-    return [];
+    return { day, blogs: [], total: 0 };
   }
 }
 
 export default async function Home() {
-  // One request holds everything on this page. Lists are made here, not in the database.
-  const blogs = await loadBlogs();
+  const { day, blogs, total } = await loadEdition();
   const bySlug = new Map(blogs.map((b) => [b.slug, b]));
-  // Each blog appears once on the page, so every section has something new.
-  const shown = new Set<string>();
-  const take = (list: Blog[]) => { list.forEach((b) => shown.add(b.slug)); return list; };
-  const fresh = (list: Blog[], n: number) => take(list.filter((b) => !shown.has(b.slug)).slice(0, n));
+  const { shown, take } = selectOnce();
   const chosen = (list: typeof FEATURED) => list.map((p) => bySlug.get(p.slug)).filter((b): b is Blog => Boolean(b));
 
-  // Another blog leads every day. The order is fixed, so all visitors of one day see the same page.
-  const leads = chosen(FEATURED);
-  const [first, ...others] = leads.map((_, i) => leads[(i + Math.floor(Date.now() / 86_400_000)) % leads.length]);
-  const featured = take([first, ...chosen(BESIDE), ...others].filter(Boolean).slice(0, 4));
-  if (!featured.length) fresh(blogs, 4).forEach((b) => featured.push(b)); // none of them is public: lead with the newest
-  const picks = fresh(chosen(EDITORS_PICKS), 4);
-  const latest = fresh(blogs, 4);
-  const popular = fresh([...blogs].filter((b) => b.blogViews).sort((a, b) => (b.blogViews ?? 0) - (a.blogViews ?? 0)), 5);
-
-  const notes = new Map(FEATURED.map((p) => [p.slug, p.note]));
+  function rotate(list: Blog[]) {
+    if (list.length < 2) return list;
+    const offset = day % list.length;
+    return [...list.slice(offset), ...list.slice(0, offset)];
+  }
+  const supporting = rotate(chosen(FEATURED));
+  const [lead] = rotate(chosen(COVER_STORIES));
+  const featured = take([lead ?? supporting[0] ?? blogs[0], ...chosen(BESIDE), ...supporting, ...blogs].filter(Boolean), 4);
+  const selected = chosen(EDITORS_PICKS).filter((b) => !shown.has(b.slug));
+  const picks = selected.length >= 3 ? take(selected, 4) : [];
+  const latest = take(blogs, 4);
+  const popular = take(blogs.filter((b) => b.blogViews > 0).sort((a, b) => b.blogViews - a.blogViews), 5);
+  const notes = new Map([...COVER_STORIES, ...FEATURED].map((p) => [p.slug, p.note]));
   const counts = new Map<string, number>();
   for (const b of blogs) if (b.category) counts.set(b.category, (counts.get(b.category) ?? 0) + 1);
-  const categories = [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+  // The feed is capped at 50. Never show partial counts as site totals.
+  const categories = [...counts].sort((a, b) => b[1] - a[1])
+    .map(([name, count]) => ({ name, count: total === blogs.length ? count : undefined }));
 
   const writers = new Map<string, Writer>();
   for (const { authorDetails: a } of blogs) if (a?.userName) writers.set(a.userName, { handle: a.userName, name: a.fullName, count: (writers.get(a.userName)?.count ?? 0) + 1 });
@@ -76,10 +82,15 @@ export default async function Home() {
   return (
     <main className="pb-14 sm:pb-20">
       {blogs.length > 0 && <AdSenseScript />}
-      <Masthead />
+      <h1 className={blogs.length ? "sr-only" : "mx-auto max-w-6xl px-4 pt-12 font-serif text-4xl sm:px-6"}>BloggerSpace by Teekam Singh</h1>
+      {!blogs.length && (
+        <p className="mx-auto max-w-6xl px-4 pt-3 text-muted-foreground sm:px-6">
+          The featured blogs are unavailable right now. <Link href="/blogs" className="text-primary underline">Browse all blogs</Link>
+        </p>
+      )}
       <FeaturedSection blogs={featured.map((b, i) => summarise(b, i ? {} : { note: notes.get(b.slug), intro: 160 }))} />
       <CategoriesSection categories={categories} />
-      <LatestSection blogs={latest.map((b, i) => summarise(b, { intro: i < 2 ? 150 : 0 }))} popular={popular.map((b) => summarise(b))} />
+      <LatestSection blogs={latest.map((b) => summarise(b, { note: notes.get(b.slug), intro: 135 }))} popular={popular.map((b) => summarise(b))} />
       <PicksSection picks={picks.map((b) => summarise(b))} />
       <RecommendedSection shown={[...shown]} />
       <WriteSection writers={[...writers.values()].sort((a, b) => b.count - a.count).slice(0, 5)} />
