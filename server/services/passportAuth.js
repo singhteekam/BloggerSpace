@@ -35,10 +35,8 @@ passport.use(
       // In a production app, you'd save the profile information to the database
       // For now, we'll just return the profile object
 
-      console.log("Google oauth2: ", profile);
 
       let user = await User.findOne({ email: profile.emails[0].value });
-      console.log("oauth2:", profile.emails[0].value);
 
       const response = await axios.get(profile.photos[0].value, {
         responseType: "arraybuffer",
@@ -152,9 +150,7 @@ passport.use(
           'User-Agent': 'BloggerSpace',
           },
         });
-        console.log("Email res: ", emailResponse.data[0].email);
  
-      console.log("Profile github: ", profile);
 
       let user = await User.findOne({ email: emailResponse.data[0].email });
 

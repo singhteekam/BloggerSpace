@@ -227,8 +227,8 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | GET | `/api/users/visitors` · POST `/addvisitor` | get/incrementVisitCount | 🌐 |
 | POST | `/api/users/fileupload` · GET `/uploadedfiles/fetch` | file upload | 🔑 |
 | POST | `/api/users/redemptions` · GET `/redemptions/me` | create/listOwnRedemptions | 🔑 |
-| GET | `/api/users/referrals` | My link, balance and paginated referral activity | 🔑 |
-| POST | `/api/users/referrals/link` | Generate or reuse my invite code | 🔑 |
+| GET | `/api/users/referrals` | My link, acceptance eligibility, balance and paginated referral activity | 🔑 |
+| POST | `/api/users/referrals/link` | Create or reuse a stable public alias and retain the legacy code | 🔑 |
 | POST | `/api/users/referrals/claim` | Accept an earlier invitation before publication | 🔑 |
 | GET | `/api/users/gems/history` | gems transactions (paginated) | 🔑 |
 
@@ -614,3 +614,5 @@ Behaviours that span many routes. Full detail in **[ARCHITECTURE.md §4](ARCHITE
   login/signup/OTP/password-reset across user/admin/reviewer); **public read endpoints are not**, so
   crawlers/SSR are unaffected. A global NoSQL-injection sanitiser strips `$`/`.` keys. `/api/logs`
   needs `LOGS_SECRET`; auto-write is admin-only. Full model: ARCHITECTURE.md §4.8.
+
+Writer invitation entry uses `/signup#ref=<alias>` for guests, with the same-tab return to `/gems#refer` after email or OAuth verification. Guests following `/gems#invite-<legacy-code>` use the same signup flow. A signed-in member checks eligibility directly. No new public API.

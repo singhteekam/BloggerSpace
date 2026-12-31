@@ -28,7 +28,7 @@ const handle = (fn) => async (req, res) => {
 async function member(req) {
   if (req.userRole === "Admin") stop(403, "Please use a member account.");
   const m = await User.findOne({ _id: req.query.userId, ...active })
-    .select("createdAt gems")
+    .select("createdAt gems userName")
     .lean();
   if (!m) stop(403, "Use an active verified member account.");
   return m;
@@ -37,36 +37,65 @@ function newWriter(m) {
   const age = istNow().getTime() - new Date(m.createdAt).getTime();
   return age >= 0 && age < days;
 }
+// Retain the private random identifier for already-shared links and cached clients.
+function makeAlias(name) {
+  const stem =
+    String(name || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "")
+      .slice(0, 18) || "writer";
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  const { randomInt } = require("node:crypto");
+  return stem + "-" + Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join("");
+}
 exports.link = handle(async (req) => {
-  const { _id } = await member(req);
-  const saved = await Invite.findById(_id).lean();
-  if (saved) return { code: saved.code };
-  const code = randomBytes(12).toString("hex");
-  await Invite.create({ _id, code, createdAt: istNow() });
-  return { code };
+  const { _id, userName } = await member(req);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const saved = await Invite.findById(_id).lean();
+    if (saved?.alias) return { code: saved.code, alias: saved.alias };
+    const alias = makeAlias(userName);
+    try {
+      if (saved) {
+        const updated = await Invite.findOneAndUpdate(
+          { _id, alias: { $exists: false } },
+          { $set: { alias } },
+          { new: true },
+        ).lean();
+        if (updated) return { code: updated.code, alias };
+      } else {
+        const code = randomBytes(12).toString("hex");
+        await Invite.create({ _id, code, alias, createdAt: istNow() });
+        return { code, alias };
+      }
+    } catch (e) {
+      if (e.code !== 11000) throw e;
+    }
+  }
+  stop(409, "Refresh and try creating the link again.");
 });
+const hasPublished = (id) =>
+  Blog.findOne({ authorDetails: id, status: { $in: [...PUBLIC_STATUSES, "ARCHIVED"] } })
+    .select("_id")
+    .lean();
 exports.claim = handle(async (req) => {
   const m = await member(req);
-  const code = req.body?.code;
-  if (typeof code !== "string" || !/^[0-9a-f]{24}$/.test(code)) stop(400, "Invalid invite code.");
+  const code = typeof req.body?.code === "string" ? req.body.code.trim().toLowerCase() : "";
+  const legacy = /^[0-9a-f]{24}$/.test(code);
+  if (!legacy && !/^[a-z0-9]{1,18}-[a-z0-9]{6}$/.test(code)) stop(400, "Invalid invite code.");
   if (!newWriter(m)) stop(422, "Invitations can be accepted in the first seven days only.");
-  const invite = await Invite.findOne({ code }).lean();
+  const invite = await Invite.findOne(legacy ? { code } : { alias: code }).lean();
+  if (!invite) stop(422, "Invite not found. Check the link with the person who sent it.");
+  if (String(m._id) === String(invite._id)) stop(422, "You cannot accept your own invitation.");
+  if (invite.createdAt > m.createdAt)
+    stop(422, "This link was created after your account. Only earlier invitations qualify.");
   if (
-    !invite ||
-    String(m._id) === String(invite._id) ||
-    invite.createdAt > m.createdAt ||
     !(await User.findOne({ _id: invite._id, ...active })
       .select("_id")
       .lean())
   )
-    stop(422, "This invitation is not eligible for your account.");
+    stop(422, "This invitation is no longer available.");
   if (await Referral.findById(m._id).lean()) stop(409, "You have already accepted an invitation.");
-  if (
-    await Blog.findOne({ authorDetails: m._id, status: { $in: [...PUBLIC_STATUSES, "ARCHIVED"] } })
-      .select("_id")
-      .lean()
-  )
-    stop(422, "Accept the invitation before your first blog is published.");
+  if (await hasPublished(m._id)) stop(422, "Accept the invitation before your first blog is published.");
   await Referral.create({ _id: m._id, inviter: invite._id, state: "pending", claimedAt: istNow() });
   return { ok: true };
 });
@@ -95,12 +124,26 @@ exports.mine = handle(async (req) => {
       .lean(),
     Referral.countDocuments(filter),
   ]);
-  const blogs = await publicBlogs(list);
+  const [blogs, published] = await Promise.all([
+    publicBlogs(list),
+    !claimed && newWriter(m) ? hasPublished(m._id) : null,
+  ]);
+  const eligibility = claimed
+    ? claimed.state === "declined"
+      ? "declined"
+      : "claimed"
+    : !newWriter(m)
+      ? "expired"
+      : published
+        ? "published"
+        : "eligible";
   return {
     code: link?.code || "",
+    alias: link?.alias || "",
+    eligibility,
     balance: m.gems || 0,
     claimed: !!claimed,
-    canClaim: !claimed && newWriter(m),
+    canClaim: eligibility === "eligible",
     total,
     pages: Math.ceil(total / size),
     items: list.map((r) => ({

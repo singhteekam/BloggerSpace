@@ -1,4 +1,5 @@
 "use client";
+import { afterAuth } from "@/lib/auth/invitation";
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -30,7 +31,7 @@ export default function AuthSuccessPage() {
       .then((res) => {
         login(token, res.data);
         toast.success("Signed in successfully!");
-        router.replace("/");
+        router.replace(afterAuth());
       })
       .catch(() => {
         toast.error("Could not complete sign-in. Please try again.");

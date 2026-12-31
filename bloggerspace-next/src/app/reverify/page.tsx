@@ -1,4 +1,5 @@
 "use client";
+import { afterAuth } from "@/lib/auth/invitation";
 
 import { useState, useEffect, useRef } from "react";
 import Link from "@/components/ui/link";
@@ -29,11 +30,24 @@ export default function ReverifyPage() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sentRef = useRef(false); // guard against React strict-mode double-send
 
+  const startCooldown = () => {
+    setCooldown(RESEND_COOLDOWN_SECONDS);
+    timerRef.current = setInterval(() => {
+      setCooldown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current!);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
   // Read email + auto-send the OTP on mount (covers both login + interceptor entry)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const e = params.get("email") ?? "";
-    setEmail(e);
+    queueMicrotask(() => setEmail(e));
 
     if (e && !sentRef.current) {
       sentRef.current = true;
@@ -62,19 +76,6 @@ export default function ReverifyPage() {
     };
   }, []);
 
-  const startCooldown = () => {
-    setCooldown(RESEND_COOLDOWN_SECONDS);
-    timerRef.current = setInterval(() => {
-      setCooldown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timerRef.current!);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  };
-
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     if (otp.length !== 6) {
@@ -89,9 +90,9 @@ export default function ReverifyPage() {
       login(token, userDetails);
       toast.success("Account re-verified! Welcome back.");
       if (userDetails.role === "reviewer") {
-        router.replace("/reviewer");
+        router.replace(afterAuth("/reviewer"));
       } else {
-        router.replace("/");
+        router.replace(afterAuth());
       }
     } catch (err) {
       if (isAxiosError(err)) {

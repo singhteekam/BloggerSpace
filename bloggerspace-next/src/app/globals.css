@@ -680,7 +680,16 @@ a img, button img, [role="button"] img {
 
   .cover { position: relative; overflow: hidden; aspect-ratio: 16 / 10; background-color: var(--bg); color: var(--t); }
   .cover > svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
-  .group:hover .cover > svg { transform: scale(1.035); }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-art-motion="rise"] { --intro: translateY(2%) scale(1.045); --play: translateY(-1%) scale(1.045); }
+    [data-art-motion="tilt"] { --intro: rotate(-1deg) scale(1.045); --play: rotate(1deg) scale(1.045); }
+    [data-art-motion="settle"] { --intro: scale(1.06); --play: scale(1.05); }
+    [data-art-motion="slide"] { --intro: translateX(-2%) scale(1.05); --play: translateX(1%) scale(1.04); }
+    .cover[data-art-motion] > svg { animation: art-arrive 420ms ease-out; }
+    .group:focus-visible .cover[data-art-motion] > svg { transform: var(--play); }
+    @media (hover:hover) { .cover[data-art-motion]:hover > svg, .group:hover .cover[data-art-motion] > svg { transform: var(--play); } }
+  }
+  @keyframes art-arrive { from { transform: var(--intro); } to { transform: none; } }
   .dark .cover { filter: brightness(0.93); }
   @media (prefers-reduced-motion: reduce) { .cover > svg { transition: none; } .group:hover .cover > svg { transform: none; } }
 }

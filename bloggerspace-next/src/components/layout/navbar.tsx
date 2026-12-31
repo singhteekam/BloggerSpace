@@ -1,5 +1,6 @@
 "use client";
 
+import { pendingInvite,rememberInvite } from "@/lib/auth/invitation";
 import { useState, useEffect } from "react";
 import Link from "@/components/ui/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -260,7 +261,7 @@ function PendingInvitation() {
   const [pending, setPending] = useState(false);
   useEffect(() => {
     try {
-      if (/^[a-f0-9]{24}$/.test(sessionStorage.getItem("bs:invite") || "")) {
+      if (pendingInvite()) {
         queueMicrotask(() => setPending(true));
       }
     } catch { /* Private browsing can block storage. */ }
@@ -269,7 +270,7 @@ function PendingInvitation() {
   return <div className="flex items-center justify-center gap-3 bg-primary/10 p-2 text-xs">
     <Link className="font-semibold underline" href="/gems#refer">Finish accepting your writer invitation</Link>
     <button onClick={() => {
-      try { sessionStorage.removeItem("bs:invite"); } catch {}
+      rememberInvite("");
       setPending(false);
     }}>Dismiss</button>
   </div>;

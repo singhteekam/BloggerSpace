@@ -1597,14 +1597,7 @@ exports.oauthGoogleCallback = async (req, res) => {
 
 // Passport Login Callback
 exports.authPassportCallback = async (req, res, next) => {
-  console.log("Inside auth passport callback: ", req.user?.email);
   if (req.user) {
-    console.log("Inside if of auth passport callback: ", req.user?.email);
-
-    console.log(
-      "Inside if of auth passport callback Email 830: ",
-      req.user.email
-    );
     User.findOne({ email: req.user.email })
       .then(async (user) => {
         if (!user) {

@@ -146,3 +146,30 @@ test("SMTP outage including the separate admin copy cannot crash the process", a
   assert.equal(attempt.json.adminCopy, "failed");
   assert.equal((await call(s.admin, "admin/newsletter/history")).status, 200);
 });
+
+test("readable signup aliases are stable, work after rename and keep legacy links valid", async () => {
+  const s = seed();
+  const legacy = "abcdef1234567890abcdef12";
+  await models.Invite.create({ _id: s.author._id, code: legacy, createdAt: istNow() });
+  const { json: link } = await call(s.author, member + "/link", {});
+  assert.match(link.alias, /^asha-[a-z0-9]{6}$/);
+  assert.equal(link.code, legacy);
+  s.author.userName = "another";
+  assert.equal((await call(s.author, member + "/link", {})).json.alias, link.alias);
+  s.other.createdAt = istNow();
+  assert.equal((await call(s.other, member)).json.eligibility, "eligible");
+  assert.equal((await call(s.other, member + "/claim", { code: link.alias.toUpperCase() })).status, 200);
+  assert.equal((await call(s.other, member)).json.eligibility, "claimed");
+  assert.equal((await call(s.other, member + "/claim", { code: legacy })).status, 409);
+  s.reviewer.createdAt = istNow();
+  assert.equal((await call(s.reviewer, member + "/claim", { code: legacy })).status, 200);
+});
+test("dashboard explains why a member cannot claim and does not create rejected attributions", async () => {
+  const s = seed();
+  s.other.createdAt = new Date(istNow().getTime() - 8 * 86400000);
+  assert.equal((await call(s.other, member)).json.eligibility, "expired");
+  s.other.createdAt = istNow();
+  s.blog({ authorDetails: s.other._id });
+  assert.equal((await call(s.other, member)).json.eligibility, "published");
+  assert.equal(rows(models.Referral).length, 0);
+});

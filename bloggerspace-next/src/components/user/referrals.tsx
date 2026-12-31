@@ -12,38 +12,34 @@ import { apiMessage } from "@/lib/api/content";
 import { formatDate } from "@/lib/utils/html";
 import { LoadError } from "@/components/ui/load-error";
 
-const key = "bs:invite";
+import { useRouter } from "next/navigation";
+import { pendingInvite, rememberInvite as remember, validInvite } from "@/lib/auth/invitation";
 const stateLabels = {
   pending: "Waiting for a published blog",
   review: "Awaiting admin review",
   awarded: "Awarded",
-  declined: "Declined",
+  declined: "Not eligible · declined by admin",
 };
-function remember(code: string) {
-  try {
-    if (code) sessionStorage.setItem(key, code);
-    else sessionStorage.removeItem(key);
-  } catch {
-    /* manual entry works */
-  }
-}
 export function Referrals() {
+  const router = useRouter();
   const { user, isLoading } = useAuth();
   const [code, setCode] = useState("");
   useEffect(() => {
     const load = () => {
-      const match = location.hash.match(/^#invite-([a-f0-9]{24})$/);
-      let remembered = "";
-      try {
-        remembered = sessionStorage.getItem(key) || "";
-      } catch {}
-      setCode(match?.[1] || remembered);
-      if (match) document.getElementById("refer")?.scrollIntoView();
+      if (isLoading) return;
+      const raw = location.hash.startsWith("#invite-") ? location.hash.slice(8).toLowerCase() : "";
+      const linked = validInvite(raw) ? raw : "";
+      if (linked && !user) {
+        router.replace("/signup#ref=" + linked);
+        return;
+      }
+      setCode(linked || pendingInvite());
+      if (linked || location.hash === "#refer") document.getElementById("refer")?.scrollIntoView();
     };
     queueMicrotask(load);
     window.addEventListener("hashchange", load);
     return () => window.removeEventListener("hashchange", load);
-  }, []);
+  }, [router, user, isLoading]);
   return (
     <section id="refer" className="mb-8 scroll-mt-24 overflow-hidden rounded-2xl border border-primary/25 bg-card">
       <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1fr_1.3fr]">
@@ -130,8 +126,8 @@ function Member({ id, code, setCode }: { id: string; code: string; setCode: (v: 
   });
   const issue = useMutation({
     mutationFn: referrals.link,
-    onSuccess: ({ code }) => {
-      qc.setQueriesData<Rewards>({ queryKey: cache }, (old) => old && { ...old, code });
+    onSuccess: ({ code, alias }) => {
+      qc.setQueriesData<Rewards>({ queryKey: cache }, (old) => old && { ...old, code, alias });
     },
     onError: (e) => toast.error(apiMessage(e)),
   });
@@ -145,13 +141,16 @@ function Member({ id, code, setCode }: { id: string; code: string; setCode: (v: 
     onSuccess: () => {
       clear();
       toast.success("Invitation accepted");
-      qc.setQueriesData<Rewards>({ queryKey: cache }, (old) => old && { ...old, claimed: true, canClaim: false });
+      qc.setQueriesData<Rewards>(
+        { queryKey: cache },
+        (old) => old && { ...old, claimed: true, eligibility: "claimed", canClaim: false },
+      );
     },
   });
   if (query.isError) return <LoadError query={query} what="your referrals" />;
   const data = query.data;
   if (!data) return <p role="status">Loading referrals…</p>;
-  const url = data.code ? location.origin + "/gems#invite-" + data.code : "";
+  const url = data.alias ? location.origin + "/signup#ref=" + data.alias : "";
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
@@ -172,15 +171,24 @@ function Member({ id, code, setCode }: { id: string; code: string; setCode: (v: 
           <Input
             aria-label="Invite code"
             value={code}
-            onChange={(e) => setCode(e.target.value.trim().toLowerCase())}
+            onChange={(e) => {
+              claim.reset();
+              setCode(e.target.value.trim().toLowerCase());
+            }}
             autoComplete="off"
-            maxLength={24}
+            maxLength={25}
           />
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button disabled={!/^[0-9a-f]{24}$/.test(code) || claim.isPending} onClick={() => claim.mutate(code)}>
+            <Button disabled={!validInvite(code) || claim.isPending} onClick={() => claim.mutate(code)}>
               Accept invite
             </Button>
-            <Button variant="ghost" onClick={clear}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                claim.reset();
+                clear();
+              }}
+            >
               Clear
             </Button>
           </div>
@@ -191,14 +199,27 @@ function Member({ id, code, setCode }: { id: string; code: string; setCode: (v: 
           )}
         </details>
       )}
-      {data.claimed && <p className="font-medium text-primary">Invitation accepted</p>}
-      {!data.canClaim && code && (
-        <p>
-          Invitations are for new writers only.{" "}
-          <button className="underline" onClick={clear}>
-            Clear code
-          </button>
-        </p>
+      {!data.canClaim && (
+        <div role="status" className="rounded-lg border bg-card p-3 text-sm">
+          <p className="font-semibold">
+            {data.eligibility === "claimed" ? "Invitation accepted" : "Not eligible to accept an invitation"}
+          </p>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            {data.eligibility === "claimed"
+              ? "Only one invitation is allowed per account."
+              : data.eligibility === "declined"
+                ? "Admin declined this referral. A second invitation cannot be accepted."
+                : data.eligibility === "published"
+                  ? "You already have a published or archived blog."
+                  : "The 7-day signup window has closed."}{" "}
+            You can still invite other writers.
+          </p>
+          {code && (
+            <button className="mt-1 underline" onClick={clear}>
+              Clear code
+            </button>
+          )}
+        </div>
       )}
       <div className="flex flex-wrap justify-between gap-2">
         <b>{data.total} accepted</b>
@@ -208,7 +229,18 @@ function Member({ id, code, setCode }: { id: string; code: string; setCode: (v: 
       </div>
       {url ? (
         <div className="space-y-2">
-          <Input readOnly value={url} aria-label="Personal invite link" onFocus={(e) => e.target.select()} />
+          <div className="rounded-lg border bg-card px-3 py-2">
+            <p className="text-xs text-muted-foreground">Your invite code</p>
+            <p className="mb-2 break-all font-semibold text-primary">{data.alias}</p>
+            <textarea
+              readOnly
+              value={url}
+              aria-label="Personal invite link"
+              rows={2}
+              className="block w-full resize-none break-all bg-transparent text-xs leading-5 focus-visible:outline-primary"
+              onFocus={(e) => e.target.select()}
+            />
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={copy}>
               <Copy />
@@ -227,7 +259,7 @@ function Member({ id, code, setCode }: { id: string; code: string; setCode: (v: 
         </div>
       ) : (
         <Button onClick={() => issue.mutate()} disabled={issue.isPending}>
-          Create my invite link
+          {data.code ? "Get my shorter invite link" : "Create my invite link"}
         </Button>
       )}
       <h3 className="border-t border-border pt-3 font-semibold">Referral activity</h3>

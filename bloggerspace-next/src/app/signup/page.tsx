@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useAuth } from "@/contexts/auth-context";
+import { pendingInvite, rememberInvite, validInvite } from "@/lib/auth/invitation";
+import { useEffect, useState } from "react";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Eye, EyeOff, CheckCircle2, XCircle } from "lucide-react";
@@ -47,6 +49,35 @@ type FormValues = z.infer<typeof schema>;
 
 export default function SignupPage() {
   const router = useRouter();
+  const {user,isLoading}=useAuth();
+  const [invitation,setInvitation]=useState("");
+  const [temporary,setTemporary]=useState(false);
+  useEffect(()=>{
+    if(isLoading)return;
+    function read(){
+      const raw=location.hash.startsWith("#ref=")?location.hash.slice(5).toLowerCase():pendingInvite();
+      const code=validInvite(raw)?raw:"";
+      if(raw&&!code)rememberInvite("");
+      if(code){
+        const stored=rememberInvite(code);
+        if(user){
+          if(user.role==="Admin")rememberInvite("");
+          router.replace(user.role==="Admin"?"/admin/gems?tab=referrals":"/gems#invite-"+code);
+          return;
+        }
+        setTemporary(!stored);
+      }
+      setInvitation(code);
+    }
+    queueMicrotask(read);
+    window.addEventListener("hashchange",read);
+    return ()=>window.removeEventListener("hashchange",read);
+  },[router,isLoading,user]);
+  function removeInvite(){
+    rememberInvite("");
+    setInvitation("");
+    window.history.replaceState(history.state,"",location.pathname+location.search);
+  }
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -57,11 +88,11 @@ export default function SignupPage() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
-  const passwordValue = watch("password", "");
+  const passwordValue = useWatch({ control, name: "password", defaultValue: "" });
 
   const onSubmit = async (data: FormValues) => {
     try {
@@ -99,6 +130,13 @@ export default function SignupPage() {
           <p className="mt-1.5 text-[0.9375rem] leading-6 text-muted-foreground">
             Join BloggerSpace — it&apos;s free.
           </p>
+
+          {invitation && <aside className="mt-4 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-sm leading-5">
+            <p className="font-semibold text-primary">Writer invitation · <span className="break-all">{invitation}</span></p>
+            <p className="mt-1">Create your account and verify it. You can then accept the invitation within 7 days, before publishing your first blog.</p>
+            <p className="mt-1 text-xs text-muted-foreground">{temporary?"Storage is blocked. Copy this code and enter it in Earn → Refer & Earn after signup.":"This tab remembers the code. Existing member? Sign in to check eligibility."}</p>
+            <button type="button" onClick={removeInvite} className="mt-2 text-xs font-medium underline">Continue without an invitation</button>
+          </aside>}
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
             {/* Full name */}

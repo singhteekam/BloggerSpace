@@ -1,9 +1,10 @@
 const mongoose = require("mongoose");
 const id = mongoose.Schema.Types.ObjectId;
-// One invite per inviter, one referral per new writer. Neither uses a public username.
+// One invite per inviter, one referral per new writer. The public alias is stable even after a username change.
 const invite = new mongoose.Schema(
   {
     _id: id,
+    alias: { type: String, unique: true, sparse: true },
     code: { type: String, required: true, unique: true },
     createdAt: { type: Date, required: true },
   },

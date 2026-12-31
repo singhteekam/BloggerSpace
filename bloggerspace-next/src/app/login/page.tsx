@@ -1,4 +1,5 @@
 "use client";
+import { afterAuth } from "@/lib/auth/invitation";
 
 import { useState, Suspense } from "react";
 import Link from "@/components/ui/link";
@@ -53,11 +54,11 @@ function LoginContent() {
   const handleLoginSuccess = (token: string, userDetails: Parameters<typeof login>[1]) => {
     login(token, userDetails);
     if (userDetails.role === "reviewer") {
-      toast.success("Welcome back! Redirecting to Reviewer Dashboard…");
-      router.push("/reviewer");
+      toast.success("Welcome back!");
+      router.push(afterAuth("/reviewer"));
     } else {
       toast.success("Welcome back!");
-      router.push("/");
+      router.push(afterAuth());
     }
   };
 

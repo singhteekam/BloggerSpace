@@ -1,4 +1,5 @@
 "use client";
+import { afterAuth } from "@/lib/auth/invitation";
 
 import { useState, useEffect, useRef } from "react";
 import Link from "@/components/ui/link";
@@ -29,7 +30,7 @@ export default function VerifyOtpPage() {
   useEffect(() => {
     // Read email from URL query param — using window.location directly to avoid Suspense wrapper
     const params = new URLSearchParams(window.location.search);
-    setEmail(params.get("email") ?? "");
+    queueMicrotask(() => setEmail(params.get("email") ?? ""));
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -62,7 +63,7 @@ export default function VerifyOtpPage() {
       const { token, userDetails } = res.data;
       login(token, userDetails);
       toast.success("Email verified! Welcome to BloggerSpace.");
-      router.replace("/");
+      router.replace(afterAuth());
     } catch (err) {
       const message = isAxiosError(err)
         ? (err.response?.data?.message ?? "Verification failed. Please try again.")
