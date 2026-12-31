@@ -1,3 +1,4 @@
+import { developer } from "@/lib/constants/developer";
 import { streamText, convertToModelMessages, stepCountIs, type UIMessage } from "ai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { CHAT_RATE_LIMIT, CHAT_MAX_HISTORY } from "@/lib/constants/chat";
@@ -40,6 +41,7 @@ After a tool returns, summarise the result clearly and always present each blog 
 - Anyone can register. Existing users can apply to become a reviewer from their profile.
 - Users can save blogs, follow authors, comment on published blogs.
 - Login supports email/password and email OTP.
+- The platform is called BloggerSpace. For questions about the site itself or to reach its team, point to [/about](/about) and [/contact](/contact).
 
 # Navigation routes (use these as clickable Markdown links when relevant)
 - Sign up: [/signup](/signup)
@@ -52,7 +54,7 @@ After a tool returns, summarise the result clearly and always present each blog 
 - Apply to be a reviewer: [/bloggerspace/apply-reviewer](/bloggerspace/apply-reviewer)
 - Community: [/community](/community)
 - Settings: [/bloggerspace/settings](/bloggerspace/settings)
-- About the developer: [/aboutdeveloper](/aboutdeveloper)
+${developer ? "- About the developer: [/aboutdeveloper](/aboutdeveloper)\n" : ""}- About BloggerSpace: [/about](/about)
 - Editorial guidelines and AI policy: [/guidelines](/guidelines)
 - Contact: [/contact](/contact)
 

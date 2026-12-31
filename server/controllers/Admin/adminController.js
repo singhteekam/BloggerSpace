@@ -9,6 +9,7 @@ const Blog = require("../../models/Blog");
 const mongoose = require("mongoose");
 const pako = require("pako");
 const sendEmail = require("../../services/mailer");
+const { adminInbox, contactLink, siteUrl } = require("../../utils/brand");
 const generateSitemap = require('../../utils/generateSitemap');
 const { revalidate } = require("../../utils/revalidate");
 // exceljs + pdfkit are heavy and only used by the report endpoints — require them
@@ -388,7 +389,7 @@ exports.saveEditedInReviewBlog = async (req, res) => {
         <p>
           <a class="btn" href="${process.env.FRONTEND_URL}/blogs/${slug}">Read your blog</a>
           &nbsp;
-          <a class="btn-outline" href="${process.env.FRONTEND_URL}/newblog">Write another</a>
+          <a class="btn-outline" href="${process.env.FRONTEND_URL}/bloggerspace/newblog">Write another</a>
         </p>
       </div>
     `;
@@ -403,7 +404,7 @@ exports.saveEditedInReviewBlog = async (req, res) => {
     }
 
     // Sending mail to admin
-    const receiver2 = process.env.EMAIL;
+    const receiver2 = adminInbox();
     const subject2 = "Blog published — BloggerSpace";
     const html2 = `
       <div class="content">
@@ -718,7 +719,7 @@ exports.rejectReviewerRequest = async (req, res) => {
         <p>Thank you for your interest in joining the BloggerSpace Reviewer Panel.</p>
         <p>After reviewing your application, we're unable to approve it at this time.</p>
         <div class="info-box">You're welcome to continue writing and re-apply in the future. We appreciate your enthusiasm for the platform!</div>
-        <p>If you have any questions, please reach out at <a href="mailto:${process.env.EMAIL}">${process.env.EMAIL}</a>.</p>
+        <p>If you have any questions, please reach out at ${contactLink()}.</p>
       </div>`;
 
     res.json({ message: "Reviewer request rejected." });
@@ -780,7 +781,7 @@ exports.removeFromReviewerRole= async(req, res)=>{
         <h2>Hi ${target.fullName},</h2>
         <p>Your reviewer access on BloggerSpace has been removed by an admin.</p>
         <p>You can still use BloggerSpace as a regular user. If you'd like to re-apply in the future, visit your profile settings.</p>
-        <div class="warn-box">If you believe this was done in error, please contact us at <a href="mailto:${process.env.EMAIL}">${process.env.EMAIL}</a>.</div>
+        <div class="warn-box">If you believe this was done in error, please contact us at ${contactLink()}.</div>
       </div>`;
 
     res.json({ message: "Reviewer removed successfully" });
@@ -822,7 +823,7 @@ exports.discardAnyBlog = async (req, res) => {
           <p>Your blog has been <strong>discarded</strong> by an admin and is no longer published.</p>
           <div class="info-box"><strong>Title:</strong> ${blog.title}</div>
           <p>If you believe this was a mistake or have questions, reach us at
-            <a href="mailto:${process.env.EMAIL}">${process.env.EMAIL}</a>.</p>
+            ${contactLink()}.</p>
         </div>`;
       sendEmail(authorEmail, "Your blog was discarded — BloggerSpace", authorHtml)
         .catch((e) => console.error("Discard email (author) failed:", e));
@@ -836,7 +837,7 @@ exports.discardAnyBlog = async (req, res) => {
           <strong>Author:</strong> ${author?.fullName || author?.email || "Unknown"}
         </div>
       </div>`;
-    sendEmail(process.env.EMAIL, "Blog discarded — BloggerSpace", adminHtml)
+    sendEmail(adminInbox(), "Blog discarded — BloggerSpace", adminHtml)
       .catch((e) => console.error("Discard email (admin) failed:", e));
   } catch (error) {
     if (sendLifecycleError(error, res)) return;
@@ -1028,7 +1029,7 @@ exports.deleteUserAccount = async (req, res) => {
       <div class="content">
         <h2>Account removed</h2>
         <p>Your BloggerSpace account has been permanently removed by an admin.</p>
-        <div class="warn-box">If you believe this was done in error or have any questions, please contact us at <a href="mailto:${process.env.EMAIL}">${process.env.EMAIL}</a>.</div>
+        <div class="warn-box">If you believe this was done in error or have any questions, please contact us at ${contactLink()}.</div>
       </div>
     `;
 
@@ -1061,7 +1062,7 @@ exports.deactivateUserAccount = async (req, res) => {
             You will not be able to sign in until your account is reactivated.
             If you believe this was done in error or need assistance, please contact our support team.
           </div>
-          <p><a class="btn" href="mailto:${process.env.EMAIL}">Contact Support</a></p>
+          <p><a class="btn" href="${siteUrl()}/contact">Contact Support</a></p>
         </div>`;
       sendEmail(user.email, "Your BloggerSpace account has been deactivated", html).catch(console.error);
     }
@@ -1195,7 +1196,7 @@ exports.deleteCommunityPost = async (req, res) => {
   try {
     await Community.findByIdAndDelete(id);
 
-    const receiver = process.env.EMAIL;
+    const receiver = adminInbox();
     const subject = `Community post ${id} deleted`;
     const html = `
           <div class="content">
@@ -1630,7 +1631,7 @@ exports.downloadExcelReport = async (req,res)=>{
   const buffer = await workbook.xlsx.writeBuffer();
 
   // Sending mail to Admin
-  const receiver = process.env.EMAIL;
+  const receiver = adminInbox();
   const subject = `Excel Report generated at ${new Date()} `;
   const html = `
 <div class="content">
@@ -1690,7 +1691,7 @@ exports.downloadPDFReport= async (req, res)=>{
     pdfBuffer = Buffer.concat(pdfBuffer);
 
       // Sending mail to Admin
-  const receiver = process.env.EMAIL;
+  const receiver = adminInbox();
   const subject = `PDF Report generated at ${new Date()} `;
   const html = `
   <div class="content">

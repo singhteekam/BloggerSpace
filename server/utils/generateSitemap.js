@@ -3,8 +3,9 @@ const { SitemapStream, streamToPromise } = require("sitemap");
 const Blog = require("../models/Blog");
 const Community = require("../models/Community");
 const { PUBLIC_STATUSES } = require("./publicBlog");
+const { siteUrl } = require("./brand");
 
-const SITE_URL = process.env.BLOGGERSPACE1 || "https://www.singhteekam.in";
+const SITE_URL = siteUrl();
 
 // The sitemap search engines read is the frontend's own (bloggerspace-next/src/app/sitemap.ts).
 // This copy must list the same kind of addresses: canonical content pages only.
@@ -13,7 +14,7 @@ const STATIC_LINKS = [
   `${SITE_URL}/community`,
   `${SITE_URL}/guidelines`,
   `${SITE_URL}/adminblogs`,
-  `${SITE_URL}/aboutdeveloper`,
+  ...(process.env.SHOW_DEVELOPER === "true" ? [`${SITE_URL}/aboutdeveloper`] : []),
   `${SITE_URL}/about`,
   `${SITE_URL}/contact`,
   `${SITE_URL}/privacypolicy`,

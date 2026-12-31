@@ -4,14 +4,17 @@ import Link from "@/components/ui/link";
 import { Mail, ExternalLink } from "lucide-react";
 import { GitHubIcon, LinkedInIcon, XIcon } from "@/components/icons/brand-icons";
 import { Button } from "@/components/ui/button";
-import { siteConfig } from "@/lib/constants/site";
+import { redirect } from "next/navigation";
+import { developer } from "@/lib/constants/developer";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = pageMetadata({
-  title: "About the Developer — Teekam Singh",
-  description: `Meet ${siteConfig.author.name}, the full-stack developer behind BloggerSpace. Background, skills, projects, and how to get in touch.`,
-  path: "/aboutdeveloper",
-});
+export const metadata: Metadata = developer
+  ? pageMetadata({
+      title: `About the Developer — ${developer.name}`,
+      description: `Meet ${developer.name}, the full-stack developer behind BloggerSpace. Background, skills, projects, and how to get in touch.`,
+      path: "/aboutdeveloper",
+    })
+  : { robots: { index: false } };
 
 const TECH_STACK = [
   "MongoDB", "Express.js", "React", "Node.js",
@@ -19,40 +22,25 @@ const TECH_STACK = [
   "JWT Auth", "Firebase", "Git",
 ] as const;
 
-const SOCIAL_LINKS = [
-  {
-    icon: GitHubIcon,
-    label: "GitHub",
-    href: "https://github.com/singhteekam",
-    handle: "singhteekam",
-  },
-  {
-    icon: LinkedInIcon,
-    label: "LinkedIn",
-    href: "https://linkedin.com/in/singhteekam",
-    handle: "singhteekam",
-  },
-  {
-    icon: XIcon,
-    label: "X (Twitter)",
-    href: "https://x.com/singhteekam",
-    handle: "@singhteekam",
-  },
-  {
-    icon: Mail,
-    label: "Email",
-    href: `mailto:${siteConfig.author.email}`,
-    handle: siteConfig.author.email,
-  },
-] as const;
+const handleOf = (url: string) => url.split("/").pop() ?? "";
 
 export default function AboutDeveloperPage() {
+  // next.config.ts already sends visitors to /about while the developer is not shown.
+  if (!developer) redirect("/about");
+
+  const SOCIAL_LINKS = [
+    { icon: GitHubIcon, label: "GitHub", href: developer.github, handle: handleOf(developer.github) },
+    { icon: LinkedInIcon, label: "LinkedIn", href: developer.linkedin, handle: handleOf(developer.linkedin) },
+    { icon: XIcon, label: "X (Twitter)", href: developer.x, handle: `@${handleOf(developer.x)}` },
+    { icon: Mail, label: "Email", href: `mailto:${developer.email}`, handle: developer.email },
+  ];
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
       <header className="grid items-center gap-6 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-10 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-16">
-        <ProtectedImage src="/brand/dev.jpeg" alt="Teekam Singh" width={288} height={288} className="aspect-square w-32 rounded-lg object-cover sm:w-full" priority />
+        <ProtectedImage src="/brand/dev.jpeg" alt={developer.name} width={288} height={288} className="aspect-square w-32 rounded-lg object-cover sm:w-full" priority />
         <div>
-          <h1 className="font-serif text-[2.25rem] font-semibold leading-[1.08] tracking-[-0.022em] sm:text-5xl">{siteConfig.author.name}</h1>
+          <h1 className="font-serif text-[2.25rem] font-semibold leading-[1.08] tracking-[-0.022em] sm:text-5xl">{developer.name}</h1>
           <p className="mt-2 font-semibold text-primary">Full-stack developer. Runs BloggerSpace.</p>
           <p className="mt-4 max-w-2xl text-pretty text-[1.0625rem] leading-7 text-muted-foreground">
             I&apos;m a full-stack developer from India, and I like building products that are
@@ -60,7 +48,7 @@ export default function AboutDeveloperPage() {
             learn the MERN stack. It has since grown into a full platform on Next.js.
           </p>
           <Button asChild className="mt-6" variant="outline">
-            <Link href={siteConfig.author.url} target="_blank" rel="noopener noreferrer" aria-label="Teekam Singh's portfolio">
+            <Link href={developer.url} target="_blank" rel="noopener noreferrer" aria-label={`${developer.name}'s portfolio`}>
               Personal website
               <ExternalLink className="size-3.5" />
             </Link>

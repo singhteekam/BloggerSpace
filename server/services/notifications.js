@@ -7,10 +7,11 @@ const FcmToken = require("../models/FcmToken");
 const AdminConfig = require("../models/AdminConfig");
 const NotificationLog = require("../models/NotificationLog");
 const logger = require("../utils/Logging/logs");
+const { siteUrl } = require("../utils/brand");
 
 const PUBLISHED = { $in: ["PUBLISHED", "ADMIN_PUBLISHED"] };
 const FCM_BATCH = 500; // FCM multicast hard limit per call
-const SITE_URL = process.env.FRONTEND_URL || "https://www.singhteekam.in";
+const SITE_URL = siteUrl();
 
 // Initialise firebase-admin exactly once. In the deployed Cloud Functions
 // runtime this uses Application Default Credentials automatically (no key file).

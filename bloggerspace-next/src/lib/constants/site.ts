@@ -1,18 +1,25 @@
+import { developer } from "./developer";
+
+const name = "BloggerSpace";
+const fullName = developer ? `${name} by ${developer.name}` : name;
+
+// A public contact address is shown only once one is configured.
+const contact = (process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "").trim();
+
 export const siteConfig = {
-  name: "BloggerSpace",
-  fullName: "BloggerSpace by Teekam Singh",
-  shortName: "BloggerSpace",
+  name,
+  fullName,
+  shortName: name,
   tagline: "Write. Get reviewed. Get read.",
-  description:
-    "BloggerSpace by Teekam Singh: blogs on any subject the writer knows well, from travel, food and family to work, culture and technology. New blogs are approved by a person before they are published.",
-  url: process.env.NEXT_PUBLIC_FRONTEND_URL ?? "https://singhteekam.in",
+  description: `${fullName}: blogs on any subject the writer knows well, from travel, food and family to work, culture and technology. New blogs are approved by a person before they are published.`,
+  // The one public address of the website. A domain move changes NEXT_PUBLIC_FRONTEND_URL, not code.
+  url: (process.env.NEXT_PUBLIC_FRONTEND_URL || "https://www.singhteekam.in").replace(/\/+$/, ""),
   ogImage: "/opengraph-image", // generated 1200×630 card (app/opengraph-image.tsx)
-  author: {
-    name: "Teekam Singh",
-    url: process.env.NEXT_PUBLIC_PORTFOLIO_URL ?? "https://portfolio.singhteekam.in",
-    email: "singhteekam.in@gmail.com",
-  },
+  contactEmail: /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(contact) ? contact : null,
   locale: "en_IN",
-} as const;
+};
+
+/** The address as people read it, without "https://". */
+export const siteHost = siteConfig.url.replace(/^https?:\/\//, "");
 
 export type SiteConfig = typeof siteConfig;

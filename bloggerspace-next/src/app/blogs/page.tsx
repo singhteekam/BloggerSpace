@@ -10,6 +10,7 @@ import { BlogCard } from "@/components/blog/blog-card";
 import { BlogSearch } from "@/components/blog/blog-search";
 import { Pagination } from "@/components/blog/pagination";
 import { summarise } from "@/lib/blogs/summary";
+import { siteConfig } from "@/lib/constants/site";
 import {
   fetchBlogs,
   fetchFilteredBlogs,
@@ -48,7 +49,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const base = pageMetadata({
     title: page > 1 ? `Browse Blogs – Page ${page}` : "Browse Blogs",
     description:
-      "Browse blogs on BloggerSpace by Teekam Singh and its community of writers. Search, or filter by category and tag.",
+      `Browse blogs on ${siteConfig.fullName} from its community of writers. Search, or filter by category and tag.`,
     // Every page is its own canonical: pointing page 2 at page 1 hides the
     // blogs that are only linked from page 2.
     path: params ? `/blogs?${params}` : "/blogs",

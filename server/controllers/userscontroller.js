@@ -10,6 +10,7 @@ const mongoose = require("mongoose");
 const Blogs = require("../models/Blog");
 const { withAvailability } = require("../utils/savedReferences");
 const sendEmail = require("../services/mailer");
+const { address, adminInbox, contactInbox, contactLink } = require("../utils/brand");
 const validateUsername = require("../utils/validateUsername");
 const Visit = require("../models/Visitor");
 const logger = require("./../utils/Logging/logs");
@@ -396,11 +397,11 @@ exports.verifyOtp = async (req, res) => {
     sendEmail(email, "Your BloggerSpace account is verified!", `
       <div class="content">
         <h2>You're verified, ${user.fullName}!</h2>
-        <p>Your email has been confirmed and your account is now active. Welcome to BloggerSpace — a space where every story is reviewed by a real human before it goes live.</p>
+        <p>Your email has been confirmed and your account is now active. Welcome to BloggerSpace. New blogs are approved by a person before they are published.</p>
         <p>
           <a class="btn" href="${process.env.FRONTEND_URL}/blogs">Explore Blogs</a>
           &nbsp;
-          <a class="btn-outline" href="${process.env.FRONTEND_URL}/newblog">Start Writing</a>
+          <a class="btn-outline" href="${process.env.FRONTEND_URL}/bloggerspace/newblog">Start Writing</a>
         </p>
       </div>
     `).catch((err) => logger.error("Failed to send verification success email: " + err));
@@ -539,16 +540,15 @@ exports.deleteAccount = async (req, res) => {
           You have been signed out and your account is no longer accessible.</p>
           <p>This action is <strong>irreversible</strong>. Your account and personal data will be
           permanently removed from our systems by <strong>${purgeDate}</strong>. If this was a mistake,
-          please contact us at ${process.env.EMAIL || "support"} as soon as possible.</p>
-          <p>— The BloggerSpace team</p>
+          please contact us through ${contactLink()} as soon as possible.</p>
         </div>
       `,
     ).catch((e) => logger.error("Delete-account user email failed: " + e.message));
 
     // Notify the admin so they can review / action it from the panel
-    if (process.env.EMAIL) {
+    if (adminInbox()) {
       sendEmail(
-        process.env.EMAIL,
+        adminInbox(),
         `Account deletion: ${user.email}`,
         `
           <div style="font-family:sans-serif;line-height:1.6;">
@@ -1291,7 +1291,7 @@ exports.requestReviewerRevoke = async (req, res) => {
       return res.status(400).json({ message: "You are not a reviewer." });
     }
 
-    const adminEmail = process.env.EMAIL;
+    const adminEmail = adminInbox();
     if (adminEmail) {
       sendEmail(
         adminEmail,
@@ -1521,21 +1521,21 @@ exports.contactUs = async (req, res) => {
     const email = safe(req.body.email, 200);
     const mobileNo = safe(req.body.mobileNo, 30);
     const message = safe(req.body.message, 5000);
-    sendEmail(
-      process.env.EMAIL,
-      "New contact us form",
+    // Awaited: the sender must hear about a failure, and the function must not stop mid-send.
+    await sendEmail(
+      contactInbox(),
+      "New contact form message — BloggerSpace",
       `<div class="content">
           <h2>Hi Admin,</h2>
           <p>Form details:</p>
           <p>Email: <b class="teal-green">${email}</b></p>
           <p>MobileNo: <b class="teal-green">${mobileNo}</b></p>
           <p>Message: <b class="teal-green">${message}</b></p>
-        </div>`
-    )
-      .then((response) => {
-        console.log("Email sent!!!");
-      })
-      .catch((err) => res.status(404).json("Error when sending mail"));
+        </div>`,
+      [],
+      // So that "Reply" in the inbox answers the person who wrote.
+      { replyTo: address(req.body.email) || undefined },
+    );
     return res.status(200).json("Email sent successfully");
   } catch (error) {
     return res.status(404).json("Error when sending mail...");

@@ -4,7 +4,7 @@
  * Import from here instead of hardcoding path strings in Link/router calls.
  * Update this file whenever a route is added, renamed, or removed.
  *
- * Domain: www.singhteekam.in
+ * Domain: NEXT_PUBLIC_FRONTEND_URL
  */
 
 // ── Public / Discovery ────────────────────────────────────────────────────────

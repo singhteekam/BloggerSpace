@@ -7,6 +7,7 @@ const mongoose = require("mongoose");
 const pako = require("pako");
 const { sanitizeArticle } = require("../../utils/contentHtml");
 const sendEmail = require("../../services/mailer");
+const { adminInbox } = require("../../utils/brand");
 const removeDuplicates = require("../../utils/removeDuplicates");
 const validateUsername = require("../../utils/validateUsername");
 const { checkBlogDuplicate } = require("../../utils/checkBlogDuplicate");
@@ -125,7 +126,7 @@ exports.reviewerApply = async (req, res) => {
           <strong>Email:</strong> ${user.email}
           ${motivationHtml}
         </div>
-        <p><a class="btn" href="${process.env.FRONTEND_URL}/admin">Open Admin Panel</a></p>
+        <p><a class="btn" href="${process.env.FRONTEND_URL}/admin/dashboard">Open Admin Panel</a></p>
       </div>`;
     const applicantHtml = `
       <div class="content">
@@ -136,7 +137,7 @@ exports.reviewerApply = async (req, res) => {
       </div>`;
 
     res.status(200).json({ message: "Application submitted successfully." });
-    sendEmail(process.env.EMAIL, "New Reviewer Application — BloggerSpace", adminHtml).catch(console.error);
+    sendEmail(adminInbox(), "New Reviewer Application — BloggerSpace", adminHtml).catch(console.error);
     sendEmail(user.email, "Application received — BloggerSpace Reviewer Panel", applicantHtml).catch(console.error);
   } catch (error) {
     res.status(500).json({ message: "Failed to submit application.", error: error.message });
@@ -495,7 +496,7 @@ exports.feedbackToAuthor = async (req, res) => {
         </div>
         <h3>Reviewer feedback</h3>
         <p>${feedback}</p>
-        <p><a class="btn" href="${process.env.FRONTEND_URL}/myblogs">View your blogs</a></p>
+        <p><a class="btn" href="${process.env.FRONTEND_URL}/bloggerspace/myblogs">View your blogs</a></p>
       </div>`;
     const reviewerHtml = `
       <div class="content">

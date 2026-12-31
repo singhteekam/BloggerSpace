@@ -72,7 +72,7 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | `/reviews` | `app/reviews/page.tsx` | 🌐 | `GET /api/reviews/approved` |
 | `/user/[username]` | `app/user/[username]/page.tsx` | 🌐 | `GET /api/users/profile/:username`, `GET /api/users/profile/:username/blogs`, follow/unfollow |
 | `/contact` | `app/contact/page.tsx` | 🌐 | `POST /api/users/contactus` |
-| `/about`, `/aboutdeveloper`, `/guidelines` (editorial + AI policy), `/privacypolicy`, `/termsandconditions` | respective `page.tsx` | 🌐 | static content |
+| `/about`, `/aboutdeveloper` (temporary redirect to `/about` unless `NEXT_PUBLIC_SHOW_DEVELOPER=true`), `/guidelines` (editorial + AI policy), `/privacypolicy`, `/termsandconditions` | respective `page.tsx` | 🌐 | static content |
 | `/maintenance` | `app/maintenance/page.tsx` | 🌐 | shown via middleware when maintenance mode on |
 
 ### 3.2 Auth

@@ -3,6 +3,7 @@ import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { WhatYouCanDoSection } from "@/app/_sections/what-you-can-do-section";
 import { pageMetadata } from "@/lib/seo/page-metadata";
+import { developer } from "@/lib/constants/developer";
 
 export const metadata: Metadata = pageMetadata({
   title: "About",
@@ -96,16 +97,25 @@ export default function AboutPage() {
 
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
         <section className="grid gap-6 lg:grid-cols-[18rem_minmax(0,42rem)] lg:gap-16">
-          <h2 className={TITLE}>Who runs this site</h2>
+          <h2 className={TITLE}>{developer ? "Who runs this site" : "An independent site"}</h2>
           <div className="space-y-4 text-base leading-7 text-foreground/85">
-            <p>
-              BloggerSpace is built and run by{" "}
-              <Link href="/aboutdeveloper" className="text-primary underline underline-offset-4">
-                Teekam Singh
-              </Link>
-              , a full-stack developer. It is an independent site, not a company or a news
-              organisation. Community members write blogs and some help as reviewers.
-            </p>
+            {developer ? (
+              <p>
+                BloggerSpace is built and run by{" "}
+                <Link href="/aboutdeveloper" className="text-primary underline underline-offset-4">
+                  {developer.name}
+                </Link>
+                , a full-stack developer. It is an independent site, not a company or a news
+                organisation. Community members write blogs and some help as reviewers.
+              </p>
+            ) : (
+              <p>
+                BloggerSpace is an independent site, not a company or a news organisation.
+                Community members write blogs and some help as reviewers. For questions or
+                corrections, use the{" "}
+                <Link href="/contact" className="text-primary underline underline-offset-4">Contact page</Link>.
+              </p>
+            )}
             <p>
               Blogs appear under their author&apos;s name. Many were prepared with help from AI
               tools, and those say so at the end. Our{" "}

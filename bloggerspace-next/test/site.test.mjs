@@ -347,3 +347,23 @@ test("discovery returns only public metadata, supports tags and keeps title-only
   assert.match(await html("/blogs?q=alpha"), /href="\/blogs\/published-1"/);
   assert.match(await html("/blogs?q=alpha&scope=title"), /No blogs found/);
 });
+
+test("the brand is BloggerSpace alone: no personal name, profile or address in any public page", async () => {
+  const PERSONAL = /teekam singh|singhteekam(?!\.in)|singhteekam\.in@|(?<!singh)teekam|github\.com\/singhteekam|linkedin\.com\/in\/|x\.com\/singhteekam|portfolio\./i;
+  for (const path of ["/", "/blogs", "/blogs/published-1", "/about", "/contact", "/guidelines", "/termsandconditions", "/community", "/login", "/signup", "/sitemap.xml"]) {
+    const found = (await html(path)).match(PERSONAL);
+    assert.equal(found?.[0], undefined, path);
+  }
+  // Only the policy names who is responsible for members' data.
+  assert.equal((await html("/privacypolicy")).match(/github\.com\/singhteekam|singhteekam\.in@|portfolio\./i), null);
+});
+
+test("the developer page is away for now, and comes back with the flag", async () => {
+  for (const path of ["/aboutdeveloper", "/brand/dev.jpeg", "/brand/dev-alt.jpg"]) {
+    const res = await get(path);
+    assert.equal(res.status, 307, path);
+    assert.match(res.headers.get("location"), /\/about$/, path);
+  }
+  assert.ok(!(await html("/sitemap.xml")).includes("aboutdeveloper"));
+  assert.ok((await html("/about")).includes("An independent site"));
+});

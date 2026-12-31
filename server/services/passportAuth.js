@@ -9,6 +9,7 @@ const User = require("../models/User");
 const bcrypt = require("bcrypt");
 const axios = require("axios");
 const sendEmail = require("./mailer");
+const { adminInbox } = require("../utils/brand");
 
 // Passport ignores what an async verify returns, so a failure inside one (the database, or the
 // provider's API) ended the process. It is handed to passport instead. Passport counts the
@@ -71,7 +72,7 @@ passport.use(
 
 
       const receiver = profile.emails[0].value;
-      const receiver2 = process.env.EMAIL;
+      const receiver2 = adminInbox();
       const subject = "Sign up success";
       const html = `<div class="content">
       <b>Hi ${profile.displayName},</b>
@@ -90,7 +91,8 @@ passport.use(
           console.error("Error sending email:", error);
           // Handle error
         });
-      sendEmail(receiver2, subject, html)
+      // The admin gets a notice of their own: the member's mail carries their password.
+      sendEmail(receiver2, "New member — BloggerSpace", `<div class="content"><h2>A new member joined</h2><p>Signed up with Google: <span class="teal-green">${receiver}</span></p></div>`)
         .then((response) => {
           console.log(`Email sent to ${receiver2}:`, response);
           // Handle success
@@ -187,7 +189,7 @@ passport.use(
 
 
       const receiver = emailResponse.data[0].email;
-      const receiver2 = process.env.EMAIL;
+      const receiver2 = adminInbox();
       const subject = "Sign up success";
       const html = `<div class="content">
       <b>Hi ${profile.displayName},</b>
@@ -206,7 +208,8 @@ passport.use(
           console.error("Error sending email:", error);
           // Handle error
         });
-      sendEmail(receiver2, subject, html)
+      // The admin gets a notice of their own: the member's mail carries their password.
+      sendEmail(receiver2, "New member — BloggerSpace", `<div class="content"><h2>A new member joined</h2><p>Signed up with GitHub: <span class="teal-green">${receiver}</span></p></div>`)
         .then((response) => {
           console.log(`Email sent to ${receiver2}:`, response);
           // Handle success

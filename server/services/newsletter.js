@@ -1,5 +1,6 @@
 const { unsubscribeUrl } = require("../utils/unsubscribe");
 const sendEmail = require("./mailer");
+const { adminInbox } = require("../utils/brand");
 const Newsletter = require("../models/Newsletter");
 const User = require("../models/User");
 const active = { status: "ACTIVE", isVerified: true, newsletterOptIn: true };
@@ -111,9 +112,10 @@ async function run(body, admin) {
   let adminCopy = campaign.adminCopy;
   if (offset === 0) {
     adminCopy = "skipped";
-    if (process.env.EMAIL && !campaign.recipients.some((r) => emailKey(r.email) === emailKey(process.env.EMAIL))) {
+    const copyTo = adminInbox();
+    if (copyTo && !campaign.recipients.some((r) => emailKey(r.email) === emailKey(copyTo))) {
       try {
-        await sendEmail(process.env.EMAIL, campaign.subject, campaign.message);
+        await sendEmail(copyTo, campaign.subject, campaign.message);
         adminCopy = "sent";
       } catch {
         adminCopy = "failed";

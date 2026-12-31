@@ -1,8 +1,21 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
+// Developer attribution. Off unless the variable is exactly "true".
+const showDeveloper = process.env.NEXT_PUBLIC_SHOW_DEVELOPER === "true";
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+
+  // Always written into the code, so that switched-off personal details are removed by the
+  // build instead of travelling to browsers.
+  env: { NEXT_PUBLIC_SHOW_DEVELOPER: showDeveloper ? "true" : "false" },
+
+  // Temporary redirects: the developer page and pictures come back with the flag.
+  async redirects() {
+    if (showDeveloper) return [];
+    return ["/aboutdeveloper", "/brand/dev.jpeg", "/brand/dev-alt.jpg"].map((source) => ({ source, destination: "/about", permanent: false }));
+  },
 
   // How long a CDN may hand out an old copy while it fetches a new one. The default is a year:
   // the first visitor of a quiet page could then get a copy from months ago.

@@ -82,7 +82,7 @@ export default async function Home() {
   return (
     <main className="pb-14 sm:pb-20">
       {blogs.length > 0 && <AdSenseScript />}
-      <h1 className={blogs.length ? "sr-only" : "mx-auto max-w-6xl px-4 pt-12 font-serif text-4xl sm:px-6"}>BloggerSpace by Teekam Singh</h1>
+      <h1 className={blogs.length ? "sr-only" : "mx-auto max-w-6xl px-4 pt-12 font-serif text-4xl sm:px-6"}>{siteConfig.fullName}</h1>
       {!blogs.length && (
         <p className="mx-auto max-w-6xl px-4 pt-3 text-muted-foreground sm:px-6">
           The featured blogs are unavailable right now. <Link href="/blogs" className="text-primary underline">Browse all blogs</Link>

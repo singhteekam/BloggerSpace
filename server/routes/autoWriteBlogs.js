@@ -5,6 +5,7 @@ const pako = require("pako");
 const fs = require("fs");
 const Blog = require("../models/Blog");
 const sendEmail = require("../services/mailer");
+const { adminInbox } = require("../utils/brand");
 const { checkBlogDuplicate } = require("../utils/checkBlogDuplicate");
 const { stripCodeFence } = require("../utils/aiContent");
 
@@ -174,7 +175,7 @@ router.get("/nextblog", async (req, res) => {
     <div class="info-box"><strong>Title:</strong> ${title}<br><strong>Category:</strong> ${category}</div>
     <p><a class="btn" href="${process.env.FRONTEND_URL}/admin/adminblogs/edit/${savedBlog._id}">Review draft</a></p>
   </div>`;
-    await sendEmail(process.env.EMAIL, "AI draft waiting for review — BloggerSpace", html)
+    await sendEmail(adminInbox(), "AI draft waiting for review — BloggerSpace", html)
       .catch((error) => console.error("Error sending email:", error));
 
     res.status(201).json({ message: `Draft created: ${title}. Review it in Admin Blogs before publishing.`, blogId: savedBlog._id });

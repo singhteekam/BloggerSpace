@@ -1,4 +1,5 @@
 import { siteConfig } from "@/lib/constants/site";
+import { developer } from "@/lib/constants/developer";
 import type { Blog } from "@/types/blog";
 
 export function websiteJsonLd() {
@@ -6,16 +7,12 @@ export function websiteJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: siteConfig.fullName,
-    alternateName: ["BloggerSpace", "Blogger Space", "Teekam Singh Blogs"],
+    alternateName: ["Blogger Space", ...(developer ? [`${developer.name} Blogs`] : [])],
     url: siteConfig.url,
     description: siteConfig.description,
     inLanguage: "en",
     publisher: { "@id": `${siteConfig.url}/#organization` },
-    author: {
-      "@type": "Person",
-      name: siteConfig.author.name,
-      url: siteConfig.author.url,
-    },
+    ...(developer ? { author: { "@type": "Person", name: developer.name, url: developer.url } } : {}),
     potentialAction: {
       "@type": "SearchAction",
       target: { "@type": "EntryPoint", urlTemplate: `${siteConfig.url}/blogs?q={search_term_string}` },
@@ -24,38 +21,34 @@ export function websiteJsonLd() {
   };
 }
 
-// Brand entity — helps Google associate the site with "BloggerSpace" and its
-// founder for the Knowledge Graph.
+// Brand entity — helps Google associate the site with "BloggerSpace".
 export function organizationJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
     "@id": `${siteConfig.url}/#organization`,
     name: siteConfig.fullName,
-    alternateName: ["BloggerSpace", "Blogger Space"],
+    alternateName: ["Blogger Space"],
     url: siteConfig.url,
     logo: `${siteConfig.url}/brand/logo128x128.png`,
     description: siteConfig.description,
-    founder: {
-      "@type": "Person",
-      name: siteConfig.author.name,
-      url: siteConfig.author.url,
-    },
+    ...(developer ? { founder: { "@type": "Person", name: developer.name, url: developer.url } } : {}),
   };
 }
 
-// Person entity for the owner/developer — targets "Teekam Singh" searches.
+/** The developer as a person, or null while the developer is not shown. */
 export function personJsonLd() {
+  if (!developer) return null;
   return {
     "@context": "https://schema.org",
     "@type": "Person",
     "@id": `${siteConfig.url}/#person`,
-    name: siteConfig.author.name,
-    alternateName: "singhteekam",
-    url: siteConfig.author.url,
+    name: developer.name,
+    alternateName: developer.github.split("/").pop(),
+    url: developer.url,
     jobTitle: "Full-Stack Developer",
     worksFor: { "@type": "Organization", name: siteConfig.fullName, url: siteConfig.url },
-    sameAs: [siteConfig.author.url].filter(Boolean),
+    sameAs: [developer.url],
   };
 }
 

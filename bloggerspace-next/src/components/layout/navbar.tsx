@@ -73,7 +73,7 @@ export function Navbar() {
       <div className="mx-auto flex h-15 max-w-6xl items-center gap-1 px-4 max-[360px]:px-2.5 sm:h-18 sm:px-6">
         {/* Logo */}
         <Link href="/" aria-label="Go to BloggerSpace home" className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Logo size={36} className="max-[380px]:[&>img]:hidden" />
+          <Logo size={36} className="max-[359px]:[&>img]:hidden max-[400px]:gap-1.5 max-[400px]:[&>img]:size-8" />
         </Link>
 
         {/* Desktop nav links */}

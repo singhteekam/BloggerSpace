@@ -4,16 +4,15 @@
 // in the <style> block below (.content, .otp-code, .btn, .info-box, etc.).
 
 const nodemailer = require("nodemailer");
+const { siteUrl, siteHost, sender, replyTo } = require("../utils/brand");
 
 // ── Brand / URL constants ──────────────────────────────────────────────────
-const SITE_URL = process.env.FRONTEND_URL || "https://www.singhteekam.in";
-
-// Logo is served from the backend's /assets/ static route (app.js).
-// Add BACKEND_URL to your .env.local (e.g. https://api.yourdomain.com).
-// Falls back to the frontend CDN copy if BACKEND_URL is not set.
-const LOGO_URL = process.env.BACKEND_URL
-  ? `${process.env.BACKEND_URL}/assets/logo128x128.png?v=3`
-  : `${SITE_URL}/brand/logo128x128.png?v=3`;
+// The logo is the homepage logo, served from the backend's /assets/ route (app.js), with the
+// frontend's copy of the same file as fallback.
+const logoUrl = () => {
+  const backend = String(process.env.BACKEND_URL || "").replace(/\/+$/, "");
+  return backend ? `${backend}/assets/logo128x128.png?v=3` : `${siteUrl()}/brand/logo128x128.png?v=3`;
+};
 
 // ── HTML email template ────────────────────────────────────────────────────
 // opts (all optional):
@@ -23,6 +22,8 @@ const emailTemplate = (content, opts = {}) => {
   const year = new Date().getFullYear();
   const preheader = opts.preheader || "";
   const unsubscribeUrl = opts.unsubscribeUrl || "";
+  const site = siteUrl();
+  const footerLink = "color:#0b6e6a; text-decoration:none; font-weight:600;";
 
   return `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
@@ -43,7 +44,7 @@ const emailTemplate = (content, opts = {}) => {
       -ms-text-size-adjust: 100%;
     }
     img { border: 0; display: block; }
-    a { color: #167d7f; }
+    a { color: #0b6e6a; }
 
     /* ── Content area ──────────────────────────────────────────────── */
     /* Wrap your email body in <div class="content">...</div>          */
@@ -66,7 +67,7 @@ const emailTemplate = (content, opts = {}) => {
     .content li  { margin-bottom: 6px; line-height: 1.65; }
     .content strong,
     .content b   { color: #111827; }
-    .content a   { color: #167d7f; }
+    .content a   { color: #0b6e6a; }
 
     /* ── OTP / verification code ───────────────────────────────────── */
     /* Usage: <div class="otp-code">123456</div>                       */
@@ -75,11 +76,11 @@ const emailTemplate = (content, opts = {}) => {
       margin: 24px auto;
       padding: 18px 32px;
       background-color: #f0fafa;
-      border: 2px dashed #167d7f;
+      border: 2px dashed #0b6e6a;
       border-radius: 12px;
       font-size: 40px; font-weight: 800;
       letter-spacing: 12px;
-      color: #167d7f;
+      color: #0b6e6a;
       text-align: center;
       font-family: 'Courier New', 'Lucida Console', monospace;
       max-width: 300px;
@@ -91,7 +92,7 @@ const emailTemplate = (content, opts = {}) => {
     .button {
       display: inline-block;
       padding: 12px 28px;
-      background-color: #167d7f;
+      background-color: #0b6e6a;
       color: #ffffff !important;
       font-size: 14px; font-weight: 600;
       text-decoration: none !important;
@@ -103,11 +104,11 @@ const emailTemplate = (content, opts = {}) => {
       display: inline-block;
       padding: 11px 28px;
       background-color: transparent;
-      color: #167d7f !important;
+      color: #0b6e6a !important;
       font-size: 14px; font-weight: 600;
       text-decoration: none !important;
       border-radius: 8px;
-      border: 1.5px solid #167d7f;
+      border: 1.5px solid #0b6e6a;
       margin-top: 8px;
     }
 
@@ -115,7 +116,7 @@ const emailTemplate = (content, opts = {}) => {
     /* Usage: <div class="info-box">...</div>                          */
     .info-box {
       background-color: #f0fafa;
-      border-left: 4px solid #167d7f;
+      border-left: 4px solid #0b6e6a;
       border-radius: 0 8px 8px 0;
       padding: 14px 16px;
       margin: 16px 0;
@@ -133,7 +134,7 @@ const emailTemplate = (content, opts = {}) => {
     }
 
     /* ── Misc helpers ──────────────────────────────────────────────── */
-    .teal-green { color: #167d7f; font-weight: 600; }
+    .teal-green { color: #0b6e6a; font-weight: 600; }
     .text-muted { color: #6b7280; font-size: 13px; }
     .divider    { border: none; border-top: 1px solid #e5e7eb; margin: 20px 0; }
 
@@ -155,14 +156,14 @@ const emailTemplate = (content, opts = {}) => {
               height:0; width:0; mso-hide:all;">${preheader}</div>
 
   <!-- ── Outer wrapper ────────────────────────────────────────────────── -->
-  <table cellpadding="0" cellspacing="0" border="0" width="100%"
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"
     class="email-wrapper"
     style="background-color:#f0f4f4; padding:40px 16px;">
     <tr>
       <td align="center" valign="top">
 
         <!-- ── Email card ──────────────────────────────────────────── -->
-        <table cellpadding="0" cellspacing="0" border="0" width="600"
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600"
           class="email-card"
           style="max-width:600px; width:100%; background-color:#ffffff;
                  border-radius:14px; overflow:hidden; border:1px solid #e0e7e7;
@@ -170,33 +171,27 @@ const emailTemplate = (content, opts = {}) => {
 
           <!-- ── Top accent strip ──────────────────────────────────── -->
           <tr>
-            <td style="background-color:#167d7f; height:5px; line-height:5px; font-size:0;">&nbsp;</td>
+            <td style="background-color:#0b6e6a; height:5px; line-height:5px; font-size:0;">&nbsp;</td>
           </tr>
 
-          <!-- ── Header ────────────────────────────────────────────── -->
+          <!-- ── Header: the same lockup as the website ───────────── -->
           <tr>
             <td class="email-header"
-              style="background-color:#818cf8; padding:32px 40px 26px; text-align:center;">
-
-              <!-- Logo mark -->
-              <img src="${LOGO_URL}"
-                alt="BloggerSpace Logo"
-                width="60" height="60"
-                style="display:inline-block; border-radius:12px;
-                       background-color:rgba(255,255,255,0.18); padding:6px;
-                       margin-bottom:14px;">
-
-              <!-- Site name -->
-              <h1 style="margin:0 0 6px; color:#ffffff; font-size:22px; font-weight:700;
-                         letter-spacing:-0.3px; line-height:1.2;
-                         font-family:Georgia,'Times New Roman',serif;">
-                BloggerSpace
-              </h1>
-
-              <!-- Tagline -->
-              <p style="margin:0; color:rgba(255,255,255,0.68); font-size:12.5px; letter-spacing:0.4px;">
-                Every story, reviewed by a human.
-              </p>
+              style="background-color:#ffffff; padding:24px 40px 20px; border-bottom:1px solid #e5e7eb;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td valign="middle" style="padding-right:8px;">
+                    <a href="${site}" target="_blank" style="text-decoration:none;">
+                      <img src="${logoUrl()}" alt="BloggerSpace logo" width="52" height="52" style="display:block;">
+                    </a>
+                  </td>
+                  <td valign="middle">
+                    <a href="${site}" target="_blank"
+                      style="color:#111827; text-decoration:none; font-family:Georgia,'Times New Roman',serif; font-size:23px; font-weight:700; letter-spacing:-0.3px;">BloggerSpace</a>
+                    <div style="margin-top:2px; font-size:12px; color:#6b7280;">Write. Get reviewed. Get read.</div>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
 
@@ -207,6 +202,9 @@ const emailTemplate = (content, opts = {}) => {
               <div class="content">
                 ${content}
               </div>
+              <p style="margin:28px 0 0; font-size:14px; line-height:1.6; color:#374151;">
+                &mdash; The BloggerSpace Team
+              </p>
             </td>
           </tr>
 
@@ -222,57 +220,24 @@ const emailTemplate = (content, opts = {}) => {
             <td class="email-footer-cell"
               style="background-color:#f9fafa; padding:24px 40px 30px; text-align:center;">
 
-              <!-- Social icons -->
-              <table cellpadding="0" cellspacing="0" border="0" align="center"
-                style="margin:0 auto 18px;">
-                <tr>
-                  <!-- GitHub -->
-                  <td style="padding:0 8px;">
-                    <a href="https://github.com/singhteekam" target="_blank"
-                       title="GitHub" style="text-decoration:none;">
-                      <img src="https://cdn-icons-png.flaticon.com/512/25/25231.png"
-                        alt="GitHub" width="22" height="22"
-                        style="display:block; opacity:0.45;">
-                    </a>
-                  </td>
-                  <!-- LinkedIn -->
-                  <td style="padding:0 8px;">
-                    <a href="https://in.linkedin.com/in/singhteekam" target="_blank"
-                       title="LinkedIn" style="text-decoration:none;">
-                      <img src="https://cdn-icons-png.flaticon.com/512/174/174857.png"
-                        alt="LinkedIn" width="22" height="22"
-                        style="display:block; opacity:0.45;">
-                    </a>
-                  </td>
-                  <!-- BloggerSpace site -->
-                  <td style="padding:0 8px;">
-                    <a href="${SITE_URL}" target="_blank"
-                       title="BloggerSpace" style="text-decoration:none;">
-                      <img src="${LOGO_URL}"
-                        alt="BloggerSpace" width="22" height="22"
-                        style="display:block; border-radius:4px; opacity:0.55;">
-                    </a>
-                  </td>
-                </tr>
-              </table>
-
+              <p style="margin:0 0 12px; font-size:13px; line-height:1.6;">
+                <a href="${site}" style="${footerLink}">Home</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;
+                <a href="${site}/contact" style="${footerLink}">Contact</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;
+                <a href="${site}/privacypolicy" style="${footerLink}">Privacy Policy</a>
+              </p>
               <p style="margin:0 0 6px; font-size:12px; color:#6b7280; line-height:1.6;">
-                You received this email because your address is registered with
-                <a href="${SITE_URL}"
-                  style="color:#167d7f; text-decoration:none;">BloggerSpace</a>.
+                This email was sent to you by BloggerSpace.
               </p>
               ${
                 unsubscribeUrl
                   ? `<p style="margin:0 0 6px; font-size:12px; color:#6b7280; line-height:1.6;">
                 Don't want the newsletter?
-                <a href="${unsubscribeUrl}" style="color:#167d7f; text-decoration:underline;">Unsubscribe here</a>.
+                <a href="${unsubscribeUrl}" style="color:#0b6e6a; text-decoration:underline;">Unsubscribe here</a>.
               </p>`
                   : ""
               }
-              <p style="margin:0; font-size:11px; color:#9ca3af;">
-                &copy; ${year} BloggerSpace &nbsp;&middot;&nbsp; Built by
-                <a href="https://singhteekam.in"
-                  style="color:#9ca3af; text-decoration:none;">Teekam Singh</a>
+              <p style="margin:0; font-size:12px; color:#6b7280;">
+                &copy; ${year} BloggerSpace. All rights reserved.
               </p>
 
             </td>
@@ -282,10 +247,8 @@ const emailTemplate = (content, opts = {}) => {
         <!-- /Email card -->
 
         <!-- Below-card domain link -->
-        <p style="margin:18px 0 0; font-size:11px; color:#9ca3af; text-align:center;">
-          <a href="${SITE_URL}" style="color:#9ca3af; text-decoration:none;">
-            www.singhteekam.in
-          </a>
+        <p style="margin:18px 0 0; font-size:11px; color:#6b7280; text-align:center;">
+          <a href="${site}" style="color:#6b7280; text-decoration:none;">${siteHost()}</a>
         </p>
 
       </td>
@@ -297,8 +260,12 @@ const emailTemplate = (content, opts = {}) => {
 };
 
 // ── Nodemailer transport ───────────────────────────────────────────────────
+// Gmail (or Google Workspace) unless SMTP_HOST names another provider.
+const smtpPort = Number(process.env.SMTP_PORT) || 465;
 const transporter = nodemailer.createTransport({
-  service: "Gmail",
+  ...(process.env.SMTP_HOST
+    ? { host: process.env.SMTP_HOST, port: smtpPort, secure: smtpPort === 465, requireTLS: smtpPort !== 465 }
+    : { service: "Gmail" }),
   auth: {
     user: process.env.EMAIL,
     pass: process.env.PASS,
@@ -313,15 +280,18 @@ const transporter = nodemailer.createTransport({
 // @param {string}   subject     — Email subject line
 // @param {string}   html        — Inner HTML content (will be wrapped in emailTemplate)
 // @param {Array}    attachments — Optional nodemailer attachment objects
-// @param {Object}   opts        — Optional: { preheader, unsubscribeUrl, headers }
-//                                 (unsubscribeUrl → footer link; headers → e.g. List-Unsubscribe)
+// @param {Object}   opts        — Optional: { preheader, unsubscribeUrl, headers, replyTo }
+//                                 (unsubscribeUrl → footer link; headers → e.g. List-Unsubscribe;
+//                                  replyTo → overrides MAIL_REPLY_TO)
 const sendEmail = (receiver, subject, html, attachments = [], opts = {}) => {
+  const answerTo = opts.replyTo || replyTo();
   const mailOptions = {
-    from: `BloggerSpace <${process.env.EMAIL}>`,
+    from: sender(),
     to: receiver,
     subject: subject,
     html: emailTemplate(html, opts),
     attachments,
+    ...(answerTo ? { replyTo: answerTo } : {}),
     ...(opts.headers ? { headers: opts.headers } : {}),
   };
 
@@ -338,3 +308,4 @@ const sendEmail = (receiver, subject, html, attachments = [], opts = {}) => {
 };
 
 module.exports = sendEmail;
+module.exports.emailTemplate = emailTemplate;

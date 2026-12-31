@@ -5,11 +5,11 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "Terms & Conditions",
-  description: `The terms of service that govern your use of ${siteConfig.name} by Teekam Singh — accounts, content ownership, conduct, and more.`,
+  description: `The terms of service that govern your use of ${siteConfig.fullName} — accounts, content ownership, conduct, and more.`,
   path: "/termsandconditions",
 });
 
-const LAST_UPDATED = "29 December 2026";
+const LAST_UPDATED = "31 December 2026";
 
 const SECTIONS = [
   {
@@ -38,7 +38,7 @@ const SECTIONS = [
   },
   {
     title: "7. Intellectual property",
-    body: `The ${siteConfig.name} name, logo, design, and platform code are the intellectual property of the platform developer. Nothing in these terms grants you a right to use our trademarks, trade names, or branding without prior written consent.`,
+    body: `The ${siteConfig.name} name, logo, design, and platform code are the intellectual property of the operator of ${siteConfig.name}. Nothing in these terms grants you a right to use our trademarks, trade names, or branding without prior written consent.`,
   },
   {
     title: "8. Disclaimers",
@@ -58,7 +58,9 @@ const SECTIONS = [
   },
   {
     title: "12. Contact",
-    body: `Questions about these terms? Email us at ${siteConfig.author.email}.`,
+    body: siteConfig.contactEmail
+      ? `Questions about these terms? Email us at ${siteConfig.contactEmail}.`
+      : "Questions about these terms? Send us a message through the Contact page.",
   },
 ] as const;
 

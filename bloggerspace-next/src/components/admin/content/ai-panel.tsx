@@ -6,6 +6,7 @@ import { EditorialBadge, Panel } from "@/components/admin/kit";
 import { studioHref } from "@/lib/api/editorial";
 import type { ArticleDetail } from "@/lib/api/content";
 import { readingMinutes, wordCount } from "./compare-view";
+import { siteHost } from "@/lib/constants/site";
 
 const METHOD = { RUN: [FlaskConical, "Ran it"], DOCS: [BookOpenCheck, "Read at the source"], CALCULATED: [Calculator, "Worked out again"], NOT_RUN: [CircleDashed, "Not run"] } as const;
 const SUPPORT = { SUPPORTED: "Supported", UNCERTAIN: "Not confirmed", CHANGING: "May change", HIGH_STAKES: "Needs a qualified person" } as const;
@@ -57,7 +58,7 @@ export function AiPanel({ data }: { data: ArticleDetail }) {
               {ai.sources.length > 0 && <div><h3 className="text-sm font-medium">References</h3><ul className="mt-1.5 space-y-1 text-sm">{ai.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer nofollow" className="break-words text-primary underline underline-offset-2">{s.title || s.url}</a>{s.date && <span className="text-muted-foreground"> ({s.date})</span>}</li>)}</ul></div>}
               {(ai.seoTitle || ai.metaDescription) && (
                 <div><h3 className="text-sm font-medium">Search preview</h3>
-                  <div className="mt-1.5 max-w-xl rounded-lg border border-border p-3"><p className="break-all text-xs text-muted-foreground">singhteekam.in › blogs › {article.slug}</p><p className="mt-0.5 text-lg leading-snug text-info">{ai.seoTitle || draft.title}</p><p className="mt-0.5 text-sm text-muted-foreground">{ai.metaDescription}</p></div>
+                  <div className="mt-1.5 max-w-xl rounded-lg border border-border p-3"><p className="break-all text-xs text-muted-foreground">{siteHost} › blogs › {article.slug}</p><p className="mt-0.5 text-lg leading-snug text-info">{ai.seoTitle || draft.title}</p><p className="mt-0.5 text-sm text-muted-foreground">{ai.metaDescription}</p></div>
                   <p className="mt-1.5 text-xs text-muted-foreground">Suggested title {ai.seoTitle.length} and description {ai.metaDescription.length} characters. The site builds its own from the blog today, so these are for your own use.</p>
                 </div>
               )}

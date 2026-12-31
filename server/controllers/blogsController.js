@@ -21,6 +21,7 @@ const { resolveArticleLinks, findRedirect } = require("../utils/articleLinks");
 const { sanitizeArticle } = require("../utils/contentHtml");
 const { stripCodeFence, markAiAssisted } = require("../utils/aiContent");
 const sendEmail = require("../services/mailer");
+const { adminInbox } = require("../utils/brand");
 const { checkBlogDuplicate } = require("../utils/checkBlogDuplicate");
 const { notifyEmail } = require("../utils/notify");
 const { revalidate } = require("../utils/revalidate");
@@ -830,7 +831,7 @@ exports.createNewBlog = async (req, res) => {
           <strong>Tags:</strong> ${tags}
         </div>
         <p>We'll notify you by email when your blog moves through each review stage.</p>
-        <p><a class="btn" href="${process.env.FRONTEND_URL}/myblogs">Track status</a></p>
+        <p><a class="btn" href="${process.env.FRONTEND_URL}/bloggerspace/myblogs">Track status</a></p>
       </div>
     `;
 
@@ -848,7 +849,7 @@ exports.createNewBlog = async (req, res) => {
 
     // Sending mail to admin
     const blogLink = `${process.env.REVIEWER_PANEL_URL}/${slug}`;
-    const receiver2 = process.env.EMAIL;
+    const receiver2 = adminInbox();
     const subject2 = "New blog pending review — BloggerSpace";
     const html2 = `
       <div class="content">
@@ -1025,7 +1026,7 @@ exports.saveEditedBlog = async (req, res) => {
           <strong>Category:</strong> ${category}
         </div>
         <p>We'll notify you when the reviewer responds.</p>
-        <p><a class="btn" href="${process.env.FRONTEND_URL}/myblogs">Track status</a></p>
+        <p><a class="btn" href="${process.env.FRONTEND_URL}/bloggerspace/myblogs">Track status</a></p>
       </div>
     `;
 
@@ -1042,7 +1043,7 @@ exports.saveEditedBlog = async (req, res) => {
 
     // Sending mail to admin
     const blogLink = `${process.env.REVIEWER_PANEL_URL}/${slug}`;
-    const receiver2 = process.env.EMAIL;
+    const receiver2 = adminInbox();
     const subject2 = `Blog ${verb} — BloggerSpace`;
     const html2 = `
       <div class="content">

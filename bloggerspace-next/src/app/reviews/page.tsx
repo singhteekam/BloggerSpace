@@ -4,11 +4,12 @@ import { PageHeader } from "@/components/layout/page-header";
 import { WriteReviewButton } from "@/app/_sections/write-review-button";
 import { fetchApprovedReviews } from "@/lib/api/reviews";
 import { AllReviewsList } from "./_list";
+import { siteConfig } from "@/lib/constants/site";
 
 const metadata: Metadata = pageMetadata({
   title: "Reviews",
   description:
-    "Read what writers and reviewers say about their experience on BloggerSpace by Teekam Singh — honest reviews of the reviewed-blogging platform.",
+    `Read what writers and reviewers say about their experience on ${siteConfig.fullName} — honest reviews of the reviewed-blogging platform.`,
   path: "/reviews",
 });
 

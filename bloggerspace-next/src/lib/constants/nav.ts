@@ -1,3 +1,4 @@
+import { developer } from "./developer";
 import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
@@ -78,13 +79,15 @@ export const adminMenuNav: NavItem[] = [
 
 export const footerNav: { title: string; items: { title: string; href: string }[] }[] = [
   { title: "Read", items: [{ title: "Blogs", href: "/blogs" }, { title: "Categories", href: "/#categories" }, { title: "Community", href: "/community" }] },
-  { title: "About", items: [{ title: "About", href: "/about" }, { title: "Who runs the site", href: "/aboutdeveloper" }, { title: "Contact", href: "/contact" }, { title: "Earn by writing", href: "/gems" }, { title: "Refer & Earn", href: "/gems#refer" }] },
+  { title: "About", items: [{ title: "About", href: "/about" }, ...(developer ? [{ title: "Who runs the site", href: "/aboutdeveloper" }] : []), { title: "Contact", href: "/contact" }, { title: "Earn by writing", href: "/gems" }, { title: "Refer & Earn", href: "/gems#refer" }] },
   { title: "Policies", items: [{ title: "Editorial Guidelines", href: "/guidelines" }, { title: "AI policy", href: "/guidelines#ai-policy" }, { title: "Privacy Policy", href: "/privacypolicy" }, { title: "Terms and Conditions", href: "/termsandconditions" }] },
 ];
 
-/** The same profiles as on /aboutdeveloper. */
-export const socialLinks = [
-  { title: "GitHub", href: "https://github.com/singhteekam" },
-  { title: "LinkedIn", href: "https://linkedin.com/in/singhteekam" },
-  { title: "X", href: "https://x.com/singhteekam" },
-] as const;
+/** The same profiles as on /aboutdeveloper. Empty while the developer is not shown. */
+export const socialLinks = developer
+  ? [
+      { title: "GitHub", href: developer.github },
+      { title: "LinkedIn", href: developer.linkedin },
+      { title: "X", href: developer.x },
+    ]
+  : [];

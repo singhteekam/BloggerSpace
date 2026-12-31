@@ -412,6 +412,15 @@ A dropped connection must never end the process.
 
 ---
 
+### 4.12 Brand, mail addresses and the public domain
+- The brand is **BloggerSpace** only. Developer attribution is behind `NEXT_PUBLIC_SHOW_DEVELOPER`
+  (off), with the details in `src/lib/constants/developer.ts`; `next.config.ts` writes the flag into
+  the build and redirects `/aboutdeveloper` while it is off. Never write a personal name, profile or
+  address into a component or an email.
+- Mail addresses and the website address come from `server/utils/brand.js` and, on the site, from
+  `siteConfig` (`url`, `contactEmail`). Never hardcode a domain or an address.
+- Changing the mailbox and moving the domain: [docs/BRAND-EMAIL-AND-DOMAIN.md](docs/BRAND-EMAIL-AND-DOMAIN.md).
+
 ## 5. Frontend (`bloggerspace-next/`)
 
 ### 5.1 This is **Next.js 16** — read before coding

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { siteConfig } from "@/lib/constants/site";
+import { developer } from "@/lib/constants/developer";
 import { CACHE_TAGS, REVALIDATE } from "@/lib/constants/revalidate";
 import { getOrThrow } from "@/lib/api/public-fetch";
 import { fetchAdminPublishedBlogs } from "@/lib/api/blogs";
@@ -18,7 +19,7 @@ const STATIC_ROUTES: MetadataRoute.Sitemap = [
   { url: `${BASE}/community`,           changeFrequency: "hourly",  priority: 0.8 },
   { url: `${BASE}/about`,               changeFrequency: "monthly", priority: 0.6 },
   { url: `${BASE}/guidelines`,          changeFrequency: "monthly", priority: 0.5 },
-  { url: `${BASE}/aboutdeveloper`,      changeFrequency: "monthly", priority: 0.5 },
+  ...(developer ? [{ url: `${BASE}/aboutdeveloper`, changeFrequency: "monthly" as const, priority: 0.5 }] : []),
   { url: `${BASE}/contact`,             changeFrequency: "yearly",  priority: 0.5 },
   { url: `${BASE}/privacypolicy`,       changeFrequency: "yearly",  priority: 0.3 },
   { url: `${BASE}/termsandconditions`,  changeFrequency: "yearly",  priority: 0.3 },

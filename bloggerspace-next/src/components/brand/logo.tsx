@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils/cn";
 import { siteConfig } from "@/lib/constants/site";
+import { developer } from "@/lib/constants/developer";
 
 type LogoVariant = "mark" | "wordmark" | "lockup";
 
@@ -26,12 +27,18 @@ export function Logo({ variant = "lockup", className, size = 32 }: LogoProps) {
       )}
       {variant !== "mark" && (
         <span className="flex flex-col leading-none">
-          <span className="font-serif text-[1.1875rem] font-semibold tracking-[-0.02em] text-foreground">
+          {/* On its own the name grows with the mark, so the two keep their balance. */}
+          <span
+            className={cn("font-serif font-semibold tracking-[-0.022em] text-foreground", !developer && "relative top-[2px]")}
+            style={{ fontSize: developer ? 19 : Math.max(18, Math.round(size * 0.6)) }}
+          >
             {siteConfig.name}
           </span>
-          <span className="mt-1 text-[0.6875rem] font-normal text-muted-foreground">
-            by Teekam Singh
-          </span>
+          {developer && (
+            <span className="mt-1 text-[0.6875rem] font-normal text-muted-foreground">
+              by {developer.name}
+            </span>
+          )}
         </span>
       )}
     </span>

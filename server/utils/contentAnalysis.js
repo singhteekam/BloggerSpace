@@ -3,6 +3,7 @@
 // REVIEW, but KEEP is reserved for someone who has actually read the article.
 const vm = require("vm");
 const { hashHtml } = require("./contentHtml");
+const { siteHost } = require("./brand");
 
 const ENTITIES = { lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", amp: "&", "#39": "'", "#x27": "'" };
 const decode = (s) => s
@@ -60,7 +61,9 @@ const looksLikeJs = (c) =>
 
 // The slug of one of our own articles, or null. Old addresses count too.
 function ownSlug(href) {
-  const m = String(href).match(/^(?:https?:\/\/(?:www\.|app\.|bloggerspace\.)?singhteekam\.in)?\/(?:blogs\/)?([^/?#]+)\/?(?:[?#].*)?$/i);
+  // The address of today (FRONTEND_URL) and the earlier one, which old links still use.
+  const hosts = [...new Set([siteHost().replace(/^www\./i, ""), "singhteekam.in"].filter(Boolean))].map((h) => h.replace(/[.]/g, "\\."));
+  const m = String(href).match(new RegExp(`^(?:https?:\\/\\/(?:www\\.|app\\.|bloggerspace\\.)?(?:${hosts.join("|")}))?\\/(?:blogs\\/)?([^/?#]+)\\/?(?:[?#].*)?$`, "i"));
   if (!m) return null;
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }

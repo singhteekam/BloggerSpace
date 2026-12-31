@@ -145,7 +145,7 @@ export default function SignupPage() {
               <Input
                 id="fullName"
                 type="text"
-                placeholder="Teekam Singh"
+                placeholder="Your name"
                 autoComplete="name"
                 {...register("fullName")}
               />

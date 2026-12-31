@@ -7,6 +7,7 @@ const Submission = require("../models/Submission");
 const ModerationMail = require("../models/ModerationMail");
 const User = require("../models/User");
 const sendEmail = require("./mailer");
+const { adminInbox, siteUrl: site } = require("../utils/brand");
 const { notifyEmail } = require("../utils/notify");
 const { locate } = require("./moderation");
 
@@ -14,7 +15,6 @@ const MIN = 60000;
 const MAX_ATTEMPTS = 5;
 const PER_TICK = 20;
 const ALERT_GAP = 60 * MIN; // at most one "waiting for review" email an hour
-const site = () => String(process.env.FRONTEND_URL || "https://www.singhteekam.in").replace(/\/$/, "");
 const NAME = { post: "discussion", reply: "reply", comment: "comment", commentReply: "reply", review: "site review" };
 const page = (title, text, path, label) => `<div class="content"><h2>${title}</h2><p>${text}</p><p><a class="btn" href="${site()}${path}">${label}</a></p></div>`;
 
@@ -70,7 +70,7 @@ const reason = (e) => String(e?.code || e?.responseCode || "The mail server refu
 async function alertAdmin(mails) {
   const urgent = mails.some((m) => m.type === "report");
   const config = await AdminConfig.findOne({}).select("moderationAlerts lastModerationAlertAt").lean();
-  const on = config?.moderationAlerts !== false && Boolean(process.env.EMAIL);
+  const on = config?.moderationAlerts !== false && Boolean(adminInbox());
   const last = config?.lastModerationAlertAt ? new Date(config.lastModerationAlertAt).getTime() : 0;
   if (on && !urgent && Date.now() - last < ALERT_GAP) {
     for (const m of mails) await ModerationMail.findOneAndUpdate({ _id: m._id, state: "QUEUED" }, { $set: { due: new Date(last + ALERT_GAP) } });
@@ -82,7 +82,7 @@ async function alertAdmin(mails) {
   if (!on || (!waiting && !reported)) { await Promise.all(mine.map((m) => done(m, "SKIPPED"))); return 0; } // decided meanwhile
   const parts = [waiting && `${waiting} ${waiting === 1 ? "text is" : "texts are"} waiting for your decision`, reported && `${reported} reported ${reported === 1 ? "item needs" : "items need"} a look`].filter(Boolean);
   try {
-    await sendEmail(process.env.EMAIL, reported && urgent ? "Reported content on BloggerSpace" : "Submissions waiting for review", page("Review inbox", `${parts.join(" and ")}. Nothing is public before you approve it.`, "/admin/moderation", "Open the inbox"));
+    await sendEmail(adminInbox(), reported && urgent ? "Reported content on BloggerSpace" : "Submissions waiting for review", page("Review inbox", `${parts.join(" and ")}. Nothing is public before you approve it.`, "/admin/moderation", "Open the inbox"));
     await AdminConfig.findOneAndUpdate({}, { $set: { lastModerationAlertAt: new Date() } }, { upsert: true });
     await Promise.all(mine.map((m) => done(m, "SENT")));
     return 1;

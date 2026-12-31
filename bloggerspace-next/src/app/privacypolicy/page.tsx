@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { siteConfig } from "@/lib/constants/site";
+import { dataController } from "@/lib/constants/legal";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
-  description: `How ${siteConfig.name} by Teekam Singh collects and uses your data: accounts, visits, advertising cookies, third-party services, and your choices.`,
+  description: `How ${siteConfig.fullName} collects and uses your data: accounts, visits, advertising cookies, third-party services, and your choices.`,
   path: "/privacypolicy",
 });
 
@@ -44,7 +45,7 @@ const SECTIONS = [
   },
   {
     title: "8. Your choices and rights",
-    body: `You can edit your profile, turn off reading history, notifications, and the newsletter, and delete your account from your settings. You can also ask for a copy of your data, a correction, or deletion. Email ${siteConfig.author.email} from your account address with the subject "Data request". We will respond within 14 days.`,
+    body: `You can edit your profile, turn off reading history, notifications, and the newsletter, and delete your account from your settings. You can also ask for a copy of your data, a correction, or deletion. ${siteConfig.contactEmail ? `Email ${siteConfig.contactEmail} from your account address with the subject "Data request".` : `Send a message through the form on our Contact page (${siteConfig.url}/contact) with the email address of your account, and start it with "Data request". We confirm the request by writing to that address.`} We will respond within 14 days.`,
   },
   {
     title: "9. Children",
@@ -52,7 +53,7 @@ const SECTIONS = [
   },
   {
     title: "10. Changes and contact",
-    body: `When this policy changes, we update the date at the top. If a change is significant, we will email registered users.\n\nBloggerSpace is run by ${siteConfig.author.name}. Questions about privacy: ${siteConfig.author.email}.`,
+    body: `When this policy changes, we update the date at the top. If a change is significant, we will email registered users.\n\nBloggerSpace is operated by ${dataController}, who is responsible for the personal data described here. Questions about privacy: ${siteConfig.contactEmail ?? `use the form at ${siteConfig.url}/contact`}.`,
   },
 ] as const;
 

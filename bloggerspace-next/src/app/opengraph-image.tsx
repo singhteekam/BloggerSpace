@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
 import { readFileSync } from "fs";
 import { join } from "path";
-import { siteConfig } from "@/lib/constants/site";
+import { siteConfig, siteHost } from "@/lib/constants/site";
+import { developer } from "@/lib/constants/developer";
 
 // Branded social-share card (Open Graph + Twitter) for the homepage and every
 // route that doesn't define its own. Rendered at 1200×630 — the size WhatsApp,
@@ -61,8 +62,8 @@ export default function OgImage() {
             </div>
           )}
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: "38px", fontWeight: 700 }}>BloggerSpace</span>
-            <span style={{ fontSize: "22px", color: "#9fd6d1" }}>by Teekam Singh</span>
+            <span style={{ fontSize: developer ? "38px" : "46px", fontWeight: 700 }}>{siteConfig.name}</span>
+            {developer && <span style={{ fontSize: "22px", color: "#9fd6d1" }}>by {developer.name}</span>}
           </div>
         </div>
 
@@ -79,7 +80,7 @@ export default function OgImage() {
 
         {/* Footer URL */}
         <div style={{ display: "flex", alignItems: "center", fontSize: "27px", color: "#f3b440" }}>
-          {siteConfig.url.replace(/^https?:\/\//, "")}
+          {siteHost}
         </div>
       </div>
     ),

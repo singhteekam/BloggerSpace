@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 import { lookupBlog } from "@/lib/api/blogs";
-import { siteConfig } from "@/lib/constants/site";
+import { readFileSync } from "fs";
+import { join } from "path";
+import { siteConfig, siteHost } from "@/lib/constants/site";
 import { articleAuthorName } from "@/lib/utils/json-ld";
 
 // Cache the generated card for 7 days (604800s). Without this, the uncached blog
@@ -14,12 +16,22 @@ export const alt = "A blog on BloggerSpace";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+// The site's own logo, the same file as in the header.
+function logoDataUri(): string {
+  try {
+    return `data:image/png;base64,${readFileSync(join(process.cwd(), "public/brand/logo128x128.png")).toString("base64")}`;
+  } catch {
+    return "";
+  }
+}
+
 export default async function OgImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { blog } = await lookupBlog(slug);
   const title = blog?.title ?? siteConfig.name;
   const author = blog ? articleAuthorName(blog) : siteConfig.name;
   const category = blog?.category ?? "";
+  const logo = logoDataUri();
 
   return new ImageResponse(
     (
@@ -31,7 +43,7 @@ export default async function OgImage({ params }: { params: Promise<{ slug: stri
           flexDirection: "column",
           justifyContent: "flex-end",
           padding: "60px",
-          background: "linear-gradient(135deg, #0B0F19 0%, #1a1040 100%)",
+          background: "linear-gradient(135deg, #0d2b2b 0%, #0b1a1a 100%)",
           fontFamily: "serif",
         }}
       >
@@ -44,24 +56,12 @@ export default async function OgImage({ params }: { params: Promise<{ slug: stri
             marginBottom: "auto",
           }}
         >
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: "50%",
-              background: "linear-gradient(135deg, #818CF8, #4F46E5)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "white",
-              fontSize: 20,
-              fontWeight: 700,
-            }}
-          >
-            BS
-          </div>
-          <span style={{ color: "#818CF8", fontSize: 22, fontWeight: 600, letterSpacing: 1 }}>
-            BloggerSpace
+          {logo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logo} width={60} height={60} alt="" />
+          )}
+          <span style={{ color: "#ffffff", fontSize: 28, fontWeight: 700 }}>
+            {siteConfig.name}
           </span>
         </div>
 
@@ -75,9 +75,9 @@ export default async function OgImage({ params }: { params: Promise<{ slug: stri
           >
             <span
               style={{
-                background: "rgba(129,140,248,0.15)",
-                border: "1px solid rgba(129,140,248,0.3)",
-                color: "#818CF8",
+                background: "rgba(143,224,216,0.14)",
+                border: "1px solid rgba(143,224,216,0.35)",
+                color: "#8fe0d8",
                 fontSize: 16,
                 padding: "6px 16px",
                 borderRadius: 999,
@@ -110,7 +110,7 @@ export default async function OgImage({ params }: { params: Promise<{ slug: stri
               width: 36,
               height: 36,
               borderRadius: "50%",
-              background: "#4F46E5",
+              background: "#0b6e6a",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -122,8 +122,8 @@ export default async function OgImage({ params }: { params: Promise<{ slug: stri
             {author.slice(0, 2).toUpperCase()}
           </div>
           <span style={{ color: "#a1a1aa" }}>{author}</span>
-          <span style={{ color: "#52525b" }}>·</span>
-          <span style={{ color: "#52525b" }}>www.singhteekam.in</span>
+          <span style={{ color: "#71807f" }}>·</span>
+          <span style={{ color: "#f3b440" }}>{siteHost}</span>
         </div>
       </div>
     ),

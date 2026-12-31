@@ -13,6 +13,7 @@ import { ChatWidget } from "@/components/chat/chat-widget";
 import { TrackPageView } from "@/components/analytics/track-pageview";
 import { PushListener } from "@/components/notifications/push-listener";
 import { siteConfig } from "@/lib/constants/site";
+import { developer } from "@/lib/constants/developer";
 import { websiteJsonLd, organizationJsonLd, personJsonLd } from "@/lib/utils/json-ld";
 import { ADSENSE_CLIENT_ID } from "@/lib/constants/adsense";
 import "./globals.css";
@@ -50,8 +51,9 @@ export const metadata: Metadata = {
     // by <AdSenseScript />, never from this layout.
     "google-adsense-account": ADSENSE_CLIENT_ID,
   },
-  authors: [{ name: siteConfig.author.name, url: siteConfig.author.url }],
-  creator: siteConfig.author.name,
+  authors: [developer ? { name: developer.name, url: developer.url } : { name: siteConfig.name, url: siteConfig.url }],
+  creator: developer?.name ?? siteConfig.name,
+  publisher: siteConfig.name,
   applicationName: siteConfig.name,
   // No default canonical: every indexable page sets its own. A default of "/" here
   // told search engines that any page without one was a copy of the homepage.
@@ -75,7 +77,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${siteConfig.name} — ${siteConfig.tagline}`,
     description: siteConfig.description,
-    creator: "@" + siteConfig.author.name.replace(/\s+/g, ""),
+    ...(developer ? { creator: "@" + developer.name.replace(/\s+/g, "") } : {}),
   },
   robots: {
     index: true,
@@ -121,10 +123,12 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()) }}
         />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd()) }}
-        />
+        {developer && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd()) }}
+          />
+        )}
         <Providers>
           <NavProgress />
           <OfflineNotice />

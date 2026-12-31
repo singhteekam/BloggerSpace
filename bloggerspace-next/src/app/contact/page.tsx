@@ -3,11 +3,12 @@ import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { ContactForm } from "@/app/_sections/contact-form";
 import { pageMetadata } from "@/lib/seo/page-metadata";
+import { siteConfig } from "@/lib/constants/site";
+import { developer } from "@/lib/constants/developer";
 
 export const metadata: Metadata = pageMetadata({
   title: "Contact",
-  description:
-    "Contact BloggerSpace: report an error in a blog, ask for content to be removed, request your data, or send feedback to Teekam Singh.",
+  description: `Contact ${siteConfig.fullName}: report an error in a blog, ask for content to be removed, request your data, or send feedback.`,
   path: "/contact",
 });
 
@@ -37,7 +38,9 @@ export default function ContactPage() {
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
       <PageHeader
         title="Contact"
-        intro="Found a mistake or a bug? Have an idea? Your message goes straight to Teekam Singh, who runs this site."
+        intro={developer
+          ? `Found a mistake or a bug? Have an idea? Your message goes straight to ${developer.name}, who runs this site.`
+          : "Found a mistake or a bug? Have an idea? Send a message to the BloggerSpace team."}
         art="phone"
         tint="sky"
       />
@@ -62,10 +65,12 @@ export default function ContactPage() {
               </div>
             ))}
           </dl>
-          <p className="mt-5 text-[0.9375rem] leading-7">
-            Or write to <a href="mailto:singhteekam.in@gmail.com" className={LINK}>singhteekam.in@gmail.com</a>.
-            Teekam is also on <a href="https://github.com/singhteekam" target="_blank" rel="noopener noreferrer" className={LINK}>GitHub</a>.
-          </p>
+          {(siteConfig.contactEmail || developer) && (
+            <p className="mt-5 text-[0.9375rem] leading-7">
+              {siteConfig.contactEmail && <>Or write to <a href={`mailto:${siteConfig.contactEmail}`} className={LINK}>{siteConfig.contactEmail}</a>. </>}
+              {developer && <>{developer.name} is also on <a href={developer.github} target="_blank" rel="noopener noreferrer" className={LINK}>GitHub</a>.</>}
+            </p>
+          )}
         </section>
       </div>
     </main>
