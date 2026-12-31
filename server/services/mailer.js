@@ -12,8 +12,8 @@ const SITE_URL = process.env.FRONTEND_URL || "https://www.singhteekam.in";
 // Add BACKEND_URL to your .env.local (e.g. https://api.yourdomain.com).
 // Falls back to the frontend CDN copy if BACKEND_URL is not set.
 const LOGO_URL = process.env.BACKEND_URL
-  ? `${process.env.BACKEND_URL}/assets/logo128x128.png`
-  : `${SITE_URL}/brand/logo128x128.png`;
+  ? `${process.env.BACKEND_URL}/assets/logo128x128.png?v=3`
+  : `${SITE_URL}/brand/logo128x128.png?v=3`;
 
 // ── HTML email template ────────────────────────────────────────────────────
 // opts (all optional):

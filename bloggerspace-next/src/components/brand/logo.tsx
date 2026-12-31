@@ -16,7 +16,7 @@ export function Logo({ variant = "lockup", className, size = 32 }: LogoProps) {
         // Already small and cached: no need for the picture service of Next.js.
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src="/brand/logo128x128.png?v=2"
+          src="/brand/logo128x128.png?v=3"
           alt={`${siteConfig.name} logo`}
           width={size}
           height={size}

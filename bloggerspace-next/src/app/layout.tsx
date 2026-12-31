@@ -56,9 +56,9 @@ export const metadata: Metadata = {
   // No default canonical: every indexable page sets its own. A default of "/" here
   // told search engines that any page without one was a copy of the homepage.
   icons: {
-    icon: [{ url: "/brand/logo128x128.png?v=2", type: "image/png", sizes: "128x128" }],
-    shortcut: "/brand/logo128x128.png?v=2",
-    apple: { url: "/brand/logo128x128.png?v=2", sizes: "128x128" },
+    icon: [{ url: "/brand/logo128x128.png?v=3", type: "image/png", sizes: "128x128" }],
+    shortcut: "/brand/logo128x128.png?v=3",
+    apple: { url: "/brand/logo128x128.png?v=3", sizes: "128x128" },
   },
   // Note: og:image / twitter:image are supplied by the generated 1200×630 card
   // in app/opengraph-image.tsx (and per-blog cards), so no static image here.
