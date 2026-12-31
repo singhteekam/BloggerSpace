@@ -30,6 +30,7 @@ const gemsTransactionSchema = new mongoose.Schema({
   source: {
     type: String,
     enum: [
+      "REFERRAL",
       "BLOG_AWARD",          // admin awards gems on blog approval
       "ADMIN_GRANT",         // admin grants gems with appreciation note
       "ADMIN_GRANT_REVERSE", // admin reverses a previous grant within window

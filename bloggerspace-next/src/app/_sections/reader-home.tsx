@@ -130,12 +130,15 @@ export function WriteSection({ writers }: { writers: Writer[] }) {
     <section aria-labelledby="write" className={cn(wrap, "pt-10 sm:pt-14")}>
       <div className="grid items-center overflow-hidden rounded-2xl bg-muted sm:grid-cols-[minmax(0,1fr)_14rem] lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="p-5 sm:p-8">
-          <h2 id="write" className={heading}>What would you write about?</h2>
+          <h2 id="write" className={heading}>Earn by writing blogs</h2>
           <p className="mt-2 max-w-[60ch] leading-6 text-muted-foreground">
             A family recipe, a trip you planned or a problem you solved at work.
-            Share what you learned along the way. Each blog gets a human review.
+            Share what you learned. Original blogs can earn rewards after review and publication.
           </p>
-          <Link href="/guidelines" className={cn(more, "mt-2")}>How to contribute <ArrowRight aria-hidden="true" className="size-4" /></Link>
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+            <Link href="/gems" className={more}>How writing rewards work <ArrowRight aria-hidden="true" className="size-4" /></Link>
+            <Link href="/gems#refer" className={more}>Refer &amp; Earn <ArrowRight aria-hidden="true" className="size-4" /></Link>
+          </div>
           {writers.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4 text-sm">
               <span className="text-muted-foreground">Meet the writers</span>

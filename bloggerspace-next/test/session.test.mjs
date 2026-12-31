@@ -10,7 +10,7 @@ const { sessionDecision } = await import(`data:text/javascript,${encodeURICompon
 const decide = (change = {}) => sessionDecision({ sentToken: "old", currentToken: "old", page: "/blogs/a-blog", method: "get", ...change });
 
 test("a public page stays where it is", () => {
-  for (const page of ["/", "/blogs", "/blogs/a-blog", "/user/asha", "/community", "/community/1/a-question", "/about", "/reviews"]) {
+  for (const page of ["/", "/blogs", "/blogs/a-blog", "/user/asha", "/community", "/community/1/a-question", "/about", "/gems", "/reviews"]) {
     assert.equal(decide({ page }), "stay", page); // what the page asks on its own
     assert.equal(decide({ page, method: "post", background: true }), "stay", page); // reading history
     assert.equal(decide({ page, method: "post" }), "ask", page); // like, comment, save
@@ -18,7 +18,7 @@ test("a public page stays where it is", () => {
 });
 
 test("member pages keep sending people to sign in", () => {
-  for (const page of ["/bloggerspace/newblog", "/bloggerspace/saved", "/admin/dashboard", "/reviewer/dashboard", "/gems", "/login", "/blogsettings", "/community-admin"]) {
+  for (const page of ["/bloggerspace/newblog", "/bloggerspace/saved", "/admin/dashboard", "/reviewer/dashboard", "/login", "/blogsettings", "/community-admin"]) {
     assert.equal(decide({ page }), "sign-in-page", page);
   }
 });

@@ -140,7 +140,8 @@ and every read/notify path must treat them as optional (§4.3).
 | **RedemptionRequest** | gems → gift-card payout | `status` (PENDING/FULFILLED/REJECTED), `method`, `valueInPaise`, refund txn link. |
 | **Review** | site testimonials | approved/pending; shown on `/reviews`. |
 | **ReviewScore** | per-blog reviewer quality scores | drives `User.reviewerScore*`. |
-| **Newsletter** / **NotificationLog** | sent newsletters / push digests audit | — |
+| **WriterInvite** / **WriterReferral** | Member invitations | One link per inviter and one attribution per invited account. |
+| **Newsletter** / **NotificationLog** | Newsletter delivery history and push digests | Newsletter records store group progress and outcome counts. |
 | **FcmToken** | web-push subscriptions | one per browser/device, `unique` token, upserted; pruned when FCM reports invalid. |
 | **Visitor** / **VisitorLog** | analytics | **timestamps are true UTC** (`Date.now`) — the *only* models not on IST. |
 
@@ -581,3 +582,10 @@ rebuild normally afterwards, the test build must not be deployed).
 | Category/tag options | `src/data/blogCategory.json` / `blogTags.json` |
 | Auth gating | `server/middlewares/*` + `src/hooks/use-require-*` + `src/contexts/auth-context.tsx` |
 | Deleted-user behaviour | §4.3 + `anonymiseDeletedAuthors` + `notify.js` + delete handlers |
+
+## Writer invitations and newsletter delivery
+
+- The existing writing, review, publication and gift card rules still apply. Writer invitations are separate from merchant affiliate links. The public path is `/gems#refer`. A link uses a random code in the URL fragment. Explicit signup or login from the panel keeps it in that browser tab until acceptance, clearing or tab expiry. A verified member must accept within seven days of signup, before publishing. The link must predate signup. Self-referrals are rejected.
+- Enter the queue through **Gems & referrals → Review referrals**. A pending entry becomes eligible when the invited writer has a public blog. The admin verifies the accounts and blog before choosing an amount within configured grant limits. The decision, wallet and REFERRAL ledger entry commit together using a MongoDB transaction. A replica set or sharded deployment is required. No automatic payment, ad incentive, external click tracking or scheduler. Approval is a real gem credit with no one-click undo.
+- Newsletter delivery uses one admin request per group of up to ten addresses and at most three concurrent subscriber sends within that group. Keep the composer open. The server checks current opt-in, verified and active status per group. Counts refer to mail server acceptance, failed attempts and skipped addresses. The admin copy is reported separately. Older newsletter records have no delivery metrics.
+- **History → Continue unsent groups** resumes a ready campaign for its original admin. A processing group after a crash or ambiguous timeout must be reconciled against provider records before any manual resend. Never clear it automatically. Do not send another copy of the same newsletter to recover a partial delivery. There are no automatic retries or background sends.

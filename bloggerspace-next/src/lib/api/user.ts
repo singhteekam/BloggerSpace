@@ -218,6 +218,7 @@ export type UserGemsTransaction = {
   amount: number;
   source?:
     | "BLOG_AWARD"
+    | "REFERRAL"
     | "ADMIN_GRANT"
     | "ADMIN_GRANT_REVERSE"
     | "REDEMPTION_DEDUCT"

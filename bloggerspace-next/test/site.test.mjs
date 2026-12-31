@@ -144,7 +144,9 @@ test("the homepage is for readers; rewards have a page for members without ads",
   for (const heading of ["Explore Categories", "Featured Blogs", "Latest Blogs"]) assert.match(main, new RegExp(`<h2[^>]*>${heading}</h2>`), heading);
   const links = [...main.matchAll(/href="(\/blogs\/[^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(links).size, links.length, "no blog is shown twice");
-  assert.doesNotMatch(main, /gems|gift card|apply-reviewer|Tech stack/i);
+  assert.doesNotMatch(main, />[^<]*\bgems\b|gift card|apply-reviewer|Tech stack/i);
+  assert.match(main, /Earn by writing blogs/);
+  assert.match(main, /href="\/gems#refer"/);
   const gems = await html("/gems");
   assert.match(gems, /name="robots" content="noindex/);
   assert.equal(adScripts(gems), 0);

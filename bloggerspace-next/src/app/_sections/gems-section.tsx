@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import {
   WRITER_BULLETS, REVIEWER_BULLETS, SCORE_BREAKDOWN_CARDS,
 } from "@/lib/constants/home";
+import { Referrals } from "@/components/user/referrals";
 import { GemsProfileCard } from "./gems-profile-card";
 import { AuthCtaButton } from "./auth-cta-button";
 
@@ -20,13 +21,18 @@ export function GemsSection() {
         {/* Header */}
         <div className="mb-10 max-w-2xl">
           <h1 className="font-serif text-[2rem] font-semibold leading-[1.1] tracking-[-0.022em] sm:text-[2.75rem]">
-            How gems and scores work
+            Earn by writing blogs
           </h1>
           <p className="mt-3 text-[1.0625rem] leading-7 text-muted-foreground">
-            Published blogs and finished reviews earn gems. Your scores appear on your public profile. You can ask to exchange gems for a gift card.
+            Original blogs can earn gems after review and publication. Reviewers can earn gems too. Your scores appear on your public profile. You can ask to exchange gems for a gift card.
           </p>
         </div>
 
+        <div className="mb-8 -mt-4 flex flex-wrap gap-3">
+          <AuthCtaButton label={UI.write} size="lg" className="group" arrowClassName="size-4" />
+          <Button asChild size="lg" variant="outline"><Link href="#refer">Refer &amp; Earn</Link></Button>
+          <Button asChild size="lg" variant="ghost"><Link href="/guidelines">Writing guidelines</Link></Button>
+        </div>
         {/* ── Row 1: Writer path | Reviewer path | Profile mockup ── */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-6">
 
@@ -143,24 +149,16 @@ export function GemsSection() {
                 Ask for an <strong>Amazon Pay</strong> or <strong>Flipkart gift card</strong> from your profile. An admin checks each request before sending it.
               </p>
             </div>
-            <AuthCtaButton
-              label="Start earning"
-              size="sm"
-              variant="outline"
-              className="shrink-0 gap-1.5 border-success/50"
-              arrowClassName="size-3.5"
-            />
+            <Button asChild size="sm" variant="outline">
+              <Link href="/bloggerspace/profile#balance">View wallet</Link>
+            </Button>
           </div>
         </div>
 
+        <Referrals />
+
         {/* CTAs */}
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-          <AuthCtaButton
-            label={UI.write}
-            size="lg"
-            className="group"
-            arrowClassName="size-4 transition-transform group-hover:translate-x-0.5"
-          />
           <Button asChild size="lg" variant="outline">
             <Link href="/bloggerspace/apply-reviewer">
               <ShieldCheck className="size-4" />

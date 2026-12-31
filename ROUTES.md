@@ -61,7 +61,7 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | URL | Page file | Auth | Primary backend calls |
 |---|---|---|---|
 | `/` | `app/page.tsx` | 🌐 | one `GET /api/blogs/allblogs?limit=50` for every section; `/recommended` for signed-in members only. Cover stories (one a day), featured blogs and editor's picks: `lib/constants/editors-picks.ts` |
-| `/gems` | `app/gems/page.tsx` | 🌐 | static content for members, noindex, no ads |
+| `/gems` | `app/gems/page.tsx` | 🌐 | writer rewards and #refer invitation panel, public shell, noindex, no ads. Member data fetched only after sign-in |
 | `/[slug]` | `app/[slug]/page.tsx` | 🌐 | Old article address: `308` to `/blogs/[slug]` if that article is public, else `404` |
 | `/blogs` | `app/blogs/page.tsx` | 🌐 | `GET /api/blogs/allblogs`, `/categories`, `/tags`, `/fetchallblogs`. A whole category name in `q` selects that category unless filters or `scope=title` override it. Other queries use literal title, category and tag matching via `scope=all` on the backend. |
 | `/api/blog-index` | `app/api/blog-index/route.ts` | 🌐 | GET, public suggestions only, cached for 60 seconds. Reuses the homepage cache for up to 50 blogs. Larger catalogues use `GET /api/blogs/allblogs?view=suggestions` for up to 2,000 public entries. Full results stay paginated. |
@@ -127,6 +127,7 @@ URL = the route a visitor opens. "Primary backend calls" = the main endpoints th
 | `/admin/manage/team/[userId]` | `.../team/[userId]/page.tsx` | 🛡️ | `GET /api/admin/users/:userId/content`, `DELETE /api/admin/users/:userId/blog/:blogId` |
 | `/admin/manage/community` | `app/admin/manage/community/page.tsx` | 🛡️ | `GET /api/admin/community`, comments, `DELETE /deletecommunitypost/:id` |
 | `/admin/maintenance` · `/admin/manage/maintenance` | `.../page.tsx` | 🛡️ | Maintenance instructions and a separate reviewer migration tool |
+| `/admin/gems?tab=referrals` | `app/admin/gems/page.tsx` | 🛡️ | Referral queue, manual award or decline |
 | `/admin/newsletter` | `app/admin/newsletter/page.tsx` | 🛡️ | `GET /api/admin/dashboard/newsletter-recipients`, `POST /newsletter/send`, `GET /newsletter/history` |
 | `/admin/analytics` | `app/admin/analytics/page.tsx` | 🛡️ | `GET /api/analytics/{stats,logs,visitors,visitor/:id}`, `DELETE /api/analytics/{logs,logs/:id,visitor/:id}` |
 | `/admin/redemptions` | `app/admin/redemptions/page.tsx` | 🛡️ | `GET /api/admin/redemptions`, `PATCH /redemptions/:id/{fulfill,reject}` |
@@ -226,6 +227,9 @@ Full path = mount base (§2) + route path. Auth markers per §legend.
 | GET | `/api/users/visitors` · POST `/addvisitor` | get/incrementVisitCount | 🌐 |
 | POST | `/api/users/fileupload` · GET `/uploadedfiles/fetch` | file upload | 🔑 |
 | POST | `/api/users/redemptions` · GET `/redemptions/me` | create/listOwnRedemptions | 🔑 |
+| GET | `/api/users/referrals` | My link, balance and paginated referral activity | 🔑 |
+| POST | `/api/users/referrals/link` | Generate or reuse my invite code | 🔑 |
+| POST | `/api/users/referrals/claim` | Accept an earlier invitation before publication | 🔑 |
 | GET | `/api/users/gems/history` | gems transactions (paginated) | 🔑 |
 
 \* relies on `userId` query param rather than middleware.
@@ -313,7 +317,7 @@ are gzip-compressed.
 | GET | `/api/admin/dashboard/verifiedreviewers` · `/pendingrequests` | reviewer lists | 🛡️ |
 | PATCH | `/api/admin/dashboard/{approvereviewer,rejectreviewer,removefromreviewer}/:id` | reviewer mgmt | 🛡️ |
 | GET | `/api/admin/dashboard/allusers` | fetchAllUsers (paginated + search) | 🛡️ |
-| GET | `/api/admin/dashboard/newsletter-recipients` | getNewsletterRecipients (lightweight, all) | 🛡️ |
+| GET | `/api/admin/dashboard/newsletter-recipients` | getNewsletterRecipients (active verified subscribers) | 🛡️ |
 | GET | `/api/admin/dashboard/deletedusers` | getDeletedUsers | 🛡️ |
 | PUT | `/api/admin/dashboard/deleteuser/:id` | deleteUserAccount (orphans their blogs → "Anonymous" + revalidates) | 🛡️ |
 | PATCH | `/api/admin/dashboard/{deactivateuser,reactivateuser}/:id` | de/reactivate user | 🛡️ |
@@ -338,7 +342,9 @@ are gzip-compressed.
 | DELETE | `/api/admin/blogs/delete/:id` | deleteBlogPermanently | 🛡️ |
 | PATCH | `/api/admin/blogs/:id/score` | setBlogScore | 🛡️ |
 | PATCH | `/api/admin/blogs/:blogId/reviewer-score/:reviewerId` | setReviewerScore | 🛡️ |
-| POST | `/api/admin/newsletter/send` | sendNewsletter | 🛡️ |
+| GET | `/api/admin/referrals` | Paginated invitation decisions by state | 🛡️ |
+| POST | `/api/admin/referrals/:id` | Decide a pending invitation by writer id | 🛡️ |
+| POST | `/api/admin/newsletter/send` | Claim and finish one group per requestId and offset | 🛡️ |
 | GET | `/api/admin/newsletter/history` | getNewsletterHistory (paginated) | 🛡️ |
 | GET | `/api/admin/updatesitemapxml` | updateSitemapXML | 🛡️ |
 | GET | `/api/admin/dashboard/{downloadexcel,downloadpdf}` | report downloads | 🛡️ |

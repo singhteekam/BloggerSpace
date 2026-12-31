@@ -22,7 +22,7 @@ export const adminNav: { label: string; items: Item[] }[] = [
   { label: "People & rewards", items: [
     { href: "/admin/authors", label: "Authors", icon: PenTool },
     { href: "/admin/manage/team", label: "Team and members", icon: Users },
-    { href: "/admin/gems", label: "Gems", icon: Gem },
+    { href: "/admin/gems", label: "Gems & referrals", icon: Gem },
     { href: "/admin/redemptions", label: "Redemptions", icon: Gift },
   ] },
   { label: "Growth", items: [

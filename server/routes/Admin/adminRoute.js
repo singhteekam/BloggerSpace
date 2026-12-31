@@ -198,6 +198,9 @@ router.delete("/community/:postId/comment/:commentId", adminMiddleware, deleteCo
 router.delete("/community/:postId/comment/:commentId/reply/:replyId", adminMiddleware, deleteReplyFromPost);
 
 // Review inbox for everything members write outside their blogs
+const referrals = require("../../controllers/referrals");
+router.get("/referrals", adminMiddleware, referrals.list);
+router.post("/referrals/:id", adminMiddleware, referrals.decide);
 router.use("/affiliates", adminMiddleware, require("./affiliateRoute"));
 router.use("/moderation", adminMiddleware, require("./moderationRoute"));
 

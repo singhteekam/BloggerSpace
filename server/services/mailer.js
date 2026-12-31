@@ -304,7 +304,7 @@ const transporter = nodemailer.createTransport({
     pass: process.env.PASS,
   },
   tls: {
-    rejectUnauthorized: false,
+    rejectUnauthorized: true,
   },
 });
 
@@ -328,10 +328,9 @@ const sendEmail = (receiver, subject, html, attachments = [], opts = {}) => {
   return new Promise((resolve, reject) => {
     transporter.sendMail(mailOptions, (error, info) => {
       if (error) {
-        console.error("Error sending email:", error);
+        console.error("Error sending email:", error.code || "SMTP_ERROR");
         reject(error);
       } else {
-        console.log("Email sent:", info.response);
         resolve(info.response);
       }
     });

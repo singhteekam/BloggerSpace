@@ -7,6 +7,9 @@ const newsletterSchema = new mongoose.Schema({
   message: { type: String, required: true },
   recipients: [{ email: String, name: String }],
   recipientCount: { type: Number, default: 0 },
+  delivery: {type:String,enum:["ready","processing","complete"]},
+  offset: Number, sentCount: Number, failedCount: Number, skippedCount: Number,
+  adminCopy: String, failedEmails: [String],
   sentBy: { type: mongoose.Schema.Types.ObjectId, ref: "users", default: null },
   sentAt: {
     type: Date,

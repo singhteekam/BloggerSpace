@@ -67,6 +67,11 @@ const upload = multer({ storage });
 
 ////////////////////////////////////////////////////////////////////////////////
 
+const referrals = require("../controllers/referrals");
+router.get("/referrals", authenticate, referrals.mine);
+router.post("/referrals/link", authenticate, burstLimit({ max: 10 }), referrals.link);
+router.post("/referrals/claim", authenticate, burstLimit({ max: 10 }), referrals.claim);
+
 // Route for verifying the user account
 router.post("/verify-account", verifyAccount);
 

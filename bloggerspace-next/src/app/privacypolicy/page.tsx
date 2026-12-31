@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/privacypolicy",
 });
 
-const LAST_UPDATED = "30 December 2026";
+const LAST_UPDATED = "31 December 2026";
 
 // Every statement here describes what the code and hosting actually do. When a
 // provider, cookie or stored field changes, change this text in the same commit.
@@ -28,7 +28,7 @@ const SECTIONS = [
   },
   {
     title: "4. Cookies and browser storage",
-    body: `Sign-in: when you sign in, a sign-in token and a copy of your basic account details are kept in your browser's local storage until you sign out. Signing in with Google or GitHub also sets a session cookie that lasts up to 7 days.\n\nVisitor ID: a random ID in local storage, used only for our own visit counts. It contains no personal details.\n\nPreferences: local storage also remembers choices such as light or dark theme and which blogs you liked or saved.\n\nAdvertising cookies: set by Google and its partners as described in section 3.\n\nYou can clear all of these in your browser settings. If you do, you will be signed out.`,
+    body: `Sign-in: when you sign in, a sign-in token and a copy of your basic account details are kept in your browser's local storage until you sign out. Signing in with Google or GitHub also sets a session cookie that lasts up to 7 days.\n\nVisitor ID: a random ID in local storage, used only for our own visit counts. It contains no personal details.\n\nWriter invitations: If you continue to sign in or join through an invitation, this tab remembers the code in session storage. Accepting links the two accounts for review and reward records. The inviter sees the acceptance date, status and reward amount. We do not show them your email or name.\n\nPreferences: local storage also remembers choices such as light or dark theme and which blogs you liked or saved.\n\nAdvertising cookies: set by Google and its partners as described in section 3.\n\nYou can clear all of these in your browser settings. If you do, you will be signed out.`,
   },
   {
     title: "5. How we use information",

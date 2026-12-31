@@ -14,7 +14,7 @@ export const ACTION_CARDS: { art: string; tint: Tint; title: string; body: strin
 // ── Gems section ─────────────────────────────────────────────────────────────
 export const WRITER_BULLETS = [
   "Submit a draft for editorial review",
-  "Gems land on your profile when your blog goes live",
+  "Published blogs can qualify for a gem award",
   "Admin rates each published blog 0–10 for quality",
   "Scores accumulate into your public Creator Score",
 ];
@@ -22,7 +22,7 @@ export const WRITER_BULLETS = [
 export const REVIEWER_BULLETS = [
   "Get assigned blog drafts to review",
   "Leave structured feedback and help authors improve",
-  "Earn gems when the blog you reviewed publishes",
+  "Helpful reviews can earn gems after publication",
   "Admin rates your review quality 0–10 per review",
 ];
 

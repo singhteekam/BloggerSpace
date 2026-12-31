@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useState, useMemo, useRef } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Mail, Search, CheckSquare, Square, Send, Users, History, BellRing } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
-import { adminApi, type UserItem, type NewsletterRecord } from "@/lib/api/admin";
+import { adminApi, type UserItem, type Delivery, type NewsletterBatch } from "@/lib/api/admin";
 
 // The composer only needs these fields per recipient (lightweight endpoint).
 type NewsletterRecipient = Pick<UserItem, "_id" | "fullName" | "userName" | "email" | "newsletterOptIn">;
@@ -29,7 +29,46 @@ export default function AdminNewsletterPage() {
   return <NewsletterComposer adminId={user._id} />;
 }
 
+const emptyList: NewsletterRecipient[] = [];
+
+function useDelivery(adminId: string) {
+  const [progress, setProgress] = useState<Delivery>();
+  const cache = useQueryClient();
+  const busy = useRef(false);
+  const mutation = useMutation({
+    retry: false,
+    mutationFn: async (first: NewsletterBatch) => {
+      let payload = first;
+
+      for (;;) {
+        const { data } = await adminApi.sendNewsletter(adminId, payload);
+        if (!(data.offset > payload.offset && data.offset <= data.total)) throw new Error("Unconfirmed batch");
+        setProgress(data);
+        if (data.done || data.pause) return data;
+        payload = { requestId: first.requestId, offset: data.offset };
+      }
+    },
+    onError: (err) => toast.error(isAxiosError(err) && err.response?.data?.message || "Delivery uncertain. Check History before resending."),
+    onSettled: () => {
+      busy.current = false;
+      void cache.invalidateQueries({ queryKey: ["newsletter-history", adminId] });
+    },
+  });
+  function start(payload: NewsletterBatch, finished?: () => void) {
+    if (busy.current) return;
+    busy.current = true;
+    setProgress(undefined);
+    mutation.mutate(payload, {onSuccess: () => finished?.()});
+  }
+  return {start, progress, pending: mutation.isPending, error: mutation.isError};
+}
+
+type Sending = ReturnType<typeof useDelivery>;
+
 function NewsletterComposer({ adminId }: { adminId: string }) {
+  const sending = useDelivery(adminId);
+  const { progress, pending, error } = sending;
+  useUnsaved(pending, "Sending is in progress. Leaving may interrupt delivery. Leave anyway?");
   return (
     <main className="mx-auto max-w-4xl px-6 py-12">
       <div className="mb-8 flex items-center gap-3">
@@ -41,26 +80,30 @@ function NewsletterComposer({ adminId }: { adminId: string }) {
           <p className="text-sm text-muted-foreground">Compose and send an email to selected users.</p>
         </div>
       </div>
+      {(pending || progress || error) && <div role="status" className="mb-5 space-y-1 rounded-xl border bg-muted/40 p-4 text-sm">
+        {pending && <p>Sending in groups of 10. Keep this page open.</p>}
+        {progress && <p>{progress.offset} of {progress.total} processed · {progress.sentCount} accepted by mail server · {progress.failedCount} failed · {progress.skippedCount} skipped · Admin copy {progress.adminCopy}</p>}
+        {error && <p>Check History before resending. The last delivery may be unconfirmed.</p>}
+        {!pending && !error && progress && !progress.done && <p>Paused after an unsuccessful group. Check mail settings before continuing in History.</p>}
+      </div>}
       <Tabs defaultValue="compose">
         <TabsList className="mb-6">
-          <TabsTrigger value="compose"><Mail className="size-3.5 mr-1.5" />Compose</TabsTrigger>
-          <TabsTrigger value="history"><History className="size-3.5 mr-1.5" />History</TabsTrigger>
+          <TabsTrigger disabled={pending} value="compose"><Mail className="size-3.5 mr-1.5" />Compose</TabsTrigger>
+          <TabsTrigger disabled={pending} value="history"><History className="size-3.5 mr-1.5" />History</TabsTrigger>
         </TabsList>
-        <TabsContent value="compose"><ComposeTab adminId={adminId} /></TabsContent>
-        <TabsContent value="history"><HistoryTab adminId={adminId} /></TabsContent>
+        <TabsContent value="compose" forceMount className="data-[state=inactive]:hidden"><ComposeTab sending={sending} adminId={adminId} /></TabsContent>
+        <TabsContent value="history"><HistoryTab sending={sending} adminId={adminId} /></TabsContent>
       </Tabs>
     </main>
   );
 }
 
-function ComposeTab({ adminId }: { adminId: string }) {
+function ComposeTab({ adminId, sending }: { adminId: string; sending: Sending }) {
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selection, setSelected] = useState<Set<string> | null>(null);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
-  const [subscribedOnly, setSubscribedOnly] = useState(true);
-  const [preselected, setPreselected] = useState(false);
-  useUnsaved(!!(subject.trim() || message.replace(/<(?!img)[^>]*>/g, "").trim()), "This newsletter is not sent or saved yet. Leave this page?");
+  useUnsaved(!sending.pending && !!(subject.trim() || message.replace(/<(?!img)[^>]*>/g, "").trim()), "This newsletter is not sent or saved yet. Leave this page?");
 
   // Composer needs the full recipient list (for select-all + subscriber
   // preselect), so use the lightweight all-recipients endpoint, not the
@@ -69,21 +112,16 @@ function ComposeTab({ adminId }: { adminId: string }) {
     queryKey: ["newsletter-recipients", adminId],
     queryFn: () => adminApi.getNewsletterRecipients(adminId).then((r) => r.data),
   });
-  const { data: users = [], isLoading } = recipientsQuery;
+  const { data: users = emptyList, isLoading } = recipientsQuery;
 
   const subscriberCount = useMemo(() => users.filter((u) => u.newsletterOptIn).length, [users]);
 
-  // Default the recipient list to subscribed users once, when data first loads.
-  useEffect(() => {
-    if (preselected || users.length === 0) return;
-    setSelected(new Set(users.filter((u) => u.newsletterOptIn).map((u) => u.email)));
-    setPreselected(true);
-  }, [users, preselected]);
+  const selected = selection ?? new Set(users.filter(u => u.newsletterOptIn).map(u => u.email));
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return users.filter((u) => {
-      if (subscribedOnly && !u.newsletterOptIn) return false;
+      if (!u.newsletterOptIn) return false;
       if (!q) return true;
       return (
         u.fullName?.toLowerCase().includes(q) ||
@@ -91,14 +129,14 @@ function ComposeTab({ adminId }: { adminId: string }) {
         u.userName?.toLowerCase().includes(q)
       );
     });
-  }, [users, search, subscribedOnly]);
+  }, [users, search]);
 
   const allFilteredSelected =
     filtered.length > 0 && filtered.every((u) => selected.has(u.email));
 
   const toggleUser = (email: string) => {
     setSelected((prev) => {
-      const next = new Set(prev);
+      const next = new Set(prev ?? selected);
       if (next.has(email)) next.delete(email);
       else next.add(email);
       return next;
@@ -108,45 +146,34 @@ function ComposeTab({ adminId }: { adminId: string }) {
   const toggleAll = () => {
     if (allFilteredSelected) {
       setSelected((prev) => {
-        const next = new Set(prev);
+        const next = new Set(prev ?? selected);
         filtered.forEach((u) => next.delete(u.email));
         return next;
       });
     } else {
       setSelected((prev) => {
-        const next = new Set(prev);
+        const next = new Set(prev ?? selected);
         filtered.forEach((u) => next.add(u.email));
         return next;
       });
     }
   };
 
-  const sendMutation = useMutation({
-    mutationFn: () => {
-      const selectedUsers = users
-        .filter((u) => selected.has(u.email))
-        .map((u) => ({ value: u.email, label: u.fullName ?? u.userName ?? u.email }));
-      return adminApi.sendNewsletter(adminId, { selectedUsers, subject, message });
-    },
-    onSuccess: () => {
-      toast.success(`Newsletter sent to ${selected.size} recipient${selected.size !== 1 ? "s" : ""}.`);
+  function send() {
+    if (sending.error && !window.confirm("A previous delivery is uncertain. Have you checked History and confirmed a new send is necessary?")) return;
+    if (!window.confirm("Send this newsletter to " + selected.size + " subscribers?")) return;
+    const requestId = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+    sending.start({requestId, offset: 0, subject, message, selectedUsers: [...selected].map(value => ({value}))}, () => {
       setSubject("");
       setMessage("");
       setSelected(new Set());
-    },
-    onError: (err) => {
-      toast.error(
-        isAxiosError(err)
-          ? (err.response?.data?.message ?? "Failed to send newsletter.")
-          : "Error sending newsletter.",
-      );
-    },
-  });
+    });
+  }
 
-  const canSend = selected.size > 0 && subject.trim() && message.trim();
+  const canSend = selected.size > 0 && subject.trim() && message.replace(/<(?!img)[^>]*>/g, "").trim();
 
   return (
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div inert={sending.pending} className="grid gap-8 lg:grid-cols-2">
         {/* Left — recipient selector */}
         <div className="min-w-0 space-y-4">
           <div className="flex items-center justify-between">
@@ -188,15 +215,7 @@ function ComposeTab({ adminId }: { adminId: string }) {
               <BellRing className="size-3.5 text-primary" />
               <span className="font-medium text-foreground">{subscriberCount}</span> subscribed
             </span>
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={subscribedOnly}
-                onChange={(e) => setSubscribedOnly(e.target.checked)}
-                className="size-3.5 accent-[var(--primary)]"
-              />
-              Show subscribed only
-            </label>
+            <span className="text-xs text-muted-foreground">Opted-in members only</span>
           </div>
 
           {/* User list */}
@@ -240,7 +259,7 @@ function ComposeTab({ adminId }: { adminId: string }) {
           <div className="space-y-1.5">
             <Label htmlFor="subject">Subject *</Label>
             <Input
-              id="subject"
+              id="subject" maxLength={250}
               placeholder="Email subject…"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
@@ -265,13 +284,13 @@ function ComposeTab({ adminId }: { adminId: string }) {
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
               {selected.size > 0
-                ? `Sending to ${selected.size} recipient${selected.size !== 1 ? "s" : ""}`
+                ? `Selected ${selected.size} recipient${selected.size !== 1 ? "s" : ""}`
                 : "Select recipients to send"}
             </p>
             <Button
-              onClick={() => sendMutation.mutate()}
-              disabled={!canSend || sendMutation.isPending}
- busy={sendMutation.isPending} busyLabel="Sending…">
+              onClick={send}
+              disabled={!canSend || sending.pending}
+              busy={sending.pending} busyLabel="Sending…">
               <Send className="size-4" />
               Send newsletter
             </Button>
@@ -281,7 +300,7 @@ function ComposeTab({ adminId }: { adminId: string }) {
   );
 }
 
-function HistoryTab({ adminId }: { adminId: string }) {
+function HistoryTab({ adminId, sending }: { adminId: string; sending: Sending }) {
   const [page, setPage] = useState(1);
   const query = useQuery({
     queryKey: ["newsletter-history", adminId, page],
@@ -308,7 +327,7 @@ function HistoryTab({ adminId }: { adminId: string }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">{data?.total ?? 0} newsletters sent</p>
+      <p className="text-sm text-muted-foreground">{data?.total ?? 0} newsletter records</p>
       <div className="divide-y divide-border rounded-xl border">
         {newsletters.map((n) => (
           <div key={n._id} className="px-4 py-3 space-y-1">
@@ -319,6 +338,17 @@ function HistoryTab({ adminId }: { adminId: string }) {
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">{formatDate(n.sentAt)}</p>
+            {n.delivery && <div className="space-y-2 text-sm">
+              <p>{n.sentCount} accepted by mail server · {n.failedCount} failed · {n.skippedCount} skipped · Admin copy {n.adminCopy}</p>
+              {n.delivery === "processing" && <p>Sending or unconfirmed. Check before resending.</p>}
+              {n.delivery === "ready" && typeof n.offset === "number" && n.sentBy === adminId &&
+                <Button variant="outline" size="sm" disabled={sending.pending}
+                  onClick={() => { if (window.confirm("Continue with the remaining groups?")) sending.start({requestId:n._id, offset:n.offset!, resume:true}); }}>
+                  Continue unsent groups ({n.recipientCount - n.offset!})
+                </Button>}
+              {!!n.failedEmails?.length && <details><summary>Failed addresses</summary>
+                <p className="wrap-anywhere">{n.failedEmails.join(", ")}</p></details>}
+            </div>}
             {n.recipients.length > 0 && (
               <p className="text-xs text-muted-foreground truncate">
                 To: {n.recipients.slice(0, 3).map((r) => r.email).join(", ")}

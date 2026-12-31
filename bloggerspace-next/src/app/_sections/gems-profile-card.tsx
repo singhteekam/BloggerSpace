@@ -82,17 +82,9 @@ function LoggedInCard({ user }: { user: AuthUser }) {
         </div>
       </div>
 
-      {/* Gem balance */}
-      <div className="mb-2 flex items-center gap-1.5 rounded-lg bg-primary/5 px-3 py-2">
-        <Gem className="size-4 text-primary" />
-        <span className="text-base font-semibold text-primary">{user.gems ?? 0}</span>
-        <span className="text-xs text-muted-foreground">gems</span>
-        {(user.gems ?? 0) > 0 && (
-          <span className="ml-auto text-[11px] text-muted-foreground">
-            ≈ ₹{(((user.gems ?? 0) * 50) / 100).toFixed(0)}+
-          </span>
-        )}
-      </div>
+      <Link href="/bloggerspace/profile#balance" className="mb-2 flex items-center gap-2 rounded-lg bg-primary/5 px-3 py-2 text-sm font-medium text-primary">
+        <Gem className="size-4" /> View balance and redemption options <ArrowRight className="ml-auto size-4" />
+      </Link>
 
       {/* Scores — skeleton while loading */}
       {profileLoading ? (
@@ -160,7 +152,7 @@ function EarningsPotentialCard() {
         Turn writing into real rewards
       </h3>
       <p className="mb-5 text-xs leading-5 text-muted-foreground">
-        Active contributors earn gems every time a blog publishes or a review goes live. You can ask to exchange them for a gift card.
+        Eligible contributions can earn gems. The team reviews each reward and gift card request.
       </p>
 
       {/* Gem earning breakdown */}
@@ -168,14 +160,14 @@ function EarningsPotentialCard() {
         {[
           {
             label: "Write & publish",
-            desc: "Gems awarded when your blog goes live after editorial review",
+            desc: "Share original work that helps a reader solve a problem",
             icon: Pencil,
             color: "text-primary",
             bg: "bg-primary/10",
           },
           {
             label: "Review blogs",
-            desc: "Earn gems each time a blog you reviewed gets published",
+            desc: "Help a writer strengthen a draft with specific feedback",
             icon: ShieldCheck,
             color: "text-sky-500",
             bg: "bg-sky-500/10",
@@ -198,10 +190,10 @@ function EarningsPotentialCard() {
         <IndianRupee className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
         <div>
           <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
-            100 gems → ₹50
+            Check your wallet for current rates
           </p>
           <p className="text-[11px] text-muted-foreground">
-            Redeem for Amazon Pay or Flipkart gift cards
+            Minimum balance and redemption limits apply.
           </p>
         </div>
       </div>

@@ -32,12 +32,14 @@ export const primaryNav: NavItem[] = [
   { title: "Blogs", href: "/blogs", icon: BookOpen },
   { title: "Categories", href: "/#categories", icon: LayoutGrid },
   { title: "Community", href: "/community", icon: Users },
+  { title: "Earn", href: "/gems", icon: Gift },
   { title: "About", href: "/about", icon: Info },
 ];
 
 /** Regular user dropdown items */
 export const userMenuNav: NavItem[] = [
   { title: "My Profile", href: "/bloggerspace/profile", icon: UserIcon },
+  { title: "Refer & Earn", href: "/gems#refer", icon: Gift },
   { title: "My Blogs", href: "/bloggerspace/myblogs", icon: BookOpen },
   { title: "My Submissions", href: "/bloggerspace/submissions", icon: MessageSquare },
   { title: "Saved Blogs", href: "/bloggerspace/saved", icon: Bookmark },
@@ -51,6 +53,7 @@ export const userMenuNav: NavItem[] = [
 export const reviewerMenuNav: NavItem[] = [
   { title: "Dashboard", href: "/reviewer/dashboard", icon: LayoutDashboard },
   { title: "My Profile", href: "/bloggerspace/profile", icon: UserIcon },
+  { title: "Refer & Earn", href: "/gems#refer", icon: Gift },
   { title: "My Blogs", href: "/bloggerspace/myblogs", icon: BookOpen },
   { title: "My Submissions", href: "/bloggerspace/submissions", icon: MessageSquare },
   { title: "Settings", href: "/bloggerspace/settings", icon: Settings },
@@ -75,7 +78,7 @@ export const adminMenuNav: NavItem[] = [
 
 export const footerNav: { title: string; items: { title: string; href: string }[] }[] = [
   { title: "Read", items: [{ title: "Blogs", href: "/blogs" }, { title: "Categories", href: "/#categories" }, { title: "Community", href: "/community" }] },
-  { title: "About", items: [{ title: "About", href: "/about" }, { title: "Who runs the site", href: "/aboutdeveloper" }, { title: "Contact", href: "/contact" }] },
+  { title: "About", items: [{ title: "About", href: "/about" }, { title: "Who runs the site", href: "/aboutdeveloper" }, { title: "Contact", href: "/contact" }, { title: "Earn by writing", href: "/gems" }, { title: "Refer & Earn", href: "/gems#refer" }] },
   { title: "Policies", items: [{ title: "Editorial Guidelines", href: "/guidelines" }, { title: "AI policy", href: "/guidelines#ai-policy" }, { title: "Privacy Policy", href: "/privacypolicy" }, { title: "Terms and Conditions", href: "/termsandconditions" }] },
 ];
 

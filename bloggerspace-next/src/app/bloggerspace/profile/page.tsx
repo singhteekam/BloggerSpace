@@ -90,7 +90,7 @@ export default function MyProfilePage() {
   const { data: profile, isLoading: profileLoading } = profileQuery;
 
   const { data: gemsHistory, isLoading: gemsLoading } = useQuery({
-    queryKey: ["user-gems-history", gemsPage],
+    queryKey: ["user-gems-history", user?._id, gemsPage],
     queryFn: () => userGemsApi.getHistory(gemsPage).then((r) => r.data),
     enabled: !!user,
   });
@@ -417,7 +417,7 @@ export default function MyProfilePage() {
       )}
 
       {/* Gems balance */}
-      <div className="rounded-xl border border-border bg-card p-5">
+      <div id="balance" className="scroll-mt-24 rounded-xl border border-border bg-card p-5">
         <div className="flex items-center justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
@@ -425,6 +425,7 @@ export default function MyProfilePage() {
             </div>
             <div className="min-w-0">
               <p className="font-semibold">Gems balance</p>
+              <Link href="/gems#refer" className="text-sm font-medium text-primary underline">Refer &amp; Earn</Link>
               <p className="truncate text-xs text-muted-foreground">Earned for publishing &amp; reviewing</p>
             </div>
           </div>
@@ -521,9 +522,9 @@ function TransactionRow({ tx }: { tx: UserGemsTransaction }) {
         {isAward ? <TrendingUp className="size-3.5" /> : <TrendingDown className="size-3.5" />}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium line-clamp-1">{tx.blogTitle}</p>
+        <p className="truncate text-sm font-medium line-clamp-1">{tx.blogTitle || (tx.source === "REFERRAL" ? "Refer & Earn" : tx.note || "Gems activity")}</p>
         <p className="text-xs text-muted-foreground">
-          {tx.role === "AUTHOR" ? "As author" : "As reviewer"} · {formatDate(tx.createdAt)}
+          {tx.role === "AUTHOR" ? "As author" : tx.role === "REVIEWER" ? "As reviewer" : isAward ? "Credited" : "Deducted"} · {formatDate(tx.createdAt)}
         </p>
       </div>
       <div className="shrink-0 flex items-center gap-1">

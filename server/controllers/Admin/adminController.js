@@ -20,7 +20,7 @@ const ReviewScore = require("../../models/ReviewScore");
 const { uploadImageToGitHub } = require("../../utils/uploadImageToGitHub");
 const { checkBlogDuplicate } = require("../../utils/checkBlogDuplicate");
 const { notifyEmail } = require("../../utils/notify");
-const { unsubscribeUrl } = require("../../utils/unsubscribe");
+const newsletterDelivery = require("../../services/newsletter");
 const { STAFF_AUTHOR_SELECT, PUBLIC_STATUSES } = require("../../utils/publicBlog");
 const { assertPublishingOpen } = require("../../utils/publishingLock");
 const { assertNotArchived, approveForPublication, firstPublicStatus, sendLifecycleError } = require("../../utils/blogLifecycle");
@@ -945,12 +945,11 @@ exports.fetchAllUsers = async (req, res) => {
   }
 };
 
-// Newsletter composer recipient list. The composer needs EVERY user (for
-// "select all" + subscriber preselect), so this returns all of them but with
-// only the minimal fields it uses — far lighter than the full user docs.
+// Offer opted-in active members only. Consent is rechecked before each group.
 exports.getNewsletterRecipients = async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
-    const recipients = await User.find({ status: { $in: ["ACTIVE", "INACTIVE"] } })
+    const recipients = await User.find(newsletterDelivery.active)
       .select("fullName userName email newsletterOptIn")
       .sort({ fullName: 1 })
       .lean();
@@ -1565,55 +1564,25 @@ exports.adminSaveEditedBlog = async (req, res) => {
 
 // Newsletter
 exports.sendNewsletter = async (req, res) => {
+  res.set("Cache-Control","private, no-store");
   try {
-    const { selectedUsers, subject, message } = req.body;
-    const adminId = req.query.userId;
-
-    // Inbox-preview snippet from the message body (tags stripped).
-    const preheader = String(message || "")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 110);
-
-    selectedUsers.forEach(async (receiver) => {
-      const unsubUrl = unsubscribeUrl(receiver.value);
-      await sendEmail(receiver.value, subject, `<div class="content">${message}</div>`, [], {
-        unsubscribeUrl: unsubUrl, // footer "Unsubscribe" link (newsletter only)
-        preheader,
-        headers: {
-          // Native "Unsubscribe" button in Gmail/Apple Mail (one-click).
-          "List-Unsubscribe": `<${unsubUrl}>`,
-          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-        },
-      });
-    });
-    // Admin's own copy — no unsubscribe footer/header.
-    await sendEmail(process.env.EMAIL, subject, message);
-
-    // Persist newsletter for history tracking
-    await Newsletter.create({
-      subject,
-      message,
-      recipients: selectedUsers.map((u) => ({ email: u.value, name: u.label })),
-      recipientCount: selectedUsers.length,
-      sentBy: adminId || null,
-    });
-
-    res.json({ message: "Mail sent successfully!!" });
+    res.json(await newsletterDelivery.run(req.body || {}, req.query.userId));
   } catch (error) {
-    console.error("Error sending emails...", error);
-    res.status(500).json({ error: "Error sending emails..." });
+    if (error.newsletterStatus) return res.status(error.newsletterStatus).json({message:error.message});
+    if (error.code === 11000) return res.status(409).json({message:"Already started. Check History."});
+    console.error("Newsletter batch error", error.name, error.code);
+    res.status(503).json({message:"Delivery is uncertain. Check History before sending anything else."});
   }
 };
 
 exports.getNewsletterHistory = async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const page  = Math.max(1, parseInt(req.query.page) || 1);
     const limit = Math.min(parseInt(req.query.limit) || 20, 50);
     const skip  = (page - 1) * limit;
     const [newsletters, total] = await Promise.all([
-      Newsletter.find({}).sort({ sentAt: -1 }).skip(skip).limit(limit).lean(),
+      Newsletter.find({}).select("-message").sort({ sentAt: -1 }).skip(skip).limit(limit).lean(),
       Newsletter.countDocuments({}),
     ]);
     res.json({ newsletters, total, page, pages: Math.ceil(total / limit) });

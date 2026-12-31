@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 
 // Information for members, so it stays out of search results and shows no ads.
 export const metadata: Metadata = {
-  ...pageMetadata({ title: "Gems and rewards", description: "How writers and reviewers earn gems on BloggerSpace and what the scores on a profile mean.", path: "/gems" }),
+  ...pageMetadata({ title: "Earn by writing blogs | Refer & Earn", description: "How writers and reviewers earn gems on BloggerSpace and what the scores on a profile mean.", path: "/gems" }),
   robots: { index: false, follow: true },
 };
 

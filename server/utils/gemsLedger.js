@@ -22,6 +22,7 @@ const User = require("../models/User");
 const GemsTransaction = require("../models/GemsTransaction");
 
 const VALID_SOURCES = [
+  "REFERRAL",
   "BLOG_AWARD",
   "ADMIN_GRANT",
   "ADMIN_GRANT_REVERSE",

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "@/components/ui/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, Pencil, LogOut, User } from "lucide-react";
@@ -75,7 +76,7 @@ export function Navbar() {
         </Link>
 
         {/* Desktop nav links */}
-        <nav className="ml-5 hidden h-full items-stretch gap-5 lg:flex xl:ml-9 xl:gap-7" aria-label="Primary">
+        <nav className="ml-3 hidden h-full items-stretch gap-3 lg:flex xl:ml-9 xl:gap-7" aria-label="Primary">
           {primaryNav.slice(1).map((item) => {
             const active = isActive(item.href);
             return (
@@ -250,6 +251,26 @@ export function Navbar() {
           </Sheet>
         </div>
       </div>
+      {user && user.role !== "Admin" && pathname !== "/gems" && <PendingInvitation />}
     </header>
   );
+}
+
+function PendingInvitation() {
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    try {
+      if (/^[a-f0-9]{24}$/.test(sessionStorage.getItem("bs:invite") || "")) {
+        queueMicrotask(() => setPending(true));
+      }
+    } catch { /* Private browsing can block storage. */ }
+  }, []);
+  if (!pending) return null;
+  return <div className="flex items-center justify-center gap-3 bg-primary/10 p-2 text-xs">
+    <Link className="font-semibold underline" href="/gems#refer">Finish accepting your writer invitation</Link>
+    <button onClick={() => {
+      try { sessionStorage.removeItem("bs:invite"); } catch {}
+      setPending(false);
+    }}>Dismiss</button>
+  </div>;
 }

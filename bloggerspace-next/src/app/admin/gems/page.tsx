@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { ReferralQueue } from "@/components/admin/referral-queue";
+import { Suspense, useState } from "react";
 import Link from "@/components/ui/link";
 import { useQuery } from "@tanstack/react-query";
 import { Gem, TrendingUp, TrendingDown, ChevronLeft, ChevronRight, ArrowLeft } from "lucide-react";
@@ -14,6 +16,7 @@ import { formatDate } from "@/lib/utils/html";
 
 const SOURCE_LABELS: Record<GemsTxnSource, string> = {
   BLOG_AWARD: "Blog award",
+  REFERRAL: "Refer & Earn",
   ADMIN_GRANT: "Admin grant",
   ADMIN_GRANT_REVERSE: "Grant reversal",
   REDEMPTION_DEDUCT: "Redemption",
@@ -26,7 +29,16 @@ export default function AdminGemsPage() {
   const { user, isLoading: authLoading } = useRequireAdmin();
   if (authLoading) return <PageSkeleton />;
   if (!user) return null;
-  return <GemsTransactions adminId={user._id} />;
+  return <Suspense fallback={<Skeleton className="h-24" />}><GemsWorkspace admin={user._id}/></Suspense>;
+}
+
+function GemsWorkspace({admin}:{admin:string}) {
+  const tab=useSearchParams().get("tab");
+  if(tab!=="referrals") return <GemsTransactions adminId={admin} />;
+  return <main className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <h1 className="font-serif text-2xl font-semibold">Refer &amp; Earn</h1>
+    <ReferralQueue admin={admin}/>
+  </main>;
 }
 
 function GemsTransactions({ adminId }: { adminId: string }) {
@@ -64,6 +76,7 @@ function GemsTransactions({ adminId }: { adminId: string }) {
         </div>
       </div>
 
+      <Link href="/admin/gems?tab=referrals" className="mb-4 inline-block font-medium text-primary underline">Review referrals →</Link>
       {/* Filter */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <select

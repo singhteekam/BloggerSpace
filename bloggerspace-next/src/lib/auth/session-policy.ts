@@ -4,7 +4,7 @@
  */
 
 // Pages anybody may read. A page that is not listed keeps the strict rule: go and sign in.
-const PUBLIC_PAGES = /^\/(?:$|(?:blogs|user|community)(?:\/|$)|(?:about|aboutdeveloper|adminblogs|contact|guidelines|privacypolicy|reviews|termsandconditions)\/?$)/;
+const PUBLIC_PAGES = /^\/(?:$|(?:blogs|user|community)(?:\/|$)|(?:about|aboutdeveloper|gems|adminblogs|contact|guidelines|privacypolicy|reviews|termsandconditions)\/?$)/;
 
 export const isPublicPage = (path: string) => PUBLIC_PAGES.test(path);
 

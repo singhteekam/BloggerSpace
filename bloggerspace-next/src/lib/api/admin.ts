@@ -222,7 +222,7 @@ export const adminApi = {
       { params: { ...p(userId), page, limit: 20, ...(search ? { search } : {}) } },
     ),
 
-  // Lightweight full recipient list for the newsletter composer (needs everyone).
+  // Active, verified and opted-in newsletter recipients.
   getNewsletterRecipients: (userId: string) =>
     api.get<Pick<UserItem, "_id" | "fullName" | "userName" | "email" | "newsletterOptIn">[]>(
       "/api/admin/dashboard/newsletter-recipients",
@@ -315,15 +315,8 @@ export const adminApi = {
     api.get<AdminBlog[]>("/api/admin/discardqueueblogs", { params: p(userId) }),
 
   // ── Newsletter ────────────────────────────────────────────────────
-  sendNewsletter: (
-    userId: string,
-    payload: {
-      selectedUsers: { value: string; label: string }[];
-      subject: string;
-      message: string;
-    },
-  ) =>
-    api.post<{ message: string }>("/api/admin/newsletter/send", payload, { params: p(userId) }),
+  sendNewsletter: (userId: string, payload: NewsletterBatch) =>
+    api.post<Delivery>("/api/admin/newsletter/send", payload, { params: p(userId), timeout: 55000 }),
 
   // ── Under Review ──────────────────────────────────────────────────
   getUnderReviewBlogs: (userId: string) =>
@@ -580,10 +573,30 @@ export const adminApi = {
 
 // ── Extra types ───────────────────────────────────────────────────────────────
 
-export type NewsletterRecord = {
+export type NewsletterBatch = {
+  resume?: boolean;
+  requestId: string;
+  offset: number;
+  selectedUsers?: {value: string}[];
+  subject?: string;
+  message?: string;
+};
+export type Delivery = {
+  pause: boolean;
+  sentCount: number;
+  failedCount: number;
+  skippedCount: number;
+  adminCopy: "sent" | "failed" | "pending" | "skipped";
+  delivery: "complete" | "ready" | "processing";
+  done: boolean;
+  offset: number;
+  total: number;
+};
+export type NewsletterRecord = Partial<Delivery> & {
   _id: string;
+  sentBy: string;
   subject: string;
-  message: string;
+  failedEmails?: string[];
   recipients: { email: string; name: string }[];
   recipientCount: number;
   sentAt: string;
@@ -600,6 +613,7 @@ export type GemsInfo = {
 
 export type GemsTxnSource =
   | "BLOG_AWARD"
+  | "REFERRAL"
   | "ADMIN_GRANT"
   | "ADMIN_GRANT_REVERSE"
   | "REDEMPTION_DEDUCT"
