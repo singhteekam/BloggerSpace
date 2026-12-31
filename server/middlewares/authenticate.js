@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const logger = require("./../utils/Logging/logs");
+const isBadToken = require("./isBadToken");
 const User = require("../models/User");
 const Admin = require("../models/Admin");
 const AdminConfig = require("../models/AdminConfig");
@@ -75,7 +76,9 @@ const authenticate = async (req, res, next) => {
       req.query.userId = decoded.userId?.toString(); // always the token identity
       if (decoded.role) req.userRole = decoded.role;
       return next();
-    } catch (_) {}
+    } catch (error) {
+      if (!isBadToken(error)) return next(error);
+    }
 
     // Fallback: legacy JWT_SECRET (old user sessions still in the wild)
     try {
@@ -86,7 +89,9 @@ const authenticate = async (req, res, next) => {
       req.query.userId = decoded.userId?.toString(); // always the token identity
       if (decoded.role) req.userRole = decoded.role;
       return next();
-    } catch (_) {}
+    } catch (error) {
+      if (!isBadToken(error)) return next(error);
+    }
   }
 
   // No valid Bearer token — reject. (The old React client's ?userId= query-param

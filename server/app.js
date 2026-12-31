@@ -5,7 +5,7 @@ const helmet= require("helmet");
 const session = require("express-session");
 const cookieParser = require("cookie-parser");
 const mongoose = require("mongoose");
-const MongoStore = require("connect-mongo")(session);
+const createSessionStore = require("./db/sessionStore");
 const path = require("path");
 
 const app = express();
@@ -195,9 +195,13 @@ function requireSecret(envName, { failClosed = true } = {}) {
 const dbConnection = mongoose.connection;
 
 app.use(cookieParser());
+// Every API route needs the database. While it cannot be reached they answer 503 here, before the
+// session store or any sign-in check touches it. Static assets above stay available.
+app.use("/api", connectDB.requireDatabase);
 app.use(
+  "/api",
   session({
-    store: new MongoStore({ mongooseConnection: dbConnection }), // Use connect-mongo
+    store: createSessionStore(session, dbConnection),
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
@@ -219,7 +223,8 @@ app.use("/api", sitemapRouter);
 
 // Passport Login/Signup
 app.use(passport.initialize());
-app.use(passport.session(false));
+// Only where the session middleware runs: passport refuses a request without a session.
+app.use("/api", passport.session(false));
 
 // User Routes
 app.use("/api/users", authRoutes);
@@ -307,6 +312,7 @@ app.use((err, req, res, next) => {
   }
   console.error("Unhandled error:", err && err.stack ? err.stack : err);
   if (res.headersSent) return next(err);
+  if (connectDB.isUnavailable(err)) return connectDB.unavailable(res);
   res.status(err && err.status ? err.status : 500).json({ error: "Internal server error" });
 });
 
@@ -337,6 +343,7 @@ const { runNotificationCycle } = require("./services/notifications");
 exports.dailyTrendingNotification = onSchedule(
   { schedule: "every day 09:00", timeZone: "Asia/Kolkata", memory: "256MiB", timeoutSeconds: 120 },
   async () => {
+    if (!(await connectDB.ready({ waitMs: 30_000 }))) return console.warn("dailyTrendingNotification skipped: database unavailable");
     try {
       const summary = await runNotificationCycle();
       console.log("dailyTrendingNotification:", JSON.stringify(summary));
@@ -353,6 +360,7 @@ exports.dailyTrendingNotification = onSchedule(
 exports.editorialQueueTick = onSchedule(
   { schedule: "every 10 minutes", timeZone: "Asia/Kolkata", memory: "256MiB", timeoutSeconds: 120, maxInstances: 1 },
   async () => {
+    if (!(await connectDB.ready({ waitMs: 30_000 }))) return console.warn("editorialQueueTick skipped: database unavailable");
     try {
       // An idle check leaves no log line. The studio shows when the scheduler last ran.
       const r = await require("./services/editorialScheduler").tick();

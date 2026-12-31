@@ -70,7 +70,8 @@ MyBlogWebsite/
 ```
 server/
 ├─ app.js                 # entry, router mounts, Firebase exports
-├─ db/db.js               # mongoose.connect (gated)
+├─ db/db.js               # connection, outage gate (§4.11)
+├─ db/sessionStore.js     # express-session store and its expiry index
 ├─ routes/                # thin routers: path → middleware → controller
 │  ├─ users.js, blogs.js, community.js, reviewsRoute.js, analyticsRoute.js,
 │  │  notifications.js, sitemap.js, autoWriteBlogs.js
@@ -391,6 +392,22 @@ Discussions, replies, comments, replies to comments and site reviews wait for an
   `<AdSenseScript />` is rendered by content pages, never by a layout.
 - **Every indexable page sets its own canonical.** The root layout has no default. Search and filter
   views of `/blogs` are `noindex, follow`.
+
+### 4.11 Database outages (`db/db.js`)
+A dropped connection must never end the process.
+- **One pool per instance** (`maxPoolSize` 20). After a first connect the driver reconnects by itself, so
+  `mongoose.connect()` is not called again. Before that, one shared round of 3 tries with growing,
+  random pauses; after a failure callers are answered at once for a few seconds. No timers or polling.
+- **`requireDatabase`** sits in front of `/api`: while the database cannot be reached it answers
+  **503** with `Retry-After`, before the session store or any sign-in check runs. A handler that fails
+  with 500 while disconnected is turned into 503 too. Scheduled functions call `ready()` first.
+- **Sign-in checks answer 401 only for a bad token** (`middlewares/isBadToken.js`). Any other error goes
+  to the error handler: a 401 during an outage signed every visitor out.
+- **Startup work needs a catch.** Start index builds once the connection is open and handle the failure
+  (see `models/Blog.js`). `connect-mongo` does not, so it runs with `autoRemove: "disabled"` and
+  `db/sessionStore.js` creates the same TTL index. Never call an async function at load without one.
+- Express 4 does not catch a rejected async handler, and passport ignores what an async verify
+  returns: wrap them, or the function runtime exits on the first failed query.
 
 ---
 

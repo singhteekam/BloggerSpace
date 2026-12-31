@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const Admin = require("../models/Admin");
+const isBadToken = require("./isBadToken");
 
 const adminMiddleware = async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -21,6 +22,7 @@ const adminMiddleware = async (req, res, next) => {
       }
     } catch (err) {
       // Token invalid or expired — reject below.
+      if (!isBadToken(err)) return next(err);
     }
   }
 

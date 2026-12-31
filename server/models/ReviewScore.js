@@ -41,6 +41,9 @@ reviewScoreSchema.index({ blogId: 1, reviewerId: 1 }, { unique: true });
 reviewScoreSchema.index({ reviewerId: 1 });
 
 const ReviewScore = mongoose.model("ReviewScore", reviewScoreSchema);
-ReviewScore.syncIndexes();
+// Only with an open connection, and a failure is reported instead of ending the process (see models/Blog.js).
+const syncScoreIndexes = () => ReviewScore.syncIndexes().catch((err) => console.error("ReviewScore.syncIndexes failed:", err.message));
+if (mongoose.connection.readyState === 1) syncScoreIndexes();
+else mongoose.connection.once("connected", syncScoreIndexes);
 
 module.exports = ReviewScore;

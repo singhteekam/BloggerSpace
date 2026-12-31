@@ -63,7 +63,10 @@ async function loadConfig() {
 }
 
 // ─── User: create redemption request ─────────────────────────────────────────
-exports.createRedemption = async (req, res) => {
+// Express 4 does not catch a rejected handler, which would end the process: it goes to the error handler.
+exports.createRedemption = (req, res, next) => createRedemption(req, res).catch(next);
+
+async function createRedemption(req, res) {
   const userId = req.query.userId; // set by authenticate middleware
   const { amount, method } = req.body;
 
@@ -200,7 +203,7 @@ exports.createRedemption = async (req, res) => {
     balance: newBalance,
     request: createdRequest,
   });
-};
+}
 
 // ─── User: list own redemption history ───────────────────────────────────────
 // Also returns the user-relevant redemption config (rate, min, max) so the

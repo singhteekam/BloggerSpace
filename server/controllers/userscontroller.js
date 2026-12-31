@@ -1596,7 +1596,7 @@ exports.oauthGoogleCallback = async (req, res) => {
 };
 
 // Passport Login Callback
-exports.authPassportCallback = async (req, res) => {
+exports.authPassportCallback = async (req, res, next) => {
   console.log("Inside auth passport callback: ", req.user?.email);
   if (req.user) {
     console.log("Inside if of auth passport callback: ", req.user?.email);
@@ -1638,7 +1638,7 @@ exports.authPassportCallback = async (req, res) => {
       .catch((err) => {
         logger.error("Error when using passport login");
         console.log("Error when using passport login");
-        res.status(500).json({ error: err });
+        next(err); // the error handler answers 503 or 500 without the error's details
       });
   }
 };

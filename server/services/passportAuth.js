@@ -10,6 +10,17 @@ const bcrypt = require("bcrypt");
 const axios = require("axios");
 const sendEmail = require("./mailer");
 
+// Passport ignores what an async verify returns, so a failure inside one (the database, or the
+// provider's API) ended the process. It is handed to passport instead. Passport counts the
+// arguments, so there must stay four of them.
+const guarded = (verify) => async (accessToken, refreshToken, profile, done) => {
+  try {
+    await verify(accessToken, refreshToken, profile, done);
+  } catch (error) {
+    done(error);
+  }
+};
+
 // Google
 passport.use(
   new GoogleStrategy(
@@ -19,7 +30,7 @@ passport.use(
       // callbackURL: `/api/users/auth/google/callback`,
       callbackURL: `${process.env.BACKEND_URL}/api/users/auth/google/callback`,
     },
-    async function (accessToken, refreshToken, profile, done) {
+    guarded(async function (accessToken, refreshToken, profile, done) {
       // In a production app, you would want to associate the Google account with a user record in your database
       // In a production app, you'd save the profile information to the database
       // For now, we'll just return the profile object
@@ -121,7 +132,7 @@ passport.use(
       }
 
       return done(null, user);
-    }
+    })
   )
 );
 
@@ -133,7 +144,7 @@ passport.use(
       clientSecret: process.env.GITHUB_APP_CLIENT_SECRET,
       callbackURL: `${process.env.BACKEND_URL}/api/users/auth/github/callback`,
     },
-    async function (accessToken, refreshToken, profile, done) {
+    guarded(async function (accessToken, refreshToken, profile, done) {
 
       const emailResponse = await axios('https://api.github.com/user/emails', {
         headers: {
@@ -239,7 +250,7 @@ passport.use(
     }
 
       return done(null, user);
-    }
+    })
   )
 );
 

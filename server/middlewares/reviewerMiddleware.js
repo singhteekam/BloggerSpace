@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const isBadToken = require("./isBadToken");
 
 const reviewerMiddleware = async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -21,6 +22,7 @@ const reviewerMiddleware = async (req, res, next) => {
       }
     } catch (err) {
       // Token invalid or expired
+      if (!isBadToken(err)) return next(err);
     }
   }
 
