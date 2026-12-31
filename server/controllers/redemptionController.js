@@ -162,6 +162,12 @@ async function createRedemption(req, res) {
       });
       newBalance = balance;
 
+      // Two requests at once both pass the check above. The deduction makes the second one run
+      // again after the first, and then it sees the first one here.
+      if (await RedemptionRequest.findOne({ userId, status: "PENDING" }).session(session).select("_id").lean()) {
+        throw Object.assign(new Error("A request is already pending"), { code: "PENDING_EXISTS" });
+      }
+
       // Create the request, linking to the deduction txn
       const [doc] = await RedemptionRequest.create(
         [{
@@ -191,6 +197,9 @@ async function createRedemption(req, res) {
   } catch (err) {
     if (err.code === "INSUFFICIENT_BALANCE") {
       return res.status(400).json({ error: "Insufficient gems balance" });
+    }
+    if (err.code === "PENDING_EXISTS") {
+      return res.status(409).json({ error: "You already have a pending redemption request. Wait for it to be processed." });
     }
     console.error("[createRedemption] transaction failed:", err);
     return res.status(500).json({ error: "Failed to create redemption request" });
@@ -306,17 +315,19 @@ exports.fulfillRedemption = async (req, res) => {
   const adminId = req.query.userId;
 
   try {
-    const request = await RedemptionRequest.findById(id);
-    if (!request) return res.status(404).json({ error: "Request not found" });
-    if (request.status !== "PENDING") {
-      return res.status(409).json({ error: `Request already ${request.status.toLowerCase()}` });
+    const found = await RedemptionRequest.findById(id);
+    if (!found) return res.status(404).json({ error: "Request not found" });
+    if (found.status !== "PENDING") {
+      return res.status(409).json({ error: `Request already ${found.status.toLowerCase()}` });
     }
 
-    request.status = "FULFILLED";
-    request.fulfilledAt = istNow();
-    request.fulfilledBy = adminId;
-    request.fulfillmentNote = (note ?? "").toString().trim().slice(0, 500);
-    await request.save();
+    // Checked and changed in one step, so a rejection at the same moment cannot also go through.
+    const request = await RedemptionRequest.findOneAndUpdate(
+      { _id: id, status: "PENDING" },
+      { $set: { status: "FULFILLED", fulfilledAt: istNow(), fulfilledBy: adminId, fulfillmentNote: (note ?? "").toString().trim().slice(0, 500) } },
+      { new: true },
+    );
+    if (!request) return res.status(409).json({ error: "This request was just decided. Refresh to see it." });
 
     // Best-effort email to user (skipped when missing / self-deleted)
     const user = await User.findById(request.userId).select("email fullName userName status").lean();
@@ -350,10 +361,10 @@ exports.rejectRedemption = async (req, res) => {
   const adminId = req.query.userId;
 
   try {
-    const request = await RedemptionRequest.findById(id);
-    if (!request) return res.status(404).json({ error: "Request not found" });
-    if (request.status !== "PENDING") {
-      return res.status(409).json({ error: `Request already ${request.status.toLowerCase()}` });
+    const found = await RedemptionRequest.findById(id);
+    if (!found) return res.status(404).json({ error: "Request not found" });
+    if (found.status !== "PENDING") {
+      return res.status(409).json({ error: `Request already ${found.status.toLowerCase()}` });
     }
 
     const cleanReason = (reason ?? "").toString().trim().slice(0, 500);
@@ -361,8 +372,16 @@ exports.rejectRedemption = async (req, res) => {
     // Atomic: refund gems + mark request rejected
     const session = await mongoose.startSession();
     let refundTxn = null;
+    let request = null;
     try {
       await session.withTransaction(async () => {
+        // Claimed first: gems come back only for the call that moves the request out of PENDING.
+        request = await RedemptionRequest.findOneAndUpdate(
+          { _id: id, status: "PENDING" },
+          { $set: { status: "REJECTED", rejectedAt: istNow(), rejectedBy: adminId, rejectionReason: cleanReason } },
+          { new: true, session },
+        );
+        if (!request) return;
         const { txn } = await awardGems({
           userId: request.userId,
           amount: request.gemsAmount,
@@ -374,16 +393,13 @@ exports.rejectRedemption = async (req, res) => {
         });
         refundTxn = txn;
 
-        request.status = "REJECTED";
-        request.rejectedAt = istNow();
-        request.rejectedBy = adminId;
-        request.rejectionReason = cleanReason;
+        await RedemptionRequest.updateOne({ _id: id }, { $set: { refundTxnId: txn._id } }, { session });
         request.refundTxnId = txn._id;
-        await request.save({ session });
       });
     } finally {
       session.endSession();
     }
+    if (!request) return res.status(409).json({ error: "This request was just decided. Refresh to see it." });
 
     // Best-effort email (skipped when missing / self-deleted)
     const user = await User.findById(request.userId).select("email fullName userName status").lean();

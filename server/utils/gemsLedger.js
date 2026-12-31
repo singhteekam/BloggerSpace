@@ -179,9 +179,13 @@ async function reverseTransaction(opts) {
   if (original.type !== "AWARD") {
     throw new Error("Only AWARD transactions can be reversed");
   }
-  if (original.reversedByTxnId) {
-    throw new Error("This transaction was already reversed");
-  }
+  const reversed = () => Object.assign(new Error("This transaction was already reversed"), { code: "ALREADY_REVERSED" });
+  if (original.reversedByTxnId) throw reversed();
+
+  // The original is claimed before any gems move, so two reversals at once deduct once.
+  const reverseId = new mongoose.Types.ObjectId();
+  const claim = await GemsTransaction.updateOne({ _id: original._id, reversedByTxnId: null }, { $set: { reversedByTxnId: reverseId } }, { session });
+  if (!claim.modifiedCount) throw reversed();
 
   // Deduct the same amount. We don't use deductGems() here because we want
   // to allow the balance to dip below zero if necessary (e.g., user already
@@ -197,6 +201,7 @@ async function reverseTransaction(opts) {
 
   const [reverseTxn] = await GemsTransaction.create(
     [{
+      _id: reverseId,
       userId: original.userId,
       type: "DEDUCT",
       amount: original.amount,
@@ -208,8 +213,7 @@ async function reverseTransaction(opts) {
     { session },
   );
 
-  original.reversedByTxnId = reverseTxn._id;
-  await original.save({ session });
+  original.reversedByTxnId = reverseId;
 
   return { balance: updatedUser.gems, reverseTxn, originalTxn: original };
 }

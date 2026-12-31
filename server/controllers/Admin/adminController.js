@@ -1950,32 +1950,8 @@ exports.awardGems = async (req, res) => {
       });
     }
 
-    const ops = [];
-
-    if (aGems > 0 && blog.authorDetails) {
-      ops.push(
-        User.findByIdAndUpdate(blog.authorDetails._id, { $inc: { gems: aGems } }),
-        GemsTransaction.create({
-          userId: blog.authorDetails._id,
-          blogId: blog._id, blogTitle: blog.title, blogSlug: blog.slug,
-          type: "AWARD", role: "AUTHOR", amount: aGems, awardedBy: adminId,
-        }),
-      );
-    }
-    for (const award of validReviewerAwards) {
-      ops.push(
-        User.findByIdAndUpdate(award.userId, { $inc: { gems: award.gems } }),
-        GemsTransaction.create({
-          userId: award.userId,
-          blogId: blog._id, blogTitle: blog.title, blogSlug: blog.slug,
-          type: "AWARD", role: "REVIEWER", amount: award.gems, awardedBy: adminId,
-        }),
-      );
-    }
-    await Promise.all(ops);
-
     const totalReviewerGems = validReviewerAwards.reduce((s, a) => s + a.gems, 0);
-    blog.gems = {
+    const gems = {
       authorGems: aGems,
       reviewerGems: totalReviewerGems,
       reviewerUserId: validReviewerAwards[0]?.userId || null,
@@ -1984,7 +1960,24 @@ exports.awardGems = async (req, res) => {
       awardedAt: new Date(new Date().getTime() + IST_OFFSET * 60000),
       awardedBy: adminId,
     };
-    await blog.save();
+
+    // One transaction, claimed on the blog itself: a second click or a second tab credits nothing.
+    let claimed = false;
+    await mongoose.connection.transaction(async (session) => {
+      const claim = await Blog.updateOne({ _id: blog._id, "gems.awarded": { $ne: true } }, { $set: { gems } }, { session });
+      claimed = claim.modifiedCount === 1;
+      if (!claimed) return;
+      const credit = async (userId, amount, role) => {
+        await User.findByIdAndUpdate(userId, { $inc: { gems: amount } }, { session });
+        await GemsTransaction.create(
+          [{ userId, blogId: blog._id, blogTitle: blog.title, blogSlug: blog.slug, type: "AWARD", role, amount, awardedBy: adminId }],
+          { session },
+        );
+      };
+      if (aGems > 0 && blog.authorDetails) await credit(blog.authorDetails._id, aGems, "AUTHOR");
+      for (const award of validReviewerAwards) await credit(award.userId, award.gems, "REVIEWER");
+    });
+    if (!claimed) return res.status(409).json({ error: "Gems already awarded for this blog" });
 
     // Send email to author (skipped when the author is missing / self-deleted)
     const authorEmail = notifyEmail(blog.authorDetails);
@@ -2009,7 +2002,7 @@ exports.awardGems = async (req, res) => {
       });
     }
 
-    res.json({ message: "Gems awarded successfully", gems: blog.gems });
+    res.json({ message: "Gems awarded successfully", gems });
   } catch (error) {
     console.error("Error awarding gems:", error);
     res.status(500).json({ error: "Failed to award gems" });
@@ -2136,11 +2129,12 @@ exports.reverseGrant = async (req, res) => {
       });
     }
 
-    const { balance, reverseTxn } = await ledgerReverse({
-      txnId,
-      reversedBy: adminId,
-      reason: (reason ?? "").toString().trim().slice(0, 500),
+    // The claim on the grant, the balance and the new ledger row are saved together or not at all.
+    let result;
+    await mongoose.connection.transaction(async (session) => {
+      result = await ledgerReverse({ txnId, reversedBy: adminId, reason: (reason ?? "").toString().trim().slice(0, 500), session });
     });
+    const { balance, reverseTxn } = result;
 
     res.json({
       message: "Grant reversed successfully",
@@ -2148,6 +2142,7 @@ exports.reverseGrant = async (req, res) => {
       reverseTransaction: reverseTxn,
     });
   } catch (error) {
+    if (error.code === "ALREADY_REVERSED") return res.status(409).json({ error: "This grant has already been reversed" });
     console.error("Error reversing grant:", error);
     res.status(500).json({ error: error.message || "Failed to reverse grant" });
   }
@@ -2559,59 +2554,46 @@ exports.updateGems = async (req, res) => {
       });
     }
 
-    const ops = [];
-
-    // Author diff
-    const authorDiff = newAuthorGems - (blog.gems.authorGems || 0);
-    if (authorDiff !== 0 && blog.authorDetails) {
-      ops.push(
-        User.findByIdAndUpdate(blog.authorDetails._id, { $inc: { gems: authorDiff } }),
-        GemsTransaction.create({
-          userId: blog.authorDetails._id,
-          blogId: blog._id, blogTitle: blog.title, blogSlug: blog.slug,
-          type: authorDiff > 0 ? "AWARD" : "DEDUCT",
-          role: "AUTHOR", amount: Math.abs(authorDiff), awardedBy: adminId,
-        }),
-      );
-    }
-
-    // Build old reviewer awards map
-    const oldAwards = blog.gems.reviewerAwards?.length
-      ? blog.gems.reviewerAwards
-      : blog.gems.reviewerUserId && blog.gems.reviewerGems > 0
-        ? [{ userId: blog.gems.reviewerUserId.toString(), gems: blog.gems.reviewerGems }]
-        : [];
-    const oldMap = new Map(oldAwards.map((a) => [a.userId.toString(), a.gems]));
-    const newMap = new Map(newReviewerAwards.map((a) => [a.userId, a.gems]));
-    const allIds = new Set([...oldMap.keys(), ...newMap.keys()]);
-
-    for (const uid of allIds) {
-      const diff = (newMap.get(uid) ?? 0) - (oldMap.get(uid) ?? 0);
-      if (diff !== 0) {
-        ops.push(
-          User.findByIdAndUpdate(uid, { $inc: { gems: diff } }),
-          GemsTransaction.create({
-            userId: uid,
-            blogId: blog._id, blogTitle: blog.title, blogSlug: blog.slug,
-            type: diff > 0 ? "AWARD" : "DEDUCT",
-            role: "REVIEWER", amount: Math.abs(diff), awardedBy: adminId,
-          }),
+    // The stored values are read inside the transaction, so the difference is applied once even when
+    // the same edit arrives twice.
+    let gems;
+    await mongoose.connection.transaction(async (session) => {
+      const stored = (await Blog.findById(blog._id).select("gems").session(session).lean()).gems;
+      const adjust = async (userId, diff, role) => {
+        if (diff === 0) return;
+        await User.findByIdAndUpdate(userId, { $inc: { gems: diff } }, { session });
+        await GemsTransaction.create(
+          [{ userId, blogId: blog._id, blogTitle: blog.title, blogSlug: blog.slug, type: diff > 0 ? "AWARD" : "DEDUCT", role, amount: Math.abs(diff), awardedBy: adminId }],
+          { session },
         );
+      };
+
+      if (blog.authorDetails) await adjust(blog.authorDetails._id, newAuthorGems - (stored.authorGems || 0), "AUTHOR");
+
+      // Build old reviewer awards map
+      const oldAwards = stored.reviewerAwards?.length
+        ? stored.reviewerAwards
+        : stored.reviewerUserId && stored.reviewerGems > 0
+          ? [{ userId: stored.reviewerUserId.toString(), gems: stored.reviewerGems }]
+          : [];
+      const oldMap = new Map(oldAwards.map((a) => [a.userId.toString(), a.gems]));
+      const newMap = new Map(newReviewerAwards.map((a) => [a.userId, a.gems]));
+      for (const uid of new Set([...oldMap.keys(), ...newMap.keys()])) {
+        await adjust(uid, (newMap.get(uid) ?? 0) - (oldMap.get(uid) ?? 0), "REVIEWER");
       }
-    }
 
-    await Promise.all(ops);
+      gems = {
+        ...stored,
+        authorGems: newAuthorGems,
+        reviewerGems: newReviewerAwards.reduce((sum, a) => sum + a.gems, 0),
+        reviewerAwards: newReviewerAwards,
+        reviewerUserId: newReviewerAwards[0]?.userId || stored.reviewerUserId || null,
+        awardedBy: adminId,
+      };
+      await Blog.updateOne({ _id: blog._id }, { $set: { gems } }, { session });
+    });
 
-    const totalReviewerGems = newReviewerAwards.reduce((s, a) => s + a.gems, 0);
-    blog.gems.authorGems = newAuthorGems;
-    blog.gems.reviewerGems = totalReviewerGems;
-    blog.gems.reviewerAwards = newReviewerAwards;
-    blog.gems.reviewerUserId = newReviewerAwards[0]?.userId || blog.gems.reviewerUserId || null;
-    blog.gems.awardedBy = adminId;
-    blog.markModified("gems");
-    await blog.save();
-
-    res.json({ message: "Gems updated successfully", gems: blog.gems });
+    res.json({ message: "Gems updated successfully", gems });
   } catch (error) {
     if (sendLifecycleError(error, res)) return;
     console.error("Error updating gems:", error);
