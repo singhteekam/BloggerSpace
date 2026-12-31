@@ -1,5 +1,7 @@
 "use client";
 
+import { Spinner } from "@/components/ui/spinner";
+
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Clock3, Layers, Search, X } from "lucide-react";
@@ -136,7 +138,7 @@ export function SearchField({ value, change, submit, inputRef, onClear, onPicked
       {nav && <button type="submit" aria-label="Submit search" className="grid size-10 shrink-0 place-items-center rounded-full text-primary hover:bg-primary/10"><ArrowRight className="size-4" /></button>}
       {visible && <div className={cn("absolute top-full z-[60] mt-2 max-h-[min(55dvh,30rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card text-left text-sm text-foreground shadow-xl",
         nav ? "inset-x-0 lg:left-auto lg:w-[25rem]" : "inset-x-0")} onMouseDown={e => e.preventDefault()}>
-        {note && <p role="status" className="px-4 py-3 text-muted-foreground">{note}</p>}
+        {note && <p role="status" className="flex items-center gap-2 px-4 py-3 text-muted-foreground">{index === undefined && <Spinner className="text-primary" />}{note}</p>}
         <ul id={id} role="listbox" aria-label={q ? "Matching blogs" : "Recent searches"}>
           {options.map((option, i) => <li key={i} id={id + i} role="option" aria-selected={active === i}
             className={cn("flex min-h-11 cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-muted aria-selected:bg-primary/10", option.footer && "sticky bottom-0 border-t border-border bg-card font-semibold text-primary")}

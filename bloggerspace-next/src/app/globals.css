@@ -761,3 +761,37 @@ a img, button img, [role="button"] img {
   .skeleton::after { display: none; }
   .nav-progress::after { width: 100%; animation: none; opacity: 0.6; }
 }
+
+/* One shared, non-blocking indicator. Fast transitions finish before the reveal. */
+.bs-activity {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 110;
+  pointer-events: none;
+  visibility: hidden;
+  animation: bs-reveal 1ms 110ms forwards;
+}
+@keyframes bs-reveal { to { visibility: visible; } }
+.bs-activity-pill {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 5.25rem);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: 95vw;
+  display: flex;
+  gap: .625rem;
+  align-items: center;
+  padding: .45rem 1.15rem .45rem .55rem;
+  background: var(--card);
+  border: 1px solid color-mix(in oklab, var(--primary) 33%, var(--card));
+  box-shadow: 0 5px 20px #00292826, 0 1px 4px #00292816;
+  color: var(--foreground);
+  border-radius: 100px;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.bs-activity .nav-progress { height: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .bs-activity svg { animation: none; }
+}

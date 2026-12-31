@@ -1,5 +1,7 @@
 "use client";
 
+import { Spinner } from "@/components/ui/spinner";
+
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { SearchField, remember } from "./search-field";
@@ -48,7 +50,7 @@ export function BlogSearch({ query, titleOnly, topicSearch, categories, tags, se
       <CategoryFilter kind="tags" options={tags} selected={chosen} change={setChosen} apply={apply} />
       <button type="submit" disabled={pending}
         className="h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-70 max-md:col-span-2 md:col-start-4">
-        {pending ? "Searching…" : "Search"}
+        {pending ? <span className="inline-flex items-center gap-2"><Spinner /> Searching…</span> : "Search"}
       </button>
     </form>
   );

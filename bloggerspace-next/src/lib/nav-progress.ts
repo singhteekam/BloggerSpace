@@ -1,10 +1,11 @@
-// The router reports a started navigation (instrumentation-client.ts); the bar at the top listens.
-type Listener = (url: string) => void;
-let listener: Listener | null = null;
+// The bootstrap instrumentation and React tree can run in separate bundles.
+const eventName = "bs:navigation-start";
+export function navigationStarted(url: string) {
+  window.dispatchEvent(new CustomEvent<string>(eventName, { detail: url }));
+}
 
-export const navigationStarted = (url: string) => listener?.(url);
-
-export function onNavigationStarted(next: Listener) {
-  listener = next;
-  return () => { if (listener === next) listener = null; };
+export function onNavigationStarted(next: (url: string) => void) {
+  const receive = (event: Event) => next((event as CustomEvent<string>).detail);
+  window.addEventListener(eventName, receive);
+  return () => window.removeEventListener(eventName, receive);
 }
