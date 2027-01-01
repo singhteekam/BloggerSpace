@@ -80,6 +80,14 @@ const userSchema = new mongoose.Schema({
   reviewerScoreCount: { type: Number, default: 0, min: 0 },
   reviewerScoreBest:  { type: Number, default: 0, min: 0 },
 
+  // Where the member wants to receive gift cards. Chosen by the member, never read from the
+  // network address. The last ten changes are kept so that an admin can see a late switch.
+  rewardCountry: { type: String, default: "" },
+  rewardCountryHistory: {
+    type: [new mongoose.Schema({ from: String, to: String, at: Date }, { _id: false })],
+    default: undefined,
+  },
+
   // Public profile — short bio + social links (all optional, user-editable)
   bio: { type: String, default: "", maxlength: 280 },
   socialLinks: {

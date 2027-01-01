@@ -1,6 +1,9 @@
 // Synthetic stand-in for the Express backend. The frontend tests build and run
 // against it, so they never touch the real API or real data.
 import http from "node:http";
+import { createRequire } from "node:module";
+
+const money = createRequire(import.meta.url)("../../../server/utils/rewardMoney.js"); // pure: no database, no network
 
 export const STUB_PORT = 5055;
 export const STUB_URL = `http://127.0.0.1:${STUB_PORT}`;
@@ -31,6 +34,7 @@ function article(n, extra = {}) {
 export function createStub() {
   const state = {
     down: false,
+    publishingOpen: false,
     hits: [],
     articles: [
       ...Array.from({ length: 7 }, (_, i) => article(i + 1, i === 2 ? {
@@ -106,6 +110,11 @@ export function createStub() {
     if (path === "/api/community/sitemap") return send(200, [post]);
     if (path === "/api/community/communityposts") return send(200, { posts: [post], total: 1, page: 1, pages: 1 });
     if (path === "/api/community/post/a-question") return send(200, post);
+    if (path === "/api/users/reward-program")
+      return send(200, {
+        ...money.publicProgram(money.resolve({})), publishingOpen: state.publishingOpen,
+        invitation: { enabled: true, delaySeconds: 30, scrollPercent: 50, readPercent: 80, closeDays: 14, laterDays: 7, title: "Your knowledge is worth sharing.", text: "Share what you know.", ctaLabel: "Start Writing" },
+      });
     if (path === "/api/reviews/approved") return send(200, { reviews: [], total: 0, pages: 0 });
     if (path === "/api/users/profile/testauthor")
       return send(200, {

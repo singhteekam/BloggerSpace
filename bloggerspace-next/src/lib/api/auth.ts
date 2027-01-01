@@ -11,6 +11,7 @@ export type AuthUser = {
   status?: string;
   reviewerStatus?: "none" | "pending" | "approved" | "rejected";
   gems?: number;
+  rewardCountry?: string;
   createdAt?: string;
   bio?: string;
   socialLinks?: { linkedin: string; github: string; website: string };
@@ -36,7 +37,7 @@ export type SignupResponse = {
 };
 
 export type LoginPayload = { email: string; password: string };
-export type SignupPayload = { fullName: string; email: string; password: string };
+export type SignupPayload = { fullName: string; email: string; password: string; rewardCountry?: string };
 
 /** Returned by POST /api/users/signup and POST /api/users/login when email is unverified */
 export type OtpRequiredResponse = {

@@ -4,7 +4,7 @@
 // in the <style> block below (.content, .otp-code, .btn, .info-box, etc.).
 
 const nodemailer = require("nodemailer");
-const { siteUrl, siteHost, sender, replyTo } = require("../utils/brand");
+const { siteUrl, siteHost, sender, replyTo, publicContact } = require("../utils/brand");
 
 // ── Brand / URL constants ──────────────────────────────────────────────────
 // The logo is the homepage logo, served from the backend's /assets/ route (app.js), with the
@@ -226,7 +226,8 @@ const emailTemplate = (content, opts = {}) => {
                 <a href="${site}/privacypolicy" style="${footerLink}">Privacy Policy</a>
               </p>
               <p style="margin:0 0 6px; font-size:12px; color:#6b7280; line-height:1.6;">
-                This email was sent to you by BloggerSpace.
+                Questions? Write to
+                <a href="mailto:${publicContact()}" style="color:#0b6e6a; text-decoration:underline;">${publicContact()}</a>.
               </p>
               ${
                 unsubscribeUrl
@@ -259,6 +260,39 @@ const emailTemplate = (content, opts = {}) => {
 </html>`;
 };
 
+// ── Plain-text alternative ─────────────────────────────────────────────────
+// For mail programs that show no HTML. Made from the same content, so the two never differ.
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", middot: "·", mdash: "—", ndash: "–", rarr: "→", hellip: "…", copy: "©" };
+const plainText = (html) =>
+  String(html ?? "")
+    .replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, "")
+    .replace(/\s+/g, " ")
+    .replace(/<a\b[^>]*?href=(["'])(.*?)\1[^>]*>(.*?)<\/a>/gi, (_all, _q, href, label) => {
+      const text = label.replace(/<[^>]+>/g, "").trim();
+      const target = href.replace(/^mailto:/i, "");
+      return !text || text === target ? target : `${text} (${target})`;
+    })
+    .replace(/<li\b[^>]*>/gi, "\n- ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(tr|ul|ol|table)>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|blockquote)>/gi, "\n\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#(\d+);/g, (_all, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)))
+    .replace(/&([a-z]+);/gi, (all, name) => ENTITIES[name.toLowerCase()] ?? all)
+    .replace(/[ \t]*\n[ \t]*/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+const textVersion = (content, opts = {}) =>
+  [
+    plainText(content),
+    "— The BloggerSpace Team",
+    `${siteUrl()}\nQuestions? Write to ${publicContact()}`,
+    opts.unsubscribeUrl ? `Unsubscribe from the newsletter: ${opts.unsubscribeUrl}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
 // ── Nodemailer transport ───────────────────────────────────────────────────
 // Gmail (or Google Workspace) unless SMTP_HOST names another provider.
 const smtpPort = Number(process.env.SMTP_PORT) || 465;
@@ -290,6 +324,7 @@ const sendEmail = (receiver, subject, html, attachments = [], opts = {}) => {
     to: receiver,
     subject: subject,
     html: emailTemplate(html, opts),
+    text: textVersion(html, opts),
     attachments,
     ...(answerTo ? { replyTo: answerTo } : {}),
     ...(opts.headers ? { headers: opts.headers } : {}),
@@ -309,3 +344,4 @@ const sendEmail = (receiver, subject, html, attachments = [], opts = {}) => {
 
 module.exports = sendEmail;
 module.exports.emailTemplate = emailTemplate;
+module.exports.textVersion = textVersion;

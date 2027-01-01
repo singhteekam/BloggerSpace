@@ -60,6 +60,7 @@ exports.setLock = wrap("publishingLock", async (req, res) => {
   if (!lock && req.body.confirm !== "UNLOCK") fail(400, "confirmation_mismatch", "Type UNLOCK to confirm.");
   // Locking also switches the automation off, so unlocking later never resumes it unseen.
   await save({ locked: lock, ...(lock ? { automation: false } : {}), changedAt: new Date(), changedBy: oid(req.query.userId) });
+  require("../../services/rewards").refreshWebsite(); // the creator texts say whether blogs are being published
   await queue.log(lock ? "Publishing was locked." : "Publishing was unlocked by an admin.", { level: "warning" });
   res.json({ message: lock ? "Publishing is locked. Nothing new can become public." : "Publishing is unlocked. Nothing was published by this." });
 });

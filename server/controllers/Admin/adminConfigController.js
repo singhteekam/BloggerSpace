@@ -1,4 +1,5 @@
 const AdminConfig = require("../../models/AdminConfig");
+const rewards = require("../../services/rewards");
 
 const IST_OFFSET = 330;
 
@@ -10,7 +11,6 @@ const EDITABLE_FIELDS = [
   "maxRedeemGems",
   "redemptionCooldownDays",
   "newAccountFlagDays",
-  "redemptionMethods",
   // Grants
   "minGrantGems",
   "maxGrantGems",
@@ -28,7 +28,9 @@ const EDITABLE_FIELDS = [
   "moderationAlerts",
 ];
 
-const VALID_REDEMPTION_METHODS = ["AMAZON_GIFT_CARD", "FLIPKART_GIFT_CARD"];
+// Gift cards, countries, rates and the budget are saved through /admin/rewards/settings.
+const PRICE_FIELDS = ["gemValuePaise", "minRedeemGems", "maxRedeemGems", "redemptionCooldownDays"];
+const WHOLE_FIELDS = ["gemValuePaise", "minRedeemGems", "maxRedeemGems", "minGrantGems", "maxGrantGems", "perBlogAuthorGemsCap", "perBlogReviewerGemsCap"];
 
 // Editable fields that are booleans (skipped by the numeric coercion below).
 const booleanFields = ["analyticsEnabled", "moderationAlerts"];
@@ -68,28 +70,14 @@ exports.updateAdminConfig = async (req, res) => {
 
 
     // Number-field coercion (frontend may send strings from <input>).
-    const numberFields = EDITABLE_FIELDS.filter(
-      (f) => f !== "redemptionMethods" && !booleanFields.includes(f),
-    );
+    const numberFields = EDITABLE_FIELDS.filter((f) => !booleanFields.includes(f));
     for (const f of numberFields) {
       if (updates[f] !== undefined) {
         const n = Number(updates[f]);
-        if (!Number.isFinite(n) || n < 0) {
+        if (!Number.isFinite(n) || n < 0 || (WHOLE_FIELDS.includes(f) && !Number.isSafeInteger(n)) || (f === "gemValuePaise" && n < 1)) {
           return res.status(400).json({ message: `Invalid value for ${f}` });
         }
         updates[f] = n;
-      }
-    }
-
-    // Validate redemptionMethods array
-    if (updates.redemptionMethods !== undefined) {
-      if (!Array.isArray(updates.redemptionMethods) || updates.redemptionMethods.length === 0) {
-        return res.status(400).json({ message: "At least one redemption method required" });
-      }
-      for (const m of updates.redemptionMethods) {
-        if (!VALID_REDEMPTION_METHODS.includes(m)) {
-          return res.status(400).json({ message: `Unsupported redemption method: ${m}` });
-        }
       }
     }
 
@@ -107,6 +95,10 @@ exports.updateAdminConfig = async (req, res) => {
       return res.status(400).json({ message: "reverificationPeriodDays must be at least 1" });
     }
 
+    const priced = PRICE_FIELDS.filter((f) => updates[f] !== undefined && updates[f] !== current[f]);
+    // A request in progress names the version it was priced with, so it is asked to confirm again.
+    if (priced.length) updates.rewardsVersion = (current.rewardsVersion ?? 1) + 1;
+
     updates.updatedAt = new Date(new Date().getTime() + IST_OFFSET * 60000);
     updates.updatedBy = req.query.userId || null;
 
@@ -116,6 +108,10 @@ exports.updateAdminConfig = async (req, res) => {
       { new: true, upsert: true, setDefaultsOnInsert: true },
     ).lean();
 
+    if (priced.length) {
+      rewards.refreshWebsite();
+      await rewards.log("SETTINGS", priced.map((f) => `${f}: ${current[f] ?? "default"} → ${updates[f]}`).join(", "), req.query.userId);
+    }
     res.json(updated);
   } catch (error) {
     res.status(500).json({ message: "Failed to update config", error: error.message });

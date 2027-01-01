@@ -19,6 +19,16 @@ const adminConfigSchema = new mongoose.Schema({
     default: ["AMAZON_GIFT_CARD", "FLIPKART_GIFT_CARD"],
   },
 
+  // Countries, currencies, gift cards, budget and pauses. Written only through
+  // services/rewards.js, which checks it; utils/rewardMoney.js fills in what is missing.
+  rewards: { type: mongoose.Schema.Types.Mixed },
+  // Goes up with every change that can alter a price, so a request can name what it was based on.
+  rewardsVersion: { type: Number, default: 1 },
+  // "YYYY-MM" (IST) → paise promised in that month. Changed in the same transaction as a request.
+  rewardMonths: { type: mongoose.Schema.Types.Mixed },
+  // The invitation to write on the home and blog pages. See services/rewards.js.
+  invitations: { type: mongoose.Schema.Types.Mixed },
+
   // ── Admin gem grants ────────────────────────────────────────
   minGrantGems: { type: Number, default: 0, min: 0 },
   maxGrantGems: { type: Number, default: 100, min: 1 },

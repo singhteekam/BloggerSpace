@@ -2,13 +2,18 @@ import Link from "@/components/ui/link";
 import type { Metadata } from "next";
 import { AdSenseScript } from "@/components/ads/adsense-script";
 import { fetchHomeBlogs } from "@/lib/api/blogs";
+import { fetchRewardProgram } from "@/lib/api/reward-program";
+import { CreatorInvite } from "@/components/creator/creator-invite";
+import { rewardsOpen } from "@/lib/rewards/program";
 import { selectOnce } from "@/lib/blogs/selection";
 import { summarise } from "@/lib/blogs/summary";
 import { BESIDE, COVER_STORIES, EDITORS_PICKS, FEATURED } from "@/lib/constants/editors-picks";
 import { siteConfig } from "@/lib/constants/site";
 import type { Blog } from "@/types/blog";
 import { RecommendedSection } from "./_sections/recommended-section";
-import { CategoriesSection, FeaturedSection, LatestSection, PicksSection, WriteSection, type Writer } from "./_sections/reader-home";
+import { CategoriesSection, FeaturedSection, LatestSection, PicksSection } from "./_sections/reader-home";
+import { ContinueReading } from "./_sections/continue-reading";
+import { CreatorProgram, FeaturedWriters, type Writer } from "./_sections/creator-program";
 
 // Rendered per request, from data that is cached for 5 minutes (REVALIDATE.CONTENT). A page
 // stored at build time would come back with old counts each time a new instance starts.
@@ -52,7 +57,9 @@ async function loadEdition() {
 }
 
 export default async function Home() {
-  const { day, blogs, total } = await loadEdition();
+  const [{ day, blogs, total }, program] = await Promise.all([loadEdition(), fetchRewardProgram()]);
+  const complete = total === blogs.length;
+  const publishingOpen = program?.publishingOpen ?? false;
   const bySlug = new Map(blogs.map((b) => [b.slug, b]));
   const { shown, take } = selectOnce();
   const chosen = (list: typeof FEATURED) => list.map((p) => bySlug.get(p.slug)).filter((b): b is Blog => Boolean(b));
@@ -74,10 +81,12 @@ export default async function Home() {
   for (const b of blogs) if (b.category) counts.set(b.category, (counts.get(b.category) ?? 0) + 1);
   // The feed is capped at 50. Never show partial counts as site totals.
   const categories = [...counts].sort((a, b) => b[1] - a[1])
-    .map(([name, count]) => ({ name, count: total === blogs.length ? count : undefined }));
+    .map(([name, count]) => ({ name, count: complete ? count : undefined }));
 
   const writers = new Map<string, Writer>();
   for (const { authorDetails: a } of blogs) if (a?.userName) writers.set(a.userName, { handle: a.userName, name: a.fullName, count: (writers.get(a.userName)?.count ?? 0) + 1 });
+
+  const ranked = [...writers.values()].sort((a, b) => b.count - a.count);
 
   return (
     <main className="pb-14 sm:pb-20">
@@ -90,10 +99,13 @@ export default async function Home() {
       )}
       <FeaturedSection blogs={featured.map((b, i) => summarise(b, i ? {} : { note: notes.get(b.slug), intro: 160 }))} />
       <CategoriesSection categories={categories} />
+      <ContinueReading known={complete && blogs.length ? blogs.map((b) => b.slug) : null} />
       <LatestSection blogs={latest.map((b) => summarise(b, { note: notes.get(b.slug), intro: 135 }))} popular={popular.map((b) => summarise(b))} />
       <PicksSection picks={picks.map((b) => summarise(b))} />
       <RecommendedSection shown={[...shown]} />
-      <WriteSection writers={[...writers.values()].sort((a, b) => b.count - a.count).slice(0, 5)} />
+      <FeaturedWriters writers={ranked} counted={complete} />
+      <CreatorProgram publishingOpen={publishingOpen} example={ranked[0]?.handle} />
+      {program && <CreatorInvite place="home" settings={program.invitation} publishingOpen={publishingOpen} earning={publishingOpen && rewardsOpen(program)} />}
     </main>
   );
 }

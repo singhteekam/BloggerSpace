@@ -12,6 +12,8 @@ import { Eye, EyeOff, CheckCircle2, XCircle } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { FaGoogle, FaGithub } from "react-icons/fa";
+import { CountrySelect } from "@/components/rewards/country-select";
+import { countryName, suggestedCountry } from "@/lib/rewards/countries";
 import { AuthShell } from "@/components/layout/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,7 +64,7 @@ export default function SignupPage() {
         const stored=rememberInvite(code);
         if(user){
           if(user.role==="Admin")rememberInvite("");
-          router.replace(user.role==="Admin"?"/admin/gems?tab=referrals":"/gems#invite-"+code);
+          router.replace(user.role==="Admin"?"/admin/rewards?tab=referrals":"/gems#invite-"+code);
           return;
         }
         setTemporary(!stored);
@@ -78,6 +80,13 @@ export default function SignupPage() {
     setInvitation("");
     window.history.replaceState(history.state,"",location.pathname+location.search);
   }
+  // Optional, and only sent when the person chose it: a browser language is a guess, not an answer.
+  const [country, setCountry] = useState("");
+  const [guess, setGuess] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setGuess(suggestedCountry()), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -100,6 +109,7 @@ export default function SignupPage() {
         fullName: data.fullName,
         email: data.email.toLowerCase(),
         password: data.password,
+        ...(country ? { rewardCountry: country } : {}),
       });
 
       const email = encodeURIComponent(data.email.toLowerCase());
@@ -241,6 +251,12 @@ export default function SignupPage() {
               {errors.confirmPassword && (
                 <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
               )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="country">Country <span className="font-normal text-muted-foreground">(optional, for gift cards)</span></Label>
+              <CountrySelect id="country" value={country} onChange={setCountry} empty="Choose later" />
+              {guess && !country && <button type="button" onClick={() => setCountry(guess)} className="min-h-8 text-sm font-medium text-primary underline underline-offset-4">Use {countryName(guess)}</button>}
             </div>
 
             <Button type="submit" className="w-full" busy={isSubmitting} busyLabel="Creating…">

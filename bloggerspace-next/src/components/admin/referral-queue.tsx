@@ -49,7 +49,7 @@ export function ReferralQueue({ admin }: { admin: string }) {
     <Panel
       title="Writer referrals"
       aside={
-        <Link href="/admin/gems" className="text-primary underline">
+        <Link href="/admin/rewards?tab=history" className="text-primary underline">
           Gems ledger
         </Link>
       }

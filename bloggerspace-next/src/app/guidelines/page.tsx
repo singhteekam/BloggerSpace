@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { siteConfig } from "@/lib/constants/site";
 import Link from "@/components/ui/link";
 import { ArrowRight, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -155,6 +156,8 @@ export default function GuidelinesPage() {
             <Link href="/contact" className="text-primary underline-offset-4 hover:underline">
               contact us
             </Link>{" "}
+            or write to{" "}
+            <a href={`mailto:${siteConfig.contactEmail}`} className="wrap-anywhere text-primary underline-offset-4 hover:underline">{siteConfig.contactEmail}</a>{" "}
             with the blog&apos;s address. We check it and correct the blog, or withdraw it if it
             can&apos;t be fixed.
           </p>

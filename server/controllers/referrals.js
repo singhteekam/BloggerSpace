@@ -5,6 +5,7 @@ const Blog = require("../models/Blog");
 const Config = require("../models/AdminConfig");
 const { Invite, Referral } = require("../models/Referral");
 const { awardGems } = require("../utils/gemsLedger");
+const { grantsBlocked } = require("../services/rewards");
 const { istNow } = require("../utils/blogLifecycle");
 const { PUBLIC_STATUSES } = require("../utils/publicBlog");
 
@@ -196,6 +197,8 @@ exports.decide = handle(async (req) => {
   if (!/^[a-f0-9]{24}$/.test(id) || !["award", "decline"].includes(decision)) stop(400, "Invalid decision.");
   const grant = decision === "award",
     admin = req.query.userId;
+  const blocked = grant && (await grantsBlocked());
+  if (blocked) stop(409, blocked);
   // The conditional claim, balance and ledger must commit or roll back together.
   // No fallback to a nontransactional payment on a standalone MongoDB.
   // transaction() resolves with the database's commit reply, so the answer is built here.

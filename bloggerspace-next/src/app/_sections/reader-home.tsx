@@ -1,7 +1,7 @@
 import Link from "@/components/ui/link";
 import { ArrowRight } from "lucide-react";
 import { BlogCard, BlogRow, cardLink, readTime } from "@/components/blog/blog-card";
-import { Art, BlogCover, FeatureCover } from "@/components/blog/blog-cover";
+import { BlogCover, FeatureCover } from "@/components/blog/blog-cover";
 import { CategoryIndex, type CategoryCount } from "@/components/blog/category-tiles";
 import { coverLook } from "@/lib/blogs/look";
 import { UI } from "@/lib/constants/terms";
@@ -118,36 +118,6 @@ export function PicksSection({ picks }: { picks: BlogSummary[] }) {
           );
         })}
       </ul>
-    </section>
-  );
-}
-
-export type Writer = { handle: string; name: string; count: number };
-
-/** Writing stays in the sticky header. Here readers can meet the contributors. */
-export function WriteSection({ writers }: { writers: Writer[] }) {
-  return (
-    <section aria-labelledby="write" className={cn(wrap, "pt-10 sm:pt-14")}>
-      <div className="grid items-center overflow-hidden rounded-2xl bg-muted sm:grid-cols-[minmax(0,1fr)_14rem] lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <div className="p-5 sm:p-8">
-          <h2 id="write" className={heading}>Earn by writing blogs</h2>
-          <p className="mt-2 max-w-[60ch] leading-6 text-muted-foreground">
-            A family recipe, a trip you planned or a problem you solved at work.
-            Share what you learned. Original blogs can earn rewards after review and publication.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-            <Link href="/gems" className={more}>How writing rewards work <ArrowRight aria-hidden="true" className="size-4" /></Link>
-            <Link href="/gems#refer" className={more}>Refer &amp; Earn <ArrowRight aria-hidden="true" className="size-4" /></Link>
-          </div>
-          {writers.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4 text-sm">
-              <span className="text-muted-foreground">Meet the writers</span>
-              {writers.map((w) => <Link key={w.handle} href={`/user/${w.handle}`} className="wrap-anywhere font-semibold underline-offset-4 hover:text-primary hover:underline">{w.name}</Link>)}
-            </div>
-          )}
-        </div>
-        <Art art="notebook" tint="teal" className="hidden aspect-auto self-stretch sm:block" />
-      </div>
     </section>
   );
 }

@@ -4,7 +4,8 @@ const IST_OFFSET = 330;
 
 /**
  * A user-initiated request to redeem gems for a gift card (Phase 4).
- * Supported methods: Amazon Pay gift card, Flipkart gift card.
+ * `method` is the old name of the two Indian cards, or "CARD" for any other card of the
+ * catalogue; `snapshot` holds what was agreed.
  *
  * Lifecycle: PENDING → FULFILLED (admin manually sent gift card)
  *                    └→ REJECTED  (gems automatically refunded)
@@ -30,10 +31,25 @@ const redemptionRequestSchema = new mongoose.Schema({
 
   method: {
     type: String,
-    enum: ["AMAZON_GIFT_CARD", "FLIPKART_GIFT_CARD"],
+    enum: ["AMAZON_GIFT_CARD", "FLIPKART_GIFT_CARD", "CARD"],
     required: true,
     default: "AMAZON_GIFT_CARD",
   },
+  // What the member accepted. Written once and never changed: later rates, prices or
+  // catalogue changes do not touch an open request. Requests from before 2027 have none.
+  snapshot: {
+    type: new mongoose.Schema({
+      country: String, countryName: String,
+      cardId: String, cardName: String,
+      currency: String, localMinor: Number, feeMinor: Number,
+      gems: Number, basePaise: Number, gemValuePaise: Number,
+      rateMicros: Number, rateAt: Date, rateSource: String,
+      configVersion: Number,
+    }, { _id: false }),
+    immutable: true,
+  },
+  // Made by the browser for one press of the button: a repeated request finds the first one.
+  requestId: { type: String },
   // Where the admin should send the gift card. Captured at request time so
   // a later email change on the User doc doesn't affect a pending request.
   recipientEmail: { type: String, required: true },
@@ -45,7 +61,7 @@ const redemptionRequestSchema = new mongoose.Schema({
     index: true,
   },
 
-  // Flag for admin attention. Set when account is younger than newAccountFlagDays.
+  // Flag for admin attention: a new account, or a country that changed shortly before.
   isFlagged: { type: Boolean, default: false },
   flagReason: { type: String, default: "" },
 

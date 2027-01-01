@@ -23,8 +23,9 @@ test("a mail carries the brand and no person, profile or fixed domain", async ()
   await sendEmail("member@example.test", "Hello", '<div class="content"><p>Text</p></div>', [], { unsubscribeUrl: "https://api.example.test/u" });
   const mail = sent.at(-1);
   assert.deepEqual(mail.from, { name: "BloggerSpace", address: "sender@example.test" });
-  assert.equal(mail.replyTo, undefined);
-  assert.doesNotMatch(mail.html, /teekam|singhteekam|github\.com|linkedin|flaticon|gmail/i);
+  assert.equal(mail.replyTo, "bloggerspace.in@gmail.com");
+  assert.doesNotMatch(mail.html, /teekam|singhteekam|github\.com|linkedin|flaticon/i);
+  assert.match(mail.html, /href="mailto:bloggerspace\.in@gmail\.com"/);
   assert.ok(!mail.html.includes("sender@example.test"), "the sending mailbox is not written in the text");
   assert.match(mail.html, /https:\/\/api\.example\.test\/assets\/logo128x128\.png\?v=3/);
   assert.match(mail.html, /href="https:\/\/www\.example\.test\/contact"/);
@@ -45,11 +46,24 @@ test("sender name and Reply-To come from the environment", async () => {
   delete process.env.MAIL_REPLY_TO;
 });
 
-test("optional addresses fall back to the sending mailbox and reject anything that is not an address", () => {
-  assert.equal(brand.contactInbox(), "sender@example.test");
-  assert.equal(brand.adminInbox(), "sender@example.test");
-  assert.equal(brand.publicContact(), "");
-  assert.match(brand.contactLink(), /\/contact">our contact page</);
+test("every mail has a readable plain-text part made from the same content", async () => {
+  const html = '<div class="content"><h2>Hi Asha &amp; co,</h2><p>Your code:</p><div class="otp-code">123456</div><ul><li>One</li><li>Two</li></ul><p><a class="btn" href="https://www.example.test/blogs/x">Read it</a></p></div>';
+  await sendEmail("member@example.test", "Hello", html, [], { unsubscribeUrl: "https://api.example.test/u" });
+  const { text } = sent.at(-1);
+  assert.match(text, /^Hi Asha & co,\n\nYour code:\n\n123456\n/);
+  assert.match(text, /- One\n- Two/);
+  assert.match(text, /Read it \(https:\/\/www\.example\.test\/blogs\/x\)/);
+  assert.match(text, /The BloggerSpace Team[\s\S]*bloggerspace\.in@gmail\.com[\s\S]*Unsubscribe from the newsletter: https:\/\/api\.example\.test\/u$/);
+  assert.doesNotMatch(text, /<[a-z]/i);
+});
+
+test("support, replies and admin notices use the official address, never the sending mailbox", () => {
+  const official = "bloggerspace.in@gmail.com";
+  assert.equal(brand.contactInbox(), official);
+  assert.equal(brand.adminInbox(), official);
+  assert.equal(brand.publicContact(), official);
+  assert.equal(brand.replyTo(), official);
+  assert.equal(brand.sender().address, "sender@example.test", "From stays the account that signs in");
   process.env.CONTACT_EMAIL = "hello@example.test";
   process.env.ADMIN_NOTIFICATION_EMAIL = "admin@example.test";
   assert.equal(brand.contactInbox(), "hello@example.test");

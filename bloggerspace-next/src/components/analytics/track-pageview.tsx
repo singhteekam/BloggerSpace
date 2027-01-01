@@ -34,7 +34,9 @@ export function TrackPageView() {
 
     // The server decides whether visits are recorded. Once it says no, this session stops asking.
     if (off) return;
-    analyticsApi.track(pathname, referrer, visitorId).then((r) => { if (r.data?.disabled) off = true; }).catch(() => {});
+    // `?from=` names one of our own invitations. It travels with the page view that is sent anyway.
+    const from = new URLSearchParams(window.location.search).get("from") ?? undefined;
+    analyticsApi.track(pathname, referrer, visitorId, from).then((r) => { if (r.data?.disabled) off = true; }).catch(() => {});
   }, [pathname]);
 
   return null;

@@ -30,11 +30,22 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 export const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideClose?: boolean }
->(({ className, children, hideClose, ...props }, ref) => (
+>(({ className, children, hideClose, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  // Radix gives the focus back only to a <DialogTrigger>. Many dialogs here are opened by a button
+  // elsewhere, and a keyboard user would start again at the top of the page.
+  const opener = React.useRef<Element | null>(null);
+  return (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      onOpenAutoFocus={(e) => { opener.current = document.activeElement; onOpenAutoFocus?.(e); }}
+      onCloseAutoFocus={(e) => {
+        onCloseAutoFocus?.(e);
+        if (e.defaultPrevented || !(opener.current instanceof HTMLElement) || !opener.current.isConnected) return;
+        e.preventDefault();
+        opener.current.focus({ preventScroll: true });
+      }}
       data-dialog=""
       className={cn(
         "fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-border bg-card p-6 shadow-xl",
@@ -51,7 +62,8 @@ export const DialogContent = React.forwardRef<
       </DialogPrimitive.Close>}
     </DialogPrimitive.Content>
   </DialogPortal>
-));
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

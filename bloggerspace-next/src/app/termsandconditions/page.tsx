@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/termsandconditions",
 });
 
-const LAST_UPDATED = "31 December 2026";
+const LAST_UPDATED = "2 January 2027";
 
 const SECTIONS = [
   {
@@ -41,26 +41,28 @@ const SECTIONS = [
     body: `The ${siteConfig.name} name, logo, design, and platform code are the intellectual property of the operator of ${siteConfig.name}. Nothing in these terms grants you a right to use our trademarks, trade names, or branding without prior written consent.`,
   },
   {
-    title: "8. Disclaimers",
+    title: "8. Gems and rewards",
+    body: `Gems are points that an admin may award for published blogs, reviews, referrals, and other contributions. Submitting a blog does not guarantee publication or gems. Gems are not money, cannot be sold or passed on, and have no value outside ${siteConfig.name}. You may ask to exchange gems for a gift card where one is available for your country and you meet the minimum, the waiting time, and the account checks shown on the rewards page. Exchange rates are saved by us and may differ from the market. The amount you confirm is the amount that applies to that request, even if prices change later. Each request is checked by a person; if it is declined, the gems go back to your balance and you see the reason. Cards come from other companies and follow their terms. We may change prices, cards, and countries for future requests, or pause new requests and new awards. We do not take back gems you have earned because of such a change. Any tax on a reward is your responsibility.`,
+  },
+  {
+    title: "9. Disclaimers",
     body: `The Service is provided "as is" without warranty of any kind. We do not guarantee uninterrupted access, error-free operation, or that published content is accurate. Blogs are general information, not professional, legal, financial, or medical advice. Opinions expressed in user-published posts are those of the authors and do not represent the views of ${siteConfig.name}. The Service may show third-party advertising; we do not endorse or control the advertised products or sites. Optional email and browser push notifications are provided on a best-effort basis; we do not guarantee their timely delivery, and you can disable them at any time from your settings.`,
   },
   {
-    title: "9. Limitation of liability",
+    title: "10. Limitation of liability",
     body: `To the fullest extent permitted by law, ${siteConfig.name} shall not be liable for any indirect, incidental, or consequential damages arising from your use of the Service, including loss of data, revenue, or reputation. Our total liability for any claim is limited to INR 0 (the Service is free).`,
   },
   {
-    title: "10. Termination",
+    title: "11. Termination",
     body: `You may delete your account at any time. We may suspend or terminate your access if we believe you have violated these terms, with or without notice. Upon termination, your right to use the Service ceases. Provisions that by their nature should survive termination (including content licence, disclaimers, and limitation of liability) will do so.`,
   },
   {
-    title: "11. Governing law",
+    title: "12. Governing law",
     body: `These terms are governed by the laws of India. Any disputes shall be subject to the exclusive jurisdiction of the courts of India.`,
   },
   {
-    title: "12. Contact",
-    body: siteConfig.contactEmail
-      ? `Questions about these terms? Email us at ${siteConfig.contactEmail}.`
-      : "Questions about these terms? Send us a message through the Contact page.",
+    title: "13. Contact",
+    body: `Questions about these terms? Email us at ${siteConfig.contactEmail}.`,
   },
 ] as const;
 

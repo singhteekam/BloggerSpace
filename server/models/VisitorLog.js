@@ -9,6 +9,8 @@ const visitorLogSchema = new mongoose.Schema({
   country: { type: String, default: "" },    // ISO-2 country code from proxy header (best-effort)
   ipHash: { type: String, default: "" },     // salted HMAC of IP — no raw IP stored (privacy-safe)
   referrer: { type: String, default: "" },
+  // Which invitation led here. Stored on the page view that is written anyway.
+  campaign: { type: String },
   dayKey: { type: String, required: true },   // YYYY-MM-DD (IST)
   weekKey: { type: String, required: true },  // YYYY-Www (IST)
   monthKey: { type: String, required: true }, // YYYY-MM (IST)

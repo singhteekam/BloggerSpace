@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { siteConfig } from "@/lib/constants/site";
 import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { WhatYouCanDoSection } from "@/app/_sections/what-you-can-do-section";
@@ -133,7 +134,8 @@ export default function AboutPage() {
               <Link href="/contact" className="text-primary underline underline-offset-4">
                 Tell us
               </Link>{" "}
-              and we will check it.
+              and we will check it. You can also write to{" "}
+              <a href={`mailto:${siteConfig.contactEmail}`} className="wrap-anywhere text-primary underline underline-offset-4">{siteConfig.contactEmail}</a>.
             </p>
           </div>
         </section>

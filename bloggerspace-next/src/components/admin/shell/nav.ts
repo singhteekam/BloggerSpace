@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bookmark, Gem, Gift, HeartPulse, Inbox, KeyRound, LayoutDashboard, Link2,
+  BarChart3, Bookmark, Gift, HeartPulse, Inbox, KeyRound, LayoutDashboard, Link2,
   MailCheck, Mail, PenLine, PenTool, Settings, Sparkles, UserRound, Users, Wrench, FileCheck2,
   type LucideIcon,
 } from "lucide-react";
@@ -22,8 +22,7 @@ export const adminNav: { label: string; items: Item[] }[] = [
   { label: "People & rewards", items: [
     { href: "/admin/authors", label: "Authors", icon: PenTool },
     { href: "/admin/manage/team", label: "Team and members", icon: Users },
-    { href: "/admin/gems", label: "Gems & referrals", icon: Gem },
-    { href: "/admin/redemptions", label: "Redemptions", icon: Gift },
+    { href: "/admin/rewards", label: "Rewards", icon: Gift },
   ] },
   { label: "Growth", items: [
     { href: "/admin/affiliates", label: "Affiliates", icon: Link2 },

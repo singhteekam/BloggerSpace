@@ -12,14 +12,22 @@ export function Spinner({ size = "sm", className }: { size?: keyof typeof SIZES;
   );
 }
 
-/** For a whole page or panel with no shape to draw yet: the ring around the initials. */
+/** The logo inside a turning ring. The logo file is the one in the header, so it is already there. */
+export function LogoRing({ className }: { className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("relative grid size-14 shrink-0 place-items-center text-primary", className)}>
+      <Spinner className="absolute inset-0 size-full [&_circle]:[stroke-width:1.6] [&_path]:[stroke-width:1.6]" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/logo128x128.png?v=3" alt="" width={36} height={36} className="size-[56%]" draggable={false} />
+    </span>
+  );
+}
+
+/** For a whole page or panel with no shape to draw yet. */
 export function PageLoader({ label = "Loading", className }: { label?: string; className?: string }) {
   return (
-    <div role="status" aria-busy="true" className={cn("appear-late flex min-h-[50vh] flex-col items-center justify-center gap-3 px-4 text-center", className)}>
-      <span className="relative grid size-14 place-items-center text-primary">
-        <Spinner className="absolute size-14" />
-        <span aria-hidden="true" className="font-serif text-base font-semibold">BS</span>
-      </span>
+    <div role="status" aria-busy="true" data-page-loader className={cn("appear-late flex min-h-[50vh] flex-col items-center justify-center gap-3 px-4 text-center", className)}>
+      <LogoRing />
       <span className="text-sm text-muted-foreground">{label}</span>
     </div>
   );

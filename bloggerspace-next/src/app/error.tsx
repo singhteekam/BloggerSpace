@@ -26,7 +26,8 @@ export default function Error({
         Something broke on our side.
       </h1>
       <p className="max-w-md text-sm text-muted-foreground">
-        {siteConfig.name} hit an unexpected error rendering this page. Try again, or head home and
+        {siteConfig.name}{" "}
+        hit an unexpected error rendering this page. Try again, or head home and
         we&apos;ll keep an eye on it.
       </p>
       {error.digest && (

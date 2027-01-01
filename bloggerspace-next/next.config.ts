@@ -13,8 +13,14 @@ const nextConfig: NextConfig = {
 
   // Temporary redirects: the developer page and pictures come back with the flag.
   async redirects() {
-    if (showDeveloper) return [];
-    return ["/aboutdeveloper", "/brand/dev.jpeg", "/brand/dev-alt.jpg"].map((source) => ({ source, destination: "/about", permanent: false }));
+    // The admin pages for gems and redemptions are tabs of one area now.
+    const moved = [
+      { source: "/admin/gems", has: [{ type: "query" as const, key: "tab", value: "referrals" }], destination: "/admin/rewards", permanent: false },
+      { source: "/admin/gems", destination: "/admin/rewards?tab=history", permanent: false },
+      { source: "/admin/redemptions", destination: "/admin/rewards?tab=requests", permanent: false },
+    ];
+    if (showDeveloper) return moved;
+    return [...moved, ...["/aboutdeveloper", "/brand/dev.jpeg", "/brand/dev-alt.jpg"].map((source) => ({ source, destination: "/about", permanent: false }))];
   },
 
   // How long a CDN may hand out an old copy while it fetches a new one. The default is a year:
@@ -63,7 +69,7 @@ const nextConfig: NextConfig = {
       // Pictures that hardly ever change. Without this every visit asks the server again.
       ...["/brand/:path*", "/users/:path*"].map((source) => ({ source, headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] })),
       // The same page for everybody. One minute is short enough that an archived article is gone quickly.
-      { source: "/", headers: [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=60" }] },
+      ...["/", "/gems"].map((source) => ({ source, headers: [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=60" }] })),
       // Sharing pictures (about 100 KB each) and the sitemap, which crawlers fetch again and again.
       // The card of one blog and the sitemap follow the 5-minute window of the blogs themselves.
       { source: "/opengraph-image", headers: [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400" }] },

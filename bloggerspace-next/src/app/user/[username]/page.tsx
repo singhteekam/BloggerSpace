@@ -6,6 +6,7 @@ import { LinkedInIcon, GitHubIcon } from "@/components/icons/brand";
 import { ProfileBlogsList } from "@/components/user/profile-blogs-list";
 import { FollowButton } from "@/components/user/follow-button";
 import { UserAvatar } from "@/components/user/user-avatar";
+import { achievements } from "@/lib/achievements";
 import { fetchPublicProfile } from "@/lib/api/user";
 import { formatDate } from "@/lib/utils/html";
 import { siteConfig } from "@/lib/constants/site";
@@ -46,6 +47,7 @@ export default async function PublicProfilePage({ params }: Props) {
   const { username } = await params;
   const profile = await fetchPublicProfile(username);
   if (!profile) notFound();
+  const earned = achievements(profile);
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
@@ -179,6 +181,20 @@ export default async function PublicProfilePage({ params }: Props) {
           />
         </div>
       </div>
+
+      {earned.length > 0 && (
+        <section aria-labelledby="achievements" className="mt-8">
+          <h2 id="achievements" className="font-serif text-lg font-semibold">Achievements</h2>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {earned.map(({ id, title, reason, icon: Icon }) => (
+              <li key={id} className="flex items-center gap-3 rounded-xl border border-border p-3.5">
+                <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Icon className="size-5" /></span>
+                <span><b className="block text-[0.9375rem] font-semibold leading-snug">{title}</b><span className="text-sm text-muted-foreground">{reason}</span></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <Separator className="my-8" />
 

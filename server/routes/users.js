@@ -54,7 +54,7 @@ const {
 } = require("../controllers/userscontroller");
 
 const authenticate = require("../middlewares/authenticate");
-const { otpLimiter, authLimiter, burstLimit } = require("../middlewares/rateLimit");
+const { otpLimiter, authLimiter, burstLimit, rateLimit } = require("../middlewares/rateLimit");
 const multer = require("multer");
 const { checkUserName } = require("../utils/checkUsername");
 const { discardBlogFromDB } = require("../utils/discardBlog");
@@ -273,8 +273,14 @@ router.post("/fileupload", authenticate, fileUpload);
 router.get("/uploadedfiles/fetch", authenticate, fetchUploadedFiles);
 
 // Redemption requests (Phase 4)
-const { createRedemption, listOwnRedemptions } = require("../controllers/redemptionController");
-router.post("/redemptions", authenticate, createRedemption);
+const { createRedemption, listOwnRedemptions, setRewardCountry, rewardProgram } = require("../controllers/redemptionController");
+const byMember = (req) => req.query.userId;
+const redemptionLimiter = rateLimit({ name: "redemption", windowMs: 15 * 60 * 1000, max: 10, by: byMember, message: "Too many attempts. Please wait a few minutes and try again." });
+const countryLimiter = rateLimit({ name: "reward-country", windowMs: 24 * 60 * 60 * 1000, max: 5, by: byMember, message: "You changed your country several times today. Please try again tomorrow." });
+// Public: what can be redeemed where, and the texts of the invitation to write
+router.get("/reward-program", rewardProgram);
+router.patch("/reward-country", authenticate, countryLimiter, setRewardCountry);
+router.post("/redemptions", authenticate, redemptionLimiter, createRedemption);
 router.get("/redemptions/me", authenticate, listOwnRedemptions);
 
 // Gems transaction history for logged-in user

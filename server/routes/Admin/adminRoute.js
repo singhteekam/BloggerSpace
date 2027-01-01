@@ -231,6 +231,9 @@ const { getAdminConfig, updateAdminConfig } = require("../../controllers/Admin/a
 router.get("/config", adminMiddleware, getAdminConfig);
 router.patch("/config", adminMiddleware, updateAdminConfig);
 
+// Rewards: settings, rates, budget, audit and the invitation to write
+router.use("/rewards", adminMiddleware, require("./rewardRoute"));
+
 // Phase 4 — redemption requests admin review
 const {
   listAllRedemptions,

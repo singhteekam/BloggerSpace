@@ -88,7 +88,7 @@ export const ROUTES = {
   ADMIN_BLOG_WRITE:         "/admin/adminblogs/write",
   ADMIN_ADMIN_BLOG_EDIT:    (id: string) => `/admin/adminblogs/edit/${id}`,
   ADMIN_REVIEWS:            "/admin/reviews",
-  ADMIN_REDEMPTIONS:        "/admin/redemptions",
+  ADMIN_REDEMPTIONS:        "/admin/rewards?tab=requests",
   ADMIN_NEWSLETTER:         "/admin/newsletter",
   ADMIN_PROFILE:            "/admin/profile",
   ADMIN_SETTINGS:           "/admin/settings",

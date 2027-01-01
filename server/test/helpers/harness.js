@@ -28,6 +28,7 @@ Object.assign(process.env, {
   FRONTEND_URL: "https://frontend.test",
   BACKEND_URL: "https://backend.test",
   EMAIL: "admin-inbox@example.test",
+  ADMIN_NOTIFICATION_EMAIL: "admin-inbox@example.test",
 });
 for (const k of ["MONGODB_URI", "REVALIDATE_SECRET", "GOOGLE_GENAI_API_KEY", "SHEET_ID"]) delete process.env[k];
 
@@ -189,7 +190,7 @@ function applyUpdate(doc, update) {
       else if (op === "$unset") delete doc[k];
       else if (op === "$push") (doc[k] ??= []).push(...(v?.$each ?? [v]));
       else if (op === "$pull") doc[k] = (doc[k] ?? []).filter((x) => !matches(x, v));
-      else if (op === "$inc") doc[k] = (doc[k] ?? 0) + v;
+      else if (op === "$inc") set(doc, k, (valueAt(doc, k) ?? 0) + v);
       else throw new Error("fake db: unsupported update " + op);
     }
   }
@@ -216,7 +217,7 @@ function installModel(Model) {
     return q;
   };
   Model.findByIdAndUpdate = (id, update, opts) => Model.findOneAndUpdate({ _id: id?._id ?? id }, update, opts);
-  Model.updateOne = async (f, update) => { await Model.findOneAndUpdate(f, update); };
+  Model.updateOne = async (f, update) => { const n = (await Model.findOneAndUpdate(f, update)) ? 1 : 0; return { matchedCount: n, modifiedCount: n }; };
   Model.updateMany = async (f, update) => rows(Model).filter((d) => matches(d, f)).forEach((d) => applyUpdate(d, update));
   Model.findByIdAndDelete = Model.findByIdAndRemove = async (id) => {
     const list = rows(Model); const i = list.findIndex((d) => same(d._id, id?._id ?? id));
@@ -269,6 +270,8 @@ const models = {
   Submission: load("models/Submission.js"),
   ModerationEvent: load("models/ModerationEvent.js"),
   ModerationMail: load("models/ModerationMail.js"),
+  RedemptionRequest: load("models/RedemptionRequest.js"),
+  RewardEvent: load("models/RewardEvent.js"),
 };
 Object.values(models).forEach(installModel);
 Object.values(models).forEach((M) => {

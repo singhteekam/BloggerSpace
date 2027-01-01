@@ -1,20 +1,18 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { ReferralQueue } from "@/components/admin/referral-queue";
-import { Suspense, useState } from "react";
-import Link from "@/components/ui/link";
 import { useQuery } from "@tanstack/react-query";
-import { Gem, TrendingUp, TrendingDown, ChevronLeft, ChevronRight, ArrowLeft } from "lucide-react";
-import { useRequireAdmin } from "@/hooks/use-require-admin";
-import { adminApi, type GemsTransaction, type GemsTxnSource } from "@/lib/api/admin";
-import { Button } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight, Gem, TrendingDown, TrendingUp } from "lucide-react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { LoadError, loadFailed } from "@/components/ui/load-error";
+import { Skeleton } from "@/components/ui/skeleton";
+import { adminApi, type GemsTransaction, type GemsTxnSource } from "@/lib/api/admin";
 import { formatDate } from "@/lib/utils/html";
+import { Panel } from "../kit";
 
-const SOURCE_LABELS: Record<GemsTxnSource, string> = {
+export const SOURCE_LABELS: Record<GemsTxnSource, string> = {
   BLOG_AWARD: "Blog award",
   REFERRAL: "Refer & Earn",
   ADMIN_GRANT: "Admin grant",
@@ -25,23 +23,7 @@ const SOURCE_LABELS: Record<GemsTxnSource, string> = {
 
 const SOURCE_OPTIONS = Object.keys(SOURCE_LABELS) as GemsTxnSource[];
 
-export default function AdminGemsPage() {
-  const { user, isLoading: authLoading } = useRequireAdmin();
-  if (authLoading) return <PageSkeleton />;
-  if (!user) return null;
-  return <Suspense fallback={<Skeleton className="h-24" />}><GemsWorkspace admin={user._id}/></Suspense>;
-}
-
-function GemsWorkspace({admin}:{admin:string}) {
-  const tab=useSearchParams().get("tab");
-  if(tab!=="referrals") return <GemsTransactions adminId={admin} />;
-  return <main className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
-    <h1 className="font-serif text-2xl font-semibold">Refer &amp; Earn</h1>
-    <ReferralQueue admin={admin}/>
-  </main>;
-}
-
-function GemsTransactions({ adminId }: { adminId: string }) {
+export function GemsLedger({ adminId }: { adminId: string }) {
   const [page, setPage] = useState(1);
   const [source, setSource] = useState<GemsTxnSource | "">("");
 
@@ -57,29 +39,11 @@ function GemsTransactions({ adminId }: { adminId: string }) {
   const totalPages = data?.pages ?? 1;
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <Link
-        href="/admin/dashboard"
-        className="mb-6 flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors"
-      >
-        <ArrowLeft className="size-4" />
-        Dashboard
-      </Link>
-
-      <div className="mb-6 flex items-center gap-3">
-        <div className="flex size-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
-          <Gem className="size-5" />
-        </div>
-        <div>
-          <h1 className="font-serif text-2xl font-semibold tracking-tight">Gems Transactions</h1>
-          <p className="text-sm text-muted-foreground">Full history of gem awards, grants & redemptions</p>
-        </div>
-      </div>
-
-      <Link href="/admin/gems?tab=referrals" className="mb-4 inline-block font-medium text-primary underline">Review referrals →</Link>
+    <Panel>
       {/* Filter */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <select
+          aria-label="Reason"
           value={source}
           onChange={(e) => { setSource(e.target.value as GemsTxnSource | ""); setPage(1); }}
           className="h-9 rounded-md border border-input bg-background px-3 text-sm"
@@ -126,7 +90,7 @@ function GemsTransactions({ adminId }: { adminId: string }) {
           )}
         </>
       )}
-    </main>
+    </Panel>
   );
 }
 
@@ -173,19 +137,6 @@ function TransactionRow({ tx }: { tx: GemsTransaction }) {
           {isAward ? "+" : "-"}{tx.amount}
         </span>
         <Gem className="size-3 text-primary" />
-      </div>
-    </div>
-  );
-}
-
-function PageSkeleton() {
-  return (
-    <div className="mx-auto max-w-4xl px-6 py-10 space-y-6" aria-busy="true">
-      <span role="status" className="sr-only">Loading</span>
-      <Skeleton className="h-8 w-56" />
-      <Skeleton className="h-9 w-40" />
-      <div className="space-y-2">
-        {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
       </div>
     </div>
   );

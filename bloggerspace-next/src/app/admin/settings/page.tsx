@@ -5,13 +5,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
-  Save, Settings as SettingsIcon, Gem, Award, BookOpen, Coins, Gift,
+  Save, Settings as SettingsIcon, BookOpen, ChevronRight, PenLine,
   ShieldCheck, Bell, BarChart3,
 } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { adminConfigApi, type AdminConfigDoc, type AdminConfigUpdatePayload } from "@/lib/api/admin";
-import { REDEMPTION_METHOD_LABELS, type RedemptionMethod } from "@/lib/api/user";
+import { InvitationTab } from "@/components/admin/rewards/invitation";
 import { NotificationSettings } from "@/components/admin/notification-settings";
+import Link from "@/components/ui/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,8 +20,6 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError, loadFailed } from "@/components/ui/load-error";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-
-const ALL_REDEMPTION_METHODS: RedemptionMethod[] = ["AMAZON_GIFT_CARD", "FLIPKART_GIFT_CARD"];
 
 type FormState = AdminConfigUpdatePayload;
 
@@ -90,11 +89,6 @@ function SettingsForm({ adminId }: { adminId: string }) {
 
   const dirty = JSON.stringify(toForm(config)) !== JSON.stringify(form);
 
-  // Derived display values
-  const gemValueRupees = ((form.gemValuePaise ?? config.gemValuePaise) / 100).toFixed(2);
-  const minRedeemValue = (((form.minRedeemGems ?? config.minRedeemGems) * (form.gemValuePaise ?? config.gemValuePaise)) / 100).toFixed(2);
-  const maxRedeemValue = (((form.maxRedeemGems ?? config.maxRedeemGems) * (form.gemValuePaise ?? config.gemValuePaise)) / 100).toFixed(2);
-
   const setNum = (key: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value === "" ? "" : Number(e.target.value);
     setForm((f) => ({ ...f, [key]: val as number }));
@@ -116,7 +110,7 @@ function SettingsForm({ adminId }: { adminId: string }) {
   const analyticsOn = config.analyticsEnabled !== false;
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-12">
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       {/* Header */}
       <div className="mb-8 flex items-center gap-3">
         <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -125,15 +119,17 @@ function SettingsForm({ adminId }: { adminId: string }) {
         <div>
           <h1 className="font-serif text-2xl font-semibold tracking-tight">Platform settings</h1>
           <p className="text-sm text-muted-foreground">
-            Gems & redemption, scoring, security, notifications, and analytics.
+            Invitation to write, scoring, security, notifications and analytics.
           </p>
         </div>
       </div>
 
-      <Tabs defaultValue="gems">
+      <Link href="/admin/rewards?tab=gems" className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3.5 text-sm transition-colors hover:border-primary/50"><span><b className="font-semibold">Gems, gift cards and budget</b><span className="block text-muted-foreground">These settings are in Rewards.</span></span><ChevronRight aria-hidden="true" className="size-4 text-primary" /></Link>
+
+      <Tabs defaultValue="invitations">
         <div className="overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
           <TabsList className="mb-6 flex w-max gap-1">
-            <TabsTrigger value="gems"><Coins className="mr-1.5 size-3.5" />Gems</TabsTrigger>
+            <TabsTrigger value="invitations"><PenLine className="mr-1.5 size-3.5" />Invitation</TabsTrigger>
             <TabsTrigger value="scoring"><BookOpen className="mr-1.5 size-3.5" />Scoring</TabsTrigger>
             <TabsTrigger value="security"><ShieldCheck className="mr-1.5 size-3.5" />Security</TabsTrigger>
             <TabsTrigger value="notifications"><Bell className="mr-1.5 size-3.5" />Notifications</TabsTrigger>
@@ -141,80 +137,7 @@ function SettingsForm({ adminId }: { adminId: string }) {
           </TabsList>
         </div>
 
-        {/* ── Gems & Redemption + Grants + Caps ── */}
-        <TabsContent value="gems" className="space-y-8">
-          <Section icon={<Coins className="size-4" />} title="Gems & Redemption">
-            <Field label="Gem value (paise)" hint={`Currently ₹${gemValueRupees} per gem`}>
-              <Input type="number" min={1} value={form.gemValuePaise ?? ""} onChange={setNum("gemValuePaise")} />
-            </Field>
-            <Field label="Minimum redeem (gems)" hint={`= ₹${minRedeemValue}`}>
-              <Input type="number" min={1} value={form.minRedeemGems ?? ""} onChange={setNum("minRedeemGems")} />
-            </Field>
-            <Field label="Maximum redeem (gems)" hint={`= ₹${maxRedeemValue} per request`}>
-              <Input type="number" min={1} value={form.maxRedeemGems ?? ""} onChange={setNum("maxRedeemGems")} />
-            </Field>
-            <Field label="Cooldown between fulfilled requests (days)">
-              <Input type="number" min={0} value={form.redemptionCooldownDays ?? ""} onChange={setNum("redemptionCooldownDays")} />
-            </Field>
-            <Field label="Flag accounts younger than (days)" hint="Admin review required for these users">
-              <Input type="number" min={0} value={form.newAccountFlagDays ?? ""} onChange={setNum("newAccountFlagDays")} />
-            </Field>
-            <div className="min-w-0 space-y-1.5 sm:col-span-2">
-              <Label className="text-xs font-medium text-muted-foreground">Enabled gift cards</Label>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {ALL_REDEMPTION_METHODS.map((m) => {
-                  const enabled = (form.redemptionMethods ?? config.redemptionMethods ?? []).includes(m);
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => {
-                        const current = form.redemptionMethods ?? config.redemptionMethods ?? [];
-                        const next = enabled ? current.filter((x) => x !== m) : [...current, m];
-                        if (next.length === 0) {
-                          toast.warning("At least one gift card must remain enabled.");
-                          return;
-                        }
-                        setForm((f) => ({ ...f, redemptionMethods: next }));
-                      }}
-                      className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-xs transition-colors ${
-                        enabled ? "border-primary bg-primary/5 ring-1 ring-primary/40" : "border-border bg-card hover:bg-muted/40"
-                      }`}
-                    >
-                      <Gift className={`size-3.5 ${enabled ? "text-primary" : "text-muted-foreground"}`} />
-                      <span className="font-medium text-foreground">{REDEMPTION_METHOD_LABELS[m]}</span>
-                      <span className={`ml-auto text-[10px] font-semibold ${enabled ? "text-primary" : "text-muted-foreground"}`}>
-                        {enabled ? "Enabled" : "Disabled"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-[11px] text-muted-foreground">Users will only see enabled gift cards in their redemption dialog.</p>
-            </div>
-          </Section>
-
-          <Section icon={<Award className="size-4" />} title="Admin gem grants">
-            <Field label="Minimum gems per grant">
-              <Input type="number" min={1} value={form.minGrantGems ?? ""} onChange={setNum("minGrantGems")} />
-            </Field>
-            <Field label="Maximum gems per grant" hint="Protects against typos">
-              <Input type="number" min={1} value={form.maxGrantGems ?? ""} onChange={setNum("maxGrantGems")} />
-            </Field>
-            <Field label="Reverse window (hours)" hint="Time during which a grant can be reversed">
-              <Input type="number" min={0} value={form.grantReverseWindowHours ?? ""} onChange={setNum("grantReverseWindowHours")} />
-            </Field>
-          </Section>
-
-          <Section icon={<Gem className="size-4" />} title="Per-blog gem caps">
-            <Field label="Author cap (sum per blog)">
-              <Input type="number" min={0} value={form.perBlogAuthorGemsCap ?? ""} onChange={setNum("perBlogAuthorGemsCap")} />
-            </Field>
-            <Field label="Reviewer cap (sum per blog)">
-              <Input type="number" min={0} value={form.perBlogReviewerGemsCap ?? ""} onChange={setNum("perBlogReviewerGemsCap")} />
-            </Field>
-          </Section>
-        </TabsContent>
+        <TabsContent value="invitations"><InvitationTab /></TabsContent>
 
         {/* ── Scoring ── */}
         <TabsContent value="scoring">
@@ -292,7 +215,7 @@ function SettingsForm({ adminId }: { adminId: string }) {
 
       <Separator className="my-8" />
 
-      {/* Save bar — applies to the batched config fields (Gems / Scoring / Security) */}
+      {/* Save bar — applies to the batched config fields (Scoring / Security) */}
       <div className="flex items-center justify-between gap-4">
         <p className="text-xs text-muted-foreground">
           {dirty ? "Unsaved changes" : "Up to date"}
@@ -340,17 +263,6 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 // separately by its own immediate toggle, so it's intentionally excluded here.
 function toForm(c: AdminConfigDoc): FormState {
   return {
-    gemValuePaise: c.gemValuePaise,
-    minRedeemGems: c.minRedeemGems,
-    maxRedeemGems: c.maxRedeemGems,
-    redemptionCooldownDays: c.redemptionCooldownDays,
-    newAccountFlagDays: c.newAccountFlagDays,
-    redemptionMethods: c.redemptionMethods,
-    minGrantGems: c.minGrantGems,
-    maxGrantGems: c.maxGrantGems,
-    grantReverseWindowHours: c.grantReverseWindowHours,
-    perBlogAuthorGemsCap: c.perBlogAuthorGemsCap,
-    perBlogReviewerGemsCap: c.perBlogReviewerGemsCap,
     maxBlogScore: c.maxBlogScore,
     reverificationPeriodDays: c.reverificationPeriodDays,
   };

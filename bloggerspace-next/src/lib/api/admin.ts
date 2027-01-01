@@ -1,5 +1,6 @@
 import { api } from "./client";
 import type { AuthUser } from "./auth";
+import type { RedemptionMethod, RedemptionSnapshot } from "./user";
 import type { ContentOrigin, SubmissionNotes } from "@/types/blog";
 
 export type AdminAuthResponse = {
@@ -538,6 +539,7 @@ export const adminApi = {
     adminId: string,
     page = 1,
     status?: "PENDING" | "FULFILLED" | "REJECTED",
+    flagged = false,
   ) =>
     api.get<{
       requests: AdminRedemptionRequest[];
@@ -546,10 +548,10 @@ export const adminApi = {
       page: number;
       pages: number;
     }>("/api/admin/redemptions", {
-      params: { ...p(adminId), page, limit: 20, ...(status ? { status } : {}) },
+      params: { ...p(adminId), page, limit: 20, ...(status ? { status } : {}), ...(flagged ? { flagged: 1 } : {}) },
     }),
 
-  fulfillRedemption: (adminId: string, id: string, payload: { note?: string }) =>
+  fulfillRedemption: (adminId: string, id: string, payload: { note?: string; checked?: boolean }) =>
     api.patch<{ message: string; request: AdminRedemptionRequest }>(
       `/api/admin/redemptions/${id}/fulfill`,
       payload,
@@ -766,10 +768,13 @@ export type AdminRedemptionRequest = {
     gems: number;
     createdAt: string;
     isVerified: boolean;
+    rewardCountry?: string;
+    rewardCountryHistory?: { from?: string; to: string; at: string }[];
   } | string;
   gemsAmount: number;
   valueInPaise: number;
-  method: "AMAZON_GIFT_CARD" | "FLIPKART_GIFT_CARD";
+  method: RedemptionMethod;
+  snapshot?: RedemptionSnapshot;
   recipientEmail: string;
   status: "PENDING" | "FULFILLED" | "REJECTED";
   isFlagged: boolean;

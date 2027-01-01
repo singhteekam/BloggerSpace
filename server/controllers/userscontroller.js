@@ -16,6 +16,7 @@ const Visit = require("../models/Visitor");
 const logger = require("./../utils/Logging/logs");
 const passport = require("../services/passportAuth.js");
 const AdminConfig = require("../models/AdminConfig");
+const { isCountry } = require("../utils/rewardMoney");
 const { revalidate } = require("../utils/revalidate");
 
 // ── Re-verification helpers ───────────────────────────────────────────────────
@@ -128,7 +129,7 @@ exports.verifyAccountget = async (req, res) => {
 
 exports.signup = async (req, res) => {
   try {
-    const { fullName, email, password } = req.body;
+    const { fullName, email, password, rewardCountry } = req.body;
 
     const existingUser = await User.findOne({ email });
 
@@ -178,6 +179,7 @@ exports.signup = async (req, res) => {
       isVerified: false,
       otpCode: otp,
       otpExpiry: new Date(Date.now() + 10 * 60 * 1000),
+      ...(isCountry(rewardCountry) ? { rewardCountry } : {}), // optional, for gift cards
     });
 
     await newUser.save();
@@ -858,6 +860,7 @@ exports.loggedInUserInfo = async (req, res) => {
       role: user.role ?? "user",
       reviewerStatus: user.reviewerStatus ?? "none",
       gems: user.gems ?? 0,
+      rewardCountry: user.rewardCountry ?? "",
       createdAt: user.createdAt,
       bio: user.bio ?? "",
       socialLinks: {
@@ -1106,7 +1109,16 @@ exports.updateUserPersonalDetails = async (req, res) => {
     revalidate({ username: updatedUser.userName });
 
     logger.debug("Information updated succesfully for user: " + userName);
-    res.json({ message: "Profile updated successfully", user: updatedUser });
+    // The website keeps this answer in the browser, so it holds only what the session needs.
+    const { _id, email, isVerified, role, reviewerStatus, profilePicture, gems, rewardCountry } = updatedUser;
+    res.json({
+      message: "Profile updated successfully",
+      user: {
+        _id, fullName: updatedUser.fullName, userName: updatedUser.userName, email, isVerified, role, reviewerStatus,
+        profilePicture, gems, rewardCountry, bio: updatedUser.bio, socialLinks: updatedUser.socialLinks,
+        createdAt: updatedUser.createdAt, status: updatedUser.status,
+      },
+    });
   } catch (error) {
     logger.error("Error updating username:" + error);
     res

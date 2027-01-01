@@ -20,30 +20,32 @@ is `www.bloggerspace.in` since 1 January 2027.** The old domain is not connected
 | Address shown on the website | `NEXT_PUBLIC_CONTACT_EMAIL` | App Hosting environment |
 | Developer attribution | `NEXT_PUBLIC_SHOW_DEVELOPER`, `SHOW_DEVELOPER` | App Hosting / `server/.env` |
 
-Empty means: replies go to `EMAIL`; the contact form and admin notices go to `EMAIL`; emails link
-to `/contact` instead of printing an address; the website shows no address.
+**The official address is `bloggerspace.in@gmail.com`** (since 2 January 2027). It is the default in
+`server/utils/brand.js` and `bloggerspace-next/src/lib/constants/site.ts`, so an empty variable means this address:
+replies, the contact form, admin notices and every printed address. A filled variable wins. The *sender* is always
+`EMAIL`, because Gmail only sends as the account that signed in.
 
-## 2. Changing the mailbox
+## 2. Sending from the official mailbox
 
-1. Create the mailbox. For Gmail or Google Workspace, turn on 2-step verification and create an
-   **app password**. For another provider, note its SMTP host and port and set up SPF, DKIM and
-   DMARC for the domain, or mail will land in spam.
-2. Edit `server/.env` (never commit it):
-   `EMAIL`, `PASS`, and as needed `MAIL_REPLY_TO`, `CONTACT_EMAIL`, `ADMIN_NOTIFICATION_EMAIL`.
-   Only for a provider that is not Google: `SMTP_HOST`, `SMTP_PORT` (465, or 587).
-3. Deploy the two functions that send email, from `server/`, with Node 22:
+Until this is done, mail is sent by the earlier account with the name BloggerSpace, and replies go to the official
+address. Nothing is broken in between.
+
+1. Sign in to `bloggerspace.in@gmail.com`. Google Account → Security → turn on **2-Step Verification**.
+2. Open <https://myaccount.google.com/apppasswords>, create one called "BloggerSpace server" and copy the 16 letters.
+3. In `server/.env` on your computer (never commit it, never paste it into a chat) change two lines:
+   `EMAIL=bloggerspace.in@gmail.com` and `PASS=` the 16 letters without spaces. Keep a note of the old two values.
+   If `MAIL_REPLY_TO`, `CONTACT_EMAIL` or `ADMIN_NOTIFICATION_EMAIL` hold an older address, empty them.
+4. Deploy the two functions that send email, from `server/`, with Node 22:
 
    ```
    firebase deploy --only functions:bloggerspacebackend2,functions:editorialQueueTick --project bloggerspace-backend
    ```
 
-   (`dailyTrendingNotification` sends no email and needs no redeploy.)
-4. To show the address on the website: Firebase console → App Hosting → `bloggerspace` →
-   Settings → Environment → add `NEXT_PUBLIC_CONTACT_EMAIL`, save, then create a new rollout.
-5. Check: send one message through `/contact` and confirm it arrives, and that "Reply" answers the
-   address you typed into the form.
+5. Check: ask for a password reset for your own account, and send yourself one message through `/contact`.
+   If mail does not arrive, put the two old values back and deploy again.
 
-Admin and member sign-in addresses are not affected.
+A Gmail account can send to about 500 recipients a day. For another provider set `SMTP_HOST` and `SMTP_PORT` too, and
+SPF, DKIM and DMARC for the domain. Sign-in with Google and the admin sign-in do not depend on any of this.
 
 ## 3. Developer attribution
 

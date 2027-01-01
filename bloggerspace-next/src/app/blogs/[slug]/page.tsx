@@ -26,6 +26,11 @@ import { AdSenseScript } from "@/components/ads/adsense-script";
 import { FollowButton } from "@/components/user/follow-button";
 import { LiveFollowerCount } from "@/components/user/live-follower-count";
 import { UserAvatar } from "@/components/user/user-avatar";
+import { ReadingMemory } from "@/components/blog/reading-memory";
+import { CreatorInvite } from "@/components/creator/creator-invite";
+import { fetchRewardProgram } from "@/lib/api/reward-program";
+import { creatorPrompt } from "@/lib/creator-prompts";
+import { rewardsOpen } from "@/lib/rewards/program";
 import { lookupBlog, fetchRelatedBlogs, fetchTopBlogs } from "@/lib/api/blogs";
 import { fetchPublicProfile } from "@/lib/api/user";
 import { formatDate, htmlToText, readingTime } from "@/lib/utils/html";
@@ -98,11 +103,12 @@ export default async function BlogDetailPage({ params }: Props) {
 
   const authorUserName = isAdminBlog ? undefined : blog.authorDetails?.userName;
 
-  const [related, topViewed, authorProfile] = await Promise.all([
+  const [related, topViewed, authorProfile, program] = await Promise.all([
     blog.blogId ? fetchRelatedBlogs(blog.blogId) : Promise.resolve([]),
     fetchTopBlogs(),
     // Only decorates the author card, so a failure here must not fail the article.
     authorUserName ? fetchPublicProfile(authorUserName).catch(() => null) : Promise.resolve(null),
+    fetchRewardProgram(),
   ]);
 
   const body = outlineOf(renderBlogHtml(blog.content, isReviewedSnippet));
@@ -166,6 +172,7 @@ export default async function BlogDetailPage({ params }: Props) {
             )}
             <div id="blog-body" className="blog-prose" dangerouslySetInnerHTML={{ __html: body.html }} />
             <CodeCopy />
+            <ReadingMemory key={blog.slug} slug={blog.slug} title={blog.title} category={blog.category ?? ""} />
             <ReaderTools target="blog-body" blog={blog.slug} />
             <AiDisclosure origin={blog.contentOrigin} />
           </article>
@@ -188,6 +195,16 @@ export default async function BlogDetailPage({ params }: Props) {
             />
             <ShareButtons url={shareUrl} title={blog.title} />
           </div>
+
+          {program && (
+            <CreatorInvite
+              place="blog"
+              settings={program.invitation}
+              publishingOpen={program.publishingOpen}
+              earning={program.publishingOpen && rewardsOpen(program)}
+              prompt={creatorPrompt(blog)}
+            />
+          )}
 
           <section aria-label="About the author" className="flex flex-wrap items-center gap-x-4 gap-y-3 py-7">
             <UserAvatar src={authorProfile?.profilePicture} name={authorName} size="lg" />

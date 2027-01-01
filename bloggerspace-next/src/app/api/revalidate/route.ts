@@ -14,7 +14,7 @@ import { CACHE_TAGS } from "@/lib/constants/revalidate";
 //   username → the public profile
 //   paths    → exact extra paths
 //   tags     → shared fetch data (see CACHE_TAGS); unknown tags are ignored
-const CALLER_TAGS: readonly string[] = [CACHE_TAGS.BLOG_INDEX, CACHE_TAGS.BLOG_LISTS];
+const CALLER_TAGS: readonly string[] = [CACHE_TAGS.BLOG_INDEX, CACHE_TAGS.BLOG_LISTS, CACHE_TAGS.PROGRAM];
 
 export async function POST(req: Request) {
   const secret = req.headers.get("x-revalidate-secret");

@@ -243,9 +243,9 @@ test("a database failure during social sign-in is handed to passport instead of 
 });
 
 test("a database failure in a redemption request reaches the error handler", async (t) => {
-  const AdminConfig = require("../models/AdminConfig");
+  const User = require("../models/User");
   const { createRedemption } = require("../controllers/redemptionController");
-  t.mock.method(AdminConfig, "findOne", () => ({ lean: async () => { throw dropped(); } }));
+  t.mock.method(User, "findById", () => ({ select: () => ({ lean: async () => { throw dropped(); } }) }));
   const passed = [];
   const res = response();
   await createRedemption({ query: { userId: "someone" }, body: { amount: 500 } }, res, (error) => passed.push(error));

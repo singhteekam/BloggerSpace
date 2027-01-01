@@ -1,4 +1,5 @@
 import { api } from "./client";
+import { formatMoney, type RewardProgram } from "@/lib/rewards/program";
 import type { AuthUser } from "./auth";
 import { REVALIDATE } from "@/lib/constants/revalidate";
 import { getOrNull, pathParam } from "./public-fetch";
@@ -236,12 +237,23 @@ export const userGemsApi = {
 };
 
 // ── Redemption requests (Phase 4) ───────────────────────────────────────────
-export type RedemptionMethod = "AMAZON_GIFT_CARD" | "FLIPKART_GIFT_CARD";
+export type RedemptionMethod = "AMAZON_GIFT_CARD" | "FLIPKART_GIFT_CARD" | "CARD";
 
 export const REDEMPTION_METHOD_LABELS: Record<RedemptionMethod, string> = {
   AMAZON_GIFT_CARD: "Amazon Pay gift card",
   FLIPKART_GIFT_CARD: "Flipkart gift card",
+  CARD: "Gift card",
 };
+
+/** What was agreed when the request was made. Requests from before 2027 have none. */
+export type RedemptionSnapshot = {
+  country: string; countryName: string; cardId: string; cardName: string; currency: string;
+  localMinor: number; feeMinor: number; gems: number; basePaise: number; gemValuePaise: number;
+  rateMicros: number; rateAt: string | null; rateSource: string; configVersion: number;
+};
+export const redemptionCard = (r: Pick<RedemptionRequestRecord, "snapshot" | "method">) => r.snapshot?.cardName ?? REDEMPTION_METHOD_LABELS[r.method] ?? "Gift card";
+export const redemptionValue = (r: Pick<RedemptionRequestRecord, "snapshot" | "valueInPaise">) =>
+  r.snapshot ? formatMoney(r.snapshot.localMinor, r.snapshot.currency) : formatMoney(r.valueInPaise, "INR");
 
 export type RedemptionRequestRecord = {
   _id: string;
@@ -249,6 +261,7 @@ export type RedemptionRequestRecord = {
   gemsAmount: number;
   valueInPaise: number;
   method: RedemptionMethod;
+  snapshot?: RedemptionSnapshot;
   recipientEmail: string;
   status: "PENDING" | "FULFILLED" | "REJECTED";
   isFlagged: boolean;
@@ -274,14 +287,25 @@ export type RedemptionListResponse = {
     redemptionCooldownDays: number;
     methods: string[];
   };
+  /** The member's own choice; empty until it is made. */
+  country: string;
+  program: RewardProgram;
+};
+export type RedemptionOrder = {
+  cardId: string; country: string; minor?: number; gems?: number;
+  /** The price on the screen when the member confirmed. The server refuses any other one. */
+  expected: { gems: number; minor: number };
+  requestId: string;
 };
 
 export const redemptionApi = {
-  create: (amount: number, method: RedemptionMethod) =>
+  create: (order: RedemptionOrder) =>
     api.post<{ message: string; balance: number; request: RedemptionRequestRecord }>(
       "/api/users/redemptions",
-      { amount, method },
+      order,
     ),
+
+  setCountry: (country: string) => api.patch<{ country: string }>("/api/users/reward-country", { country }),
 
   listMine: (page = 1) =>
     api.get<RedemptionListResponse>("/api/users/redemptions/me", {

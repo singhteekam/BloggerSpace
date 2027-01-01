@@ -9,6 +9,7 @@ const Blog = require("../../models/Blog");
 const mongoose = require("mongoose");
 const pako = require("pako");
 const sendEmail = require("../../services/mailer");
+const rewards = require("../../services/rewards");
 const { adminInbox, contactLink, siteUrl } = require("../../utils/brand");
 const generateSitemap = require('../../utils/generateSitemap');
 const { revalidate } = require("../../utils/revalidate");
@@ -1952,6 +1953,8 @@ exports.awardGems = async (req, res) => {
     }
 
     const totalReviewerGems = validReviewerAwards.reduce((s, a) => s + a.gems, 0);
+    const blocked = aGems + totalReviewerGems > 0 && (await rewards.grantsBlocked());
+    if (blocked) return res.status(409).json({ error: blocked });
     const gems = {
       authorGems: aGems,
       reviewerGems: totalReviewerGems,
@@ -2069,6 +2072,8 @@ exports.grantGems = async (req, res) => {
     }
 
     const cleanNote = (note ?? "").toString().trim().slice(0, 500);
+    const blocked = await rewards.grantsBlocked();
+    if (blocked) return res.status(409).json({ error: blocked });
 
     const { balance, txn } = await ledgerAward({
       userId: targetUserId,
@@ -2554,6 +2559,12 @@ exports.updateGems = async (req, res) => {
         error: `Reviewer gems exceed cap (${overReviewer.gems} > ${reviewerCap}). Max ${reviewerCap} gems per blog per reviewer.`,
       });
     }
+
+    // Lowering or moving gems is always possible; only more gems than before count as new.
+    const before = (blog.gems.authorGems || 0) + (blog.gems.reviewerGems || 0);
+    const after = newAuthorGems + newReviewerAwards.reduce((sum, a) => sum + a.gems, 0);
+    const blocked = after > before && (await rewards.grantsBlocked());
+    if (blocked) return res.status(409).json({ error: blocked });
 
     // The stored values are read inside the transaction, so the difference is applied once even when
     // the same edit arrives twice.

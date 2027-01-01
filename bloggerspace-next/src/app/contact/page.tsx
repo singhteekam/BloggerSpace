@@ -65,12 +65,10 @@ export default function ContactPage() {
               </div>
             ))}
           </dl>
-          {(siteConfig.contactEmail || developer) && (
-            <p className="mt-5 text-[0.9375rem] leading-7">
-              {siteConfig.contactEmail && <>Or write to <a href={`mailto:${siteConfig.contactEmail}`} className={LINK}>{siteConfig.contactEmail}</a>. </>}
-              {developer && <>{developer.name} is also on <a href={developer.github} target="_blank" rel="noopener noreferrer" className={LINK}>GitHub</a>.</>}
-            </p>
-          )}
+          <p className="mt-5 text-[0.9375rem] leading-7">
+            Or write to <a href={`mailto:${siteConfig.contactEmail}`} className={LINK}>{siteConfig.contactEmail}</a>.
+            {developer && <> {developer.name} is also on <a href={developer.github} target="_blank" rel="noopener noreferrer" className={LINK}>GitHub</a>.</>}
+          </p>
         </section>
       </div>
     </main>

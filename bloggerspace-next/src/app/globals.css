@@ -762,36 +762,46 @@ a img, button img, [role="button"] img {
   .nav-progress::after { width: 100%; animation: none; opacity: 0.6; }
 }
 
-/* One shared, non-blocking indicator. Fast transitions finish before the reveal. */
+/* The one loader: a card in the exact middle of the screen. It never takes a click. */
 .bs-activity {
   position: fixed;
-  inset: 0 0 auto;
+  inset: 0;
   z-index: 110;
+  display: grid;
+  place-items: center;
   pointer-events: none;
-  visibility: hidden;
-  animation: bs-reveal 1ms 110ms forwards;
+  animation: appear 0.16s ease-out;
 }
-@keyframes bs-reveal { to { visibility: visible; } }
-.bs-activity-pill {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 5.25rem);
-  inset-inline: 0;
-  margin-inline: auto;
-  width: max-content;
-  max-width: 95vw;
-  display: flex;
-  gap: .625rem;
-  align-items: center;
-  padding: .45rem 1.15rem .45rem .55rem;
-  background: var(--card);
-  border: 1px solid color-mix(in oklab, var(--primary) 33%, var(--card));
-  box-shadow: 0 5px 20px #00292826, 0 1px 4px #00292816;
+/* A page that already shows its own loader needs no second one. */
+body:has([data-page-loader]) .bs-activity { display: none; }
+.bs-activity-card {
+  display: grid;
+  justify-items: center;
+  gap: .8rem;
+  min-width: 11rem;
+  max-width: 88vw;
+  padding: 1.35rem 1.6rem 1.15rem;
+  background: color-mix(in oklab, var(--card) 96%, transparent);
+  border: 1px solid color-mix(in oklab, var(--primary) 22%, var(--border));
+  border-radius: 1.25rem;
+  box-shadow: 0 18px 50px #0029283d, 0 2px 8px #0029281f;
   color: var(--foreground);
-  border-radius: 100px;
-  font-size: .875rem;
+  font-size: .9375rem;
   font-weight: 600;
+  text-align: center;
 }
 .bs-activity .nav-progress { height: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .bs-activity svg { animation: none; }
+}
+
+/* Creator Program: gems float a little, the pen draws its line once. */
+.float-gem { animation: float-gem 5.5s ease-in-out infinite; }
+.draw-line { stroke-dasharray: 1; animation: draw-line 1.6s ease-out 0.3s backwards; }
+.invite-in { animation: invite-in 0.38s cubic-bezier(.2,.8,.3,1); }
+@keyframes float-gem { 50% { transform: translateY(-5px); } }
+@keyframes draw-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes invite-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) {
+  .float-gem, .draw-line, .invite-in { animation: none; }
 }

@@ -102,7 +102,7 @@ export function Referrals() {
             </div>
           ) : user.role === "Admin" ? (
             <Button asChild>
-              <Link href="/admin/gems?tab=referrals">Review referrals</Link>
+              <Link href="/admin/rewards?tab=referrals">Review referrals</Link>
             </Button>
           ) : (
             <Member key={user._id} id={user._id} code={code} setCode={setCode} />

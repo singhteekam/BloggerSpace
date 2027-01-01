@@ -2,6 +2,10 @@
 // Read at call time: a new mailbox or domain needs a redeploy, not a code change.
 
 const BRAND = "BloggerSpace";
+// The official mailbox: support, replies and admin notices, unless the environment names another.
+// It is an address people see, not a credential. Mail is still sent from EMAIL, the account that
+// signs in to the mail server, because a From address must belong to that account.
+const SUPPORT_EMAIL = "bloggerspace.in@gmail.com";
 const DEFAULT_SITE = "https://www.bloggerspace.in"; // the live domain until FRONTEND_URL says otherwise
 
 const clean = (v) => String(v ?? "").trim();
@@ -22,17 +26,15 @@ const siteHost = () => {
 };
 
 const sender = () => ({ name: clean(process.env.MAIL_FROM_NAME) || BRAND, address: clean(process.env.EMAIL) });
-const replyTo = () => address(process.env.MAIL_REPLY_TO) || undefined;
+const publicContact = () => address(process.env.CONTACT_EMAIL) || SUPPORT_EMAIL;
+const replyTo = () => address(process.env.MAIL_REPLY_TO) || publicContact();
+const contactInbox = publicContact;
+const adminInbox = () => address(process.env.ADMIN_NOTIFICATION_EMAIL) || publicContact();
 
-// Shown to members only when it was set on purpose. The sending mailbox is never shown in a text.
-const publicContact = () => address(process.env.CONTACT_EMAIL);
-const contactInbox = () => publicContact() || clean(process.env.EMAIL);
-const adminInbox = () => address(process.env.ADMIN_NOTIFICATION_EMAIL) || clean(process.env.EMAIL);
-
-// "Contact us" inside an email: the address when there is one, otherwise the contact page.
+// "Contact us" inside an email.
 const contactLink = () => {
   const to = publicContact();
-  return to ? `<a href="mailto:${to}">${to}</a>` : `<a href="${siteUrl()}/contact">our contact page</a>`;
+  return `<a href="mailto:${to}">${to}</a>`;
 };
 
-module.exports = { BRAND, address, siteUrl, siteHost, sender, replyTo, publicContact, contactInbox, adminInbox, contactLink };
+module.exports = { BRAND, SUPPORT_EMAIL, address, siteUrl, siteHost, sender, replyTo, publicContact, contactInbox, adminInbox, contactLink };

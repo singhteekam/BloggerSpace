@@ -24,6 +24,7 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
 | Frontend pages | `bloggerspace-next/src/app/**/page.tsx` (folder path = URL) |
 | Frontend ↔ backend bridge | `bloggerspace-next/src/lib/api/*.ts` |
 | UI components | `bloggerspace-next/src/components/{ui,blog,user,admin,editor,layout}` |
+| Rewards (countries, cards, rates, budget) | `server/utils/rewardMoney.js`, `server/services/rewards.js`, `/admin/rewards` |
 | Admin menu and frame | `bloggerspace-next/src/components/admin/shell/` (`nav.ts` = menu) |
 | Caching windows | `bloggerspace-next/src/lib/constants/revalidate.ts` + ROUTES.md §8 |
 | Emails / template / unsubscribe | `server/services/mailer.js` (branded template) + `server/utils/notify.js` (recipient guard) + `server/utils/unsubscribe.js` (newsletter only) |
@@ -70,6 +71,8 @@ publish. Plus gems rewards, community Q&A, push notifications, analytics, AI aut
 12. **Say "blog", never "article"**, in every text people read. Code, endpoints and schema.org keep their names. §5.7.
 13. **One editor, HTML in and out** (`components/editor/`). New formatting must also pass `server/utils/contentHtml.js`.
    Typing never calls the server; unsaved text stays on the device. ARCHITECTURE.md §5.6.
+14. **Reward money** is counted only in `server/utils/rewardMoney.js`, in whole units. New ways to give gems ask `rewards.grantsBlocked()`.
+   Countries and cards are data; only India is open and only the owner opens another. Never change `snapshot`. ARCHITECTURE.md §4.11.
 
 ## Auth (3 actors, JWT)
 `authenticate.js` (users, sets `req.userRole`/`req.query.userId`, gates DELETED/INACTIVE +

@@ -17,6 +17,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
+import { startedWriting } from "@/components/creator/invite-state";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useDraftGuard } from "@/hooks/use-draft-guard";
 import { blogWriteApi } from "@/lib/api/blog-write";
@@ -59,6 +60,7 @@ function NewBlogForm() {
   const editId = searchParams.get("edit");
 
   // Admins must use the admin write page so blogs get ADMIN_DRAFT status, not DRAFT.
+  useEffect(startedWriting, []);
   useEffect(() => {
     if (!authLoading && user?.role?.toLowerCase() === "admin") {
       router.replace("/admin/adminblogs/write");

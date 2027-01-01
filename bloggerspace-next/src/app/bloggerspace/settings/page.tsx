@@ -24,6 +24,7 @@ import { userApi } from "@/lib/api/user";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { CountrySetting } from "@/components/rewards/country-setting";
 import { PushNotificationToggle } from "@/components/user/push-notification-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError, loadFailed } from "@/components/ui/load-error";
@@ -254,6 +255,16 @@ export default function SettingsPage() {
           <PushNotificationToggle />
         </div>
       </section>
+
+      {user.role !== "Admin" && (
+        <section id="country" className="mb-8 scroll-mt-24">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-muted-foreground">Rewards</h2>
+          <div className="rounded-xl border border-border bg-card p-5">
+            {profile && <CountrySetting saved={profile.rewardCountry ?? ""} id="settings-country" />}
+            <Link href="/gems" className="mt-3 inline-block text-sm font-medium text-primary underline underline-offset-4">Where gift cards are available</Link>
+          </div>
+        </section>
+      )}
 
       {/* Privacy */}
       <section className="mb-8">

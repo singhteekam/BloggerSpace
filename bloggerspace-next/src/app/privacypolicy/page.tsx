@@ -10,18 +10,18 @@ export const metadata: Metadata = pageMetadata({
   path: "/privacypolicy",
 });
 
-const LAST_UPDATED = "31 December 2026";
+const LAST_UPDATED = "2 January 2027";
 
 // Every statement here describes what the code and hosting actually do. When a
 // provider, cookie or stored field changes, change this text in the same commit.
 const SECTIONS = [
   {
     title: "1. Information you give us",
-    body: `Account: your name, username, email address, and password (stored as a salted hash, never as plain text). If you sign in with Google or GitHub, we receive your name, email address, and profile picture from them instead of a password.\n\nProfile: anything you choose to add, such as a bio, a picture, and links to LinkedIn, GitHub, or your website. Your name, username, picture, bio, and links are shown on your public profile.\n\nContent: blogs, comments, replies, community posts, and site reviews, with their dates. Published blogs and approved comments, community posts, and site reviews are public. Drafts, reviewer feedback, your answers about how you wrote a blog, and texts that wait for approval or were declined are visible to you, the reviewers who work on them, and the admin. We keep earlier versions and decisions so that we can handle reports.\n\nMessages: if you use the contact form or email us, we receive your email address and your message. If you redeem gems for a gift card, we use your account email address to deliver it. We do not collect bank or card details.`,
+    body: `Account: your name, username, email address, and password (stored as a salted hash, never as plain text). If you sign in with Google or GitHub, we receive your name, email address, and profile picture from them instead of a password.\n\nProfile: anything you choose to add, such as a bio, a picture, and links to LinkedIn, GitHub, or your website. Your name, username, picture, bio, and links are shown on your public profile.\n\nContent: blogs, comments, replies, community posts, and site reviews, with their dates. Published blogs and approved comments, community posts, and site reviews are public. Drafts, reviewer feedback, your answers about how you wrote a blog, and texts that wait for approval or were declined are visible to you, the reviewers who work on them, and the admin. We keep earlier versions and decisions so that we can handle reports.\n\nMessages: if you use the contact form or email us, we receive your email address and your message. If you redeem gems for a gift card, we use your account email address to deliver it, and the country you choose to show cards that work there. We keep your last ten changes of that country and use them to check redemption requests. We do not collect bank or card details.`,
   },
   {
     title: "2. Information collected automatically",
-    body: `Visits: for each page view we record the page, the referring page, device type, browser, operating system, approximate country, and a random visitor ID kept in your browser. We also store a one-way hash of your IP address so that repeat visits are not counted twice. These visit records are deleted after 90 days.\n\nSecurity: on sign-in, sign-up, and one-time-code requests we keep your IP address for a short time (about 15 minutes) to block repeated attempts. Our hosting provider also keeps technical logs that can include IP addresses.\n\nReading history: while you are signed in, we keep a list of the last 50 blogs you opened. Only you can see it, and it is used for recommendations. You can turn it off under Settings → Privacy, which also deletes the list.\n\nPush notifications: only if you turn them on, we store a device token so we can send them. Turning them off removes the token.`,
+    body: `Visits: for each page view we record the page, the referring page, device type, browser, operating system, approximate country, and a random visitor ID kept in your browser. If you came from one of our invitations to write, we record that with the page view. We also store a one-way hash of your IP address so that repeat visits are not counted twice. These visit records are deleted after 90 days.\n\nSecurity: on sign-in, sign-up, and one-time-code requests we keep your IP address for a short time (about 15 minutes) to block repeated attempts. Our hosting provider also keeps technical logs that can include IP addresses.\n\nReading history: while you are signed in, we keep a list of the last 50 blogs you opened. Only you can see it, and it is used for recommendations. You can turn it off under Settings → Privacy, which also deletes the list.\n\nPush notifications: only if you turn them on, we store a device token so we can send them. Turning them off removes the token.`,
   },
   {
     title: "3. Advertising",
@@ -29,7 +29,7 @@ const SECTIONS = [
   },
   {
     title: "4. Cookies and browser storage",
-    body: `Sign-in: when you sign in, a sign-in token and a copy of your basic account details are kept in your browser's local storage until you sign out. Signing in with Google or GitHub also sets a session cookie that lasts up to 7 days.\n\nVisitor ID: a random ID in local storage, used only for our own visit counts. It contains no personal details.\n\nWriter invitations: Opening an invitation saves its code in this tab’s session storage until cleared, accepted or the tab session ends. Your share link includes a simplified form of your public username at creation. Accepting links the two accounts for review and reward records. The inviter sees the acceptance date, status and reward amount. We do not show them your email or name.\n\nPreferences: local storage also remembers choices such as light or dark theme and which blogs you liked or saved.\n\nAdvertising cookies: set by Google and its partners as described in section 3.\n\nYou can clear all of these in your browser settings. If you do, you will be signed out.`,
+    body: `Sign-in: when you sign in, a sign-in token and a copy of your basic account details are kept in your browser's local storage until you sign out. Signing in with Google or GitHub also sets a session cookie that lasts up to 7 days.\n\nVisitor ID: a random ID in local storage, used only for our own visit counts. It contains no personal details.\n\nWriter invitations: Opening an invitation saves its code in this tab’s session storage until cleared, accepted or the tab session ends. Your share link includes a simplified form of your public username at creation. Accepting links the two accounts for review and reward records. The inviter sees the acceptance date, status and reward amount. We do not show them your email or name.\n\nPreferences: local storage also remembers choices such as light or dark theme and which blogs you liked or saved. If you close the invitation to write, we remember that there, so it does not come back soon.\n\nContinue reading: the last 20 blogs you opened and how far you read are kept in local storage on this device and are not sent to us. You can clear the list on the homepage.\n\nAdvertising cookies: set by Google and its partners as described in section 3.\n\nYou can clear all of these in your browser settings. If you do, you will be signed out.`,
   },
   {
     title: "5. How we use information",
@@ -45,7 +45,7 @@ const SECTIONS = [
   },
   {
     title: "8. Your choices and rights",
-    body: `You can edit your profile, turn off reading history, notifications, and the newsletter, and delete your account from your settings. You can also ask for a copy of your data, a correction, or deletion. ${siteConfig.contactEmail ? `Email ${siteConfig.contactEmail} from your account address with the subject "Data request".` : `Send a message through the form on our Contact page (${siteConfig.url}/contact) with the email address of your account, and start it with "Data request". We confirm the request by writing to that address.`} We will respond within 14 days.`,
+    body: `You can edit your profile, turn off reading history, notifications, and the newsletter, and delete your account from your settings. You can also ask for a copy of your data, a correction, or deletion. Email ${siteConfig.contactEmail} from your account address with the subject "Data request". We will respond within 14 days.`,
   },
   {
     title: "9. Children",
@@ -53,7 +53,7 @@ const SECTIONS = [
   },
   {
     title: "10. Changes and contact",
-    body: `When this policy changes, we update the date at the top. If a change is significant, we will email registered users.\n\nBloggerSpace is operated by ${dataController}, who is responsible for the personal data described here. Questions about privacy: ${siteConfig.contactEmail ?? `use the form at ${siteConfig.url}/contact`}.`,
+    body: `When this policy changes, we update the date at the top. If a change is significant, we will email registered users.\n\nBloggerSpace is operated by ${dataController}, who is responsible for the personal data described here. Questions about privacy: ${siteConfig.contactEmail}.`,
   },
 ] as const;
 

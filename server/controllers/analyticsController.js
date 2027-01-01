@@ -124,12 +124,14 @@ exports.getAnalyticsConfig = async (req, res) => {
 };
 
 // ── Public: track a page view ─────────────────────────────────────────────────
+// Where a visit to the sign-up, writing or rewards page started. Sent with the page view.
+const CAMPAIGNS = ["invite-home", "invite-blog", "creator-program"];
 exports.trackVisit = async (req, res) => {
   try {
     // Master switch — when an admin turns analytics off, record nothing.
     if (!(await analyticsEnabled())) return res.status(200).json({ ok: true, disabled: true });
 
-    const { page = "/", referrer = "", visitorId = "" } = req.body;
+    const { page = "/", referrer = "", visitorId = "", campaign } = req.body;
     if (!page || page.startsWith("/admin") || page.startsWith("/api")) {
       return res.status(200).json({ ok: true });
     }
@@ -155,6 +157,7 @@ exports.trackVisit = async (req, res) => {
     await VisitorLog.create({
       page: cleanPage,
       visitorId,
+      ...(CAMPAIGNS.includes(campaign) ? { campaign } : {}),
       device: getDevice(ua),
       browser: getBrowser(ua),
       os: getOS(ua),

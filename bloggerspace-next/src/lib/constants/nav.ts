@@ -67,7 +67,7 @@ export const adminMenuNav: NavItem[] = [
   { title: "AI Editorial Studio", href: "/admin/ai-editorial", icon: Sparkles },
   { title: "Blog Library", href: "/admin/content-quality", icon: ListChecks },
   { title: "Analytics",   href: "/admin/analytics",  icon: BarChart2 },
-  { title: "Redemptions", href: "/admin/redemptions", icon: Gift },
+  { title: "Rewards", href: "/admin/rewards", icon: Gift },
   { title: "Moderation", href: "/admin/moderation", icon: MessageSquare },
   { title: "Newsletter", href: "/admin/newsletter", icon: Mail },
   { title: "Saved Blogs", href: "/admin/savedblogs", icon: Bookmark },

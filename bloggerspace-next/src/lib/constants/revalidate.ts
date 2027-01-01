@@ -54,6 +54,9 @@ export const REVALIDATE = {
    */
   SITEMAP: CDN,
 
+  /** Reward countries, prices and the invitation texts. Prices are checked again on the server. */
+  PROGRAM: 3 * CDN,
+
   // ── ROUTE-LEVEL — reference only (edit the LITERAL in the page file too) ─────
 
   /**
@@ -87,4 +90,6 @@ export const CACHE_TAGS = {
    * article must not stay linked from the others.
    */
   BLOG_LISTS: "blog-lists",
+  /** Reward program and invitation (services/rewards.js). */
+  PROGRAM: "reward-program",
 } as const;

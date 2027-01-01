@@ -65,14 +65,16 @@ test("the 404 page helps, is not indexable and has no ads", async () => {
 });
 
 test("a backend outage is an error, never a 404 or an empty listing", async () => {
+  // New on every run: a build keeps the 404 that an earlier run ended with.
+  const slug = `never-requested-${Date.now()}`;
   stub.state.down = true;
   try {
-    assert.equal(await status("/blogs/never-requested-before"), 500);
-    assert.equal(await status("/never-requested-legacy"), 500);
-    assert.equal(await status("/blogs?q=outage"), 500);
+    assert.equal(await status(`/blogs/${slug}`), 500);
+    assert.equal(await status(`/legacy-${slug}`), 500);
+    assert.equal(await status(`/blogs?q=${slug}`), 500);
     assert.equal(await status("/"), 200, "the homepage stands without its article list");
   } finally { stub.state.down = false; }
-  assert.equal(await status("/blogs/never-requested-before"), 404, "the failure must not be cached");
+  assert.equal(await status(`/blogs/${slug}`), 404, "the failure must not be cached");
 });
 
 test("legacy article URLs move once and permanently", async () => {
@@ -144,13 +146,56 @@ test("the homepage is for readers; rewards have a page for members without ads",
   for (const heading of ["Explore Categories", "Featured Blogs", "Latest Blogs"]) assert.match(main, new RegExp(`<h2[^>]*>${heading}</h2>`), heading);
   const links = [...main.matchAll(/href="(\/blogs\/[^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(links).size, links.length, "no blog is shown twice");
-  assert.doesNotMatch(main, />[^<]*\bgems\b|gift card|apply-reviewer|Tech stack/i);
-  assert.match(main, /Earn by writing blogs/);
-  assert.match(main, /href="\/gems#refer"/);
+  // Earning is mentioned in one section near the end, never between the blogs.
+  const program = main.indexOf('id="creator-program"');
+  assert.ok(program > main.indexOf("Latest Blogs"), "the blogs come first");
+  assert.doesNotMatch(main.slice(0, program), />[^<]*\bgems\b|gift card|apply-reviewer|Tech stack/i);
+  for (const way of ["Write and Earn", "Become a Reviewer", "Refer and Earn", "Build Your Portfolio"]) assert.equal(main.split(`>${way}<`).length, 2, way);
+  assert.match(main.slice(program), /never guaranteed/);
   const gems = await html("/gems");
   assert.match(gems, /name="robots" content="noindex/);
   assert.equal(adScripts(gems), 0);
   assert.match(await html("/about"), /href="\/gems"/);
+});
+
+test("the rewards page says where gift cards work and promises nothing", async () => {
+  const page = (await html("/gems")).replaceAll("<!-- -->", "");
+  const main = page.match(/<main[\s>][\s\S]*<\/main>/)[0];
+  assert.match(main, /<b[^>]*>India<\/b><span[^>]*>from 200 gems/);
+  assert.match(main, /Not available yet:<\/b> United States/);
+  assert.match(main, /not being published at the moment/); // the publishing lock is on in the stub
+  assert.match(main, /never guaranteed/);
+  assert.match(main, /Views, clicks and ads never earn gems/);
+});
+
+test("the invitation is never part of the page that arrives, and is not prepared where it does not belong", async () => {
+  for (const path of ["/", "/blogs/published-1"]) assert.doesNotMatch(await html(path), /role="dialog"/, path);
+  for (const path of ["/login", "/signup", "/verify-otp", "/forgotpassword", "/gems", "/admin/login", "/bloggerspace/newblog", "/bloggerspace/settings", "/reviewer/dashboard", "/no-such-page"])
+    assert.doesNotMatch(await html(path), /data-creator-invite|delaySeconds/, path);
+});
+
+test("the official address is the only one, also for search engines", async () => {
+  for (const path of ["/", "/contact", "/about", "/guidelines", "/privacypolicy", "/termsandconditions"]) {
+    const page = await html(path);
+    assert.match(page, /mailto:bloggerspace\.in@gmail\.com/, path);
+    const others = [...page.matchAll(/[\w.+-]+@[\w-]+\.[a-z]{2,}(?:\.[a-z]{2,})?/gi)].map((m) => m[0]).filter((a) => a !== "bloggerspace.in@gmail.com" && !/example\.|you@/.test(a));
+    assert.deepEqual(others, [], path);
+  }
+  assert.match(await html("/"), /"contactType":"customer support","email":"bloggerspace\.in@gmail\.com"/);
+});
+
+test("a writer's page shows achievements that its blogs prove", async () => {
+  const page = await html("/user/testauthor");
+  assert.match(page, /First Published Blog/);
+  assert.doesNotMatch(page, /Consistent Contributor|Helpful Reviewer|Featured Writer/);
+});
+
+test("the earlier admin pages for gems and redemptions lead to the rewards area", async () => {
+  for (const [from, to] of [["/admin/gems", "tab=history"], ["/admin/gems?tab=referrals", "tab=referrals"], ["/admin/redemptions", "tab=requests"]]) {
+    const res = await get(from);
+    assert.equal(res.status, 307, from);
+    assert.match(res.headers.get("location"), new RegExp(`/admin/rewards\\?${to}$`), from);
+  }
 });
 
 test("one search on each page, including paginated and filtered listings", async () => {

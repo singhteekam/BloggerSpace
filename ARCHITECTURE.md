@@ -137,7 +137,8 @@ and every read/notify path must treat them as optional (§4.3).
 | **ContentReview** · **BlogRevision** · **ContentBulkAction** | editorial opinion · versions · bulk history | see §4.9.1 |
 | **EditorialSettings** · **EditorialBatch** · **EditorialJob** · **EditorialRun** · **EditorialEvent** · **TopicIdea** · **PublishingSlot** | AI queue: settings (one document) · confirmed list of up to 50 or one campaign slot · one job per blog · one cloud run · log (90 days) · idea or search for a new blog · planned publication | §4.9.2; **true UTC** |
 | **GemsTransaction** | the gems **ledger** | `type` (AWARD/DEDUCT/ADMIN_GRANT/ADMIN_GRANT_REVERSE/REDEMPTION/REDEMPTION_REFUND), `role`, `amount`, `blogId`, `awardedBy`. Source of truth for gem history. |
-| **RedemptionRequest** | gems → gift-card payout | `status` (PENDING/FULFILLED/REJECTED), `method`, `valueInPaise`, refund txn link. |
+| **RedemptionRequest** | gems → gift-card payout | `status` (PENDING/FULFILLED/REJECTED), `method`, `valueInPaise`, `snapshot` (country, card, currency, amount, rate: never changes), `requestId` (one press = one request), refund txn link. |
+| **RewardEvent** | who changed reward settings or decided a request | `kind`, `text`, `by`, `request`. Append-only, §4.11. |
 | **Review** | site testimonials | approved/pending; shown on `/reviews`. |
 | **ReviewScore** | per-blog reviewer quality scores | drives `User.reviewerScore*`. |
 | **WriterInvite** / **WriterReferral** | Member invitations | One link per inviter and one attribution per invited account. |
@@ -421,6 +422,42 @@ A dropped connection must never end the process.
   `siteConfig` (`url`, `contactEmail`). Never hardcode a domain or an address.
 - Changing the mailbox and moving the domain: [docs/BRAND-EMAIL-AND-DOMAIN.md](docs/BRAND-EMAIL-AND-DOMAIN.md).
 
+### 4.11 Rewards: countries, currencies and budget
+
+- **Gems are the same everywhere and are worth a whole number of paise** (`AdminConfig.gemValuePaise`). Country,
+  currency and card are separate things: a card lists its countries and has its own currency. All of it is data in
+  `AdminConfig.rewards`, completed with the defaults in `server/utils/rewardMoney.js`. A new country needs no code.
+- **Arithmetic only in `rewardMoney.js`**, in whole minor units with BigInt. A price in gems rounds up, a shown worth
+  rounds down. `src/lib/rewards/program.ts` repeats the display part; `test/rewards.test.mjs` compares the two.
+- **Ten countries are listed, only India is open.** A card can be switched on only after "I have checked this card", a
+  country only with an active card, a foreign card only with a saved rate. A rate older than `rateMaxAgeDays` hides
+  its cards. Rates come from an admin's typing or from one click (Frankfurter). There is no schedule.
+- **A request fixes its price.** The browser sends the price the member saw (`expected`). If settings changed, the
+  answer is 409 `QUOTE_CHANGED` and nothing is taken. `RedemptionRequest.snapshot` is immutable and later changes never
+  touch it. Requests from before this have no snapshot; every reader must handle that (`redemptionValue()`).
+- **Order inside the transaction** (`redemptionController`): budget, ledger and wallet, request. `commitToBudget` writes
+  the one settings record, so simultaneous requests queue behind each other. A rejection returns gems and budget once.
+- **Budget** is counted by Indian calendar month at the time of the request, in `AdminConfig.rewardMonths`. None is set
+  by default. Every new path that gives gems must ask `rewards.grantsBlocked()` first. It never touches gems that
+  members already have.
+- **Flags do not stop a request**; they make the admin confirm a check (new account, country changed recently).
+- **The website reads the program on its own server** (`lib/api/reward-program.ts`, 15 min, tag `reward-program`, purged
+  on every change), so a visitor causes no request.
+
+### 4.12 Invitation to write, and what the browser remembers
+
+- `components/creator/`. Placed on the homepage and on blogs only, never in a layout, so no other page can show it.
+  Homepage: seconds of real reading **and** scroll depth. Blog: in its reserved place at the end, so nothing moves.
+  The detail view opens only after a click. Once per visit, 14 days after a close, 7 after "Maybe later", never for
+  members who write. While publishing is locked or no country is open it does not mention gems.
+- Memory: `bs.invite` and `bs.invite.shown`, `bs.reading` (continue reading, the last 20 blogs). Nothing is sent.
+  Signing out clears the reading list.
+- Links carry `?from=invite-home|invite-blog|creator-program`; the normal page-view record keeps it
+  (`VisitorLog.campaign`, allow-list). How often the card was *shown* is not recorded on purpose.
+- Achievements (`lib/achievements.ts`) are worked out from the public profile. Nothing is stored or ranked.
+- **One loader** (`layout/nav-progress.tsx`): centred, after 180 ms, for at least 350 ms, gone after 15 s or when the
+  connection is lost. A mutation shows it with `meta: { saving: true }`.
+
 ## 5. Frontend (`bloggerspace-next/`)
 
 ### 5.1 This is **Next.js 16** — read before coding
@@ -595,6 +632,6 @@ rebuild normally afterwards, the test build must not be deployed).
 ## Writer invitations and newsletter delivery
 
 - The existing writing, review, publication and gift card rules still apply. Writer invitations are separate from merchant affiliate links. The public path is `/gems#refer`. New links open `/signup#ref=<stem>-<suffix>`. The stem is a sanitized public username snapshot (up to 18 letters or digits, falling back to writer). The six-character random suffix and a unique sparse alias index disambiguate names. Existing links at `/gems#invite-<code>` continue to work. A writer can request a short alias for an existing code without changing the original timestamp. The signup page keeps the invitation in session storage until acceptance, clearing or tab expiry. After sign-in, the member sees the eligibility decision and accepts explicitly. Invalid attempts do not create referral records. A verified member must accept within seven days of signup, before publishing. The link must predate signup. Self-referrals are rejected.
-- Enter the queue through **Gems & referrals → Review referrals**. A pending entry becomes eligible when the invited writer has a public blog. The admin verifies the accounts and blog before choosing an amount within configured grant limits. The decision, wallet and REFERRAL ledger entry commit together using a MongoDB transaction. A replica set or sharded deployment is required. No automatic payment, ad incentive, external click tracking or scheduler. Approval is a real gem credit with no one-click undo.
+- Enter the queue through **Rewards → Referral rewards**. A pending entry becomes eligible when the invited writer has a public blog. The admin verifies the accounts and blog before choosing an amount within configured grant limits. The decision, wallet and REFERRAL ledger entry commit together using a MongoDB transaction. A replica set or sharded deployment is required. No automatic payment, ad incentive, external click tracking or scheduler. Approval is a real gem credit with no one-click undo.
 - Newsletter delivery uses one admin request per group of up to ten addresses and at most three concurrent subscriber sends within that group. Keep the composer open. The server checks current opt-in, verified and active status per group. Counts refer to mail server acceptance, failed attempts and skipped addresses. The admin copy is reported separately. Older newsletter records have no delivery metrics.
 - **History → Continue unsent groups** resumes a ready campaign for its original admin. A processing group after a crash or ambiguous timeout must be reconciled against provider records before any manual resend. Never clear it automatically. Do not send another copy of the same newsletter to recover a partial delivery. There are no automatic retries or background sends.

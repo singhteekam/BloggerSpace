@@ -32,6 +32,8 @@ export function organizationJsonLd() {
     url: siteConfig.url,
     logo: `${siteConfig.url}/brand/logo128x128.png`,
     description: siteConfig.description,
+    email: siteConfig.contactEmail,
+    contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: siteConfig.contactEmail, url: `${siteConfig.url}/contact`, availableLanguage: "en" },
     ...(developer ? { founder: { "@type": "Person", name: developer.name, url: developer.url } } : {}),
   };
 }

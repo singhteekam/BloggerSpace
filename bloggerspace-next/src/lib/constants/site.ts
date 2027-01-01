@@ -3,7 +3,8 @@ import { developer } from "./developer";
 const name = "BloggerSpace";
 const fullName = developer ? `${name} by ${developer.name}` : name;
 
-// A public contact address is shown only once one is configured.
+// The official address. Another one can be set for a build, for example while testing.
+const SUPPORT_EMAIL = "bloggerspace.in@gmail.com";
 const contact = (process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "").trim();
 
 export const siteConfig = {
@@ -15,7 +16,7 @@ export const siteConfig = {
   // The one public address of the website. A domain move changes NEXT_PUBLIC_FRONTEND_URL, not code.
   url: (process.env.NEXT_PUBLIC_FRONTEND_URL || "https://www.bloggerspace.in").replace(/\/+$/, ""),
   ogImage: "/opengraph-image", // generated 1200×630 card (app/opengraph-image.tsx)
-  contactEmail: /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(contact) ? contact : null,
+  contactEmail: /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(contact) ? contact : SUPPORT_EMAIL,
   locale: "en_IN",
 };
 

@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useAuth } from "@/contexts/auth-context";
 import { userApi, userGemsApi, type UserGemsTransaction } from "@/lib/api/user";
-import { RedemptionSection } from "@/components/user/redemption-section";
+import { RewardWallet } from "@/components/rewards/reward-wallet";
 import { ReadingHistorySection } from "@/components/user/reading-history-section";
 import { FollowListDialog } from "@/components/user/follow-list-dialog";
 import { Button } from "@/components/ui/button";
@@ -150,7 +150,7 @@ export default function MyProfilePage() {
       setEditing(false);
     } catch (err) {
       const msg = isAxiosError(err)
-        ? (err.response?.data?.message ?? "Update failed.")
+        ? (err.response?.data?.message ?? err.response?.data?.error ?? "Update failed.")
         : "Something went wrong.";
       toast.error(msg);
     }
@@ -175,7 +175,6 @@ export default function MyProfilePage() {
     ? new Date(profile.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })
     : null;
 
-  const gems = profile?.gems ?? 0;
   const transactions = gemsHistory?.transactions ?? [];
   const totalGemsPages = gemsHistory?.pages ?? 1;
 
@@ -416,27 +415,8 @@ export default function MyProfilePage() {
         </>
       )}
 
-      {/* Gems balance */}
-      <div id="balance" className="scroll-mt-24 rounded-xl border border-border bg-card p-5">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-              <Gem className="size-4 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-semibold">Gems balance</p>
-              <Link href="/gems#refer" className="text-sm font-medium text-primary underline">Refer &amp; Earn</Link>
-              <p className="truncate text-xs text-muted-foreground">Earned for publishing &amp; reviewing</p>
-            </div>
-          </div>
-          <p className="shrink-0 text-3xl font-bold text-primary">{gems}</p>
-        </div>
-      </div>
-
-      {/* Redemption (Phase 4) */}
-      <div className="mt-4">
-        <RedemptionSection gemsBalance={gems} />
-      </div>
+      <RewardWallet className="mb-4" />
+      <p className="mb-4 text-sm text-muted-foreground"><Link href="/gems" className="font-medium text-primary underline underline-offset-4">How gems and rewards work</Link> · <Link href="/gems#refer" className="font-medium text-primary underline underline-offset-4">Refer &amp; Earn</Link></p>
 
       {/* Transaction history */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">
