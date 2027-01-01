@@ -72,13 +72,16 @@ The Privacy Policy names the person responsible for members' data
 
 ### Open
 
-- [ ] Redirect the old domain, so old links and search ranking carry over. Add `www.singhteekam.in`
-      and `singhteekam.in` in App Hosting as redirects (301) to `www.bloggerspace.in`, and enter the
-      new TXT and certificate records it shows in Cloudflare. Never redirect other subdomains.
+- [ ] Redirect the old domain in **Cloudflare** (it hosts the DNS): turn on the proxy for `@` and
+      `www`, then add a Redirect Rule for those two hostnames only, to
+      `concat("https://www.bloggerspace.in", http.request.uri.path)`, keeping the query string,
+      status **302**. It must stay temporary: a portfolio will take over `singhteekam.in` later, and
+      browsers remember a 301. When it does, narrow the rule to BloggerSpace paths (`/blogs`,
+      `/community` and so on); those can then become 301.
 - [ ] Google Auth Platform → Branding: authorised domain, home page, privacy and terms links (may
       need re-verification). GitHub OAuth app: homepage URL.
 - [ ] Search Console: verify `bloggerspace.in`, submit `/sitemap.xml`, and run **Change of Address**
-      once the redirect works.
+      once the old blog paths redirect permanently.
 - [ ] AdSense: add `bloggerspace.in` as a site with the same publisher, then update the consent
       message. Request review only when ready.
 - [ ] AI Editorial Studio: change the address in `server/editorial/worker-prompt.md` **and** in the
@@ -92,4 +95,4 @@ unsaved editor text kept on their device stays with the old address.
 ### Rollback
 
 Set `FRONTEND_URL` and `NEXT_PUBLIC_FRONTEND_URL` back, redeploy the functions and roll out the
-website, and reconnect the old domain in App Hosting.
+website, reconnect the old domain in App Hosting and remove the Cloudflare rule.
