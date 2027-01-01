@@ -2,7 +2,7 @@
 // Read at call time: a new mailbox or domain needs a redeploy, not a code change.
 
 const BRAND = "BloggerSpace";
-const DEFAULT_SITE = "https://www.singhteekam.in"; // the live domain until FRONTEND_URL says otherwise
+const DEFAULT_SITE = "https://www.bloggerspace.in"; // the live domain until FRONTEND_URL says otherwise
 
 const clean = (v) => String(v ?? "").trim();
 // Strict on purpose: these values go into mail headers and into HTML.

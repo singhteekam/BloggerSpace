@@ -1,8 +1,8 @@
 # Brand, mailbox and domain
 
 BloggerSpace is the only public brand. This page says how to change the mailbox, how to bring the
-developer attribution back, and how to move to `www.bloggerspace.in`. **The domain move has not
-been done.** `www.singhteekam.in` is still the live address.
+developer attribution back, and what the move to `www.bloggerspace.in` changed. **The live address
+is `www.bloggerspace.in` since 1 January 2027.** The old domain is not connected to the site.
 
 ## 1. Where the settings live
 
@@ -55,68 +55,41 @@ the pictures return; nothing was deleted. The data is in
 The Privacy Policy names the person responsible for members' data
 (`src/lib/constants/legal.ts`), independent of the flag.
 
-## 4. Moving to www.bloggerspace.in
+## 4. The move to www.bloggerspace.in
 
-Keep the old domain working at every step. Do not redirect anything until step C.
+### Done
 
-### A. Connect (no visitor notices)
+- App Hosting serves `www.bloggerspace.in`; `bloggerspace.in` is to redirect to it (301).
+  DNS is at GoDaddy.
+- `FRONTEND_URL` (all three functions) and `NEXT_PUBLIC_FRONTEND_URL` (App Hosting) point to the new
+  address. Email links, sign-in returns, cache refresh, notification links, canonical tags and the
+  sitemap follow them.
+- `REVIEWER_PANEL_URL=https://www.bloggerspace.in/reviewer`.
+- The old address stays in the API's allowed origins (`BLOGGERSPACE1`), so it works again if it is
+  ever reconnected.
+- The Google and GitHub sign-in callbacks are on the API, so the consoles needed no change for
+  sign-in.
 
-- [ ] App Hosting → `bloggerspace` → Domains: add `www.bloggerspace.in` and `bloggerspace.in`;
-      enter the DNS records it shows. Choose the root domain to redirect to `www`.
-- [ ] Wait until both show as connected and `https://www.bloggerspace.in` has a valid certificate.
-- [ ] `server/.env`: set `BLOGGERSPACE2=https://www.bloggerspace.in` (CORS), deploy the API.
-- [ ] Google Auth Platform → Branding: add `bloggerspace.in` to authorised domains and verify its
-      ownership in Search Console. The OAuth callback stays on the API, so redirect URIs do not
-      change.
+### Open
 
-### B. Switch the public address (one sitting)
+- [ ] Redirect the old domain, so old links and search ranking carry over. Add `www.singhteekam.in`
+      and `singhteekam.in` in App Hosting as redirects (301) to `www.bloggerspace.in`, and enter the
+      new TXT and certificate records it shows in Cloudflare. Never redirect other subdomains.
+- [ ] Google Auth Platform → Branding: authorised domain, home page, privacy and terms links (may
+      need re-verification). GitHub OAuth app: homepage URL.
+- [ ] Search Console: verify `bloggerspace.in`, submit `/sitemap.xml`, and run **Change of Address**
+      once the redirect works.
+- [ ] AdSense: add `bloggerspace.in` as a site with the same publisher, then update the consent
+      message. Request review only when ready.
+- [ ] AI Editorial Studio: change the address in `server/editorial/worker-prompt.md` **and** in the
+      cloud tasks, together.
 
-- [ ] App Hosting: `NEXT_PUBLIC_FRONTEND_URL=https://www.bloggerspace.in`, new rollout.
-- [ ] `server/.env`: `FRONTEND_URL=https://www.bloggerspace.in`,
-      `BLOGGERSPACE1=https://www.bloggerspace.in`, `BLOGGERSPACE2=https://www.singhteekam.in`
-      (still allowed while redirects are being set up). Deploy all three functions.
-      This moves email links, sign-in redirects, cache refresh and notification links.
-- [ ] Check canonical tags, `/sitemap.xml`, `/robots.txt`, `/ads.txt`, sharing previews, Google
-      and GitHub sign-in, contact form, one password-reset code.
-- [ ] Google Branding: home page, privacy and terms links to the new domain (may need
-      re-verification). GitHub OAuth app: homepage URL.
-- [ ] AI Editorial Studio: update the address in the cloud task's instructions
-      (`server/editorial/worker-prompt.md`).
-
-### C. Permanent redirects (only after B is verified)
-
-- [ ] In `bloggerspace-next/next.config.ts`, add to `redirects()`, keeping paths and queries:
-
-  ```ts
-  { source: "/:path*", has: [{ type: "host", value: "www.singhteekam.in" }],
-    destination: "https://www.bloggerspace.in/:path*", permanent: true },
-  ```
-
-  Do the same for the bare `singhteekam.in` if it serves the site. Confirm on the live host that
-  the host rule matches behind App Hosting before relying on it. Never redirect other subdomains.
-- [ ] Spot-check old addresses: a blog, a merged blog (two hops is expected), `/:old-slug`,
-      `/signup#ref=…` (the invitation code survives a redirect), `/ads.txt`, an unsubscribe link
-      (it lives on the API and is unaffected).
-
-### D. Search, ads and measurement
-
-- [ ] Search Console: add and verify `bloggerspace.in`; submit
-      `https://www.bloggerspace.in/sitemap.xml`; then run **Change of Address** from the old
-      property. Read its eligibility rules first: `singhteekam.in` also serves other subdomains.
-- [ ] AdSense: add `bloggerspace.in` as a site, keep the same publisher, check `/ads.txt`, and
-      request review when the site is ready. Update Privacy & messaging (consent message).
-- [ ] Google Analytics: the code has no Analytics tag, so nothing changes. The site's own visit
-      counts continue.
-- [ ] Keep the old domain and its redirects for at least a year.
-
-### What members will notice (tell them beforehand)
+### What members will notice
 
 Browser storage does not move between domains: they sign in again, allow notifications again, and
-**unsaved editor text kept on their device stays on the old domain**, so ask writers to save drafts.
-Existing invitation links keep working through the redirect.
+unsaved editor text kept on their device stays with the old address.
 
 ### Rollback
 
-Remove the redirect rules and roll out; set the four variables back to `www.singhteekam.in` and
-redeploy. Keep both domains connected in App Hosting until you are sure. Permanent redirects are
-cached by browsers, which is why step C comes last.
+Set `FRONTEND_URL` and `NEXT_PUBLIC_FRONTEND_URL` back, redeploy the functions and roll out the
+website, and reconnect the old domain in App Hosting.

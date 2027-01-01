@@ -97,7 +97,7 @@ test("a merged blog's old addresses answer one Location, on the first request to
     }
   }
   assert.equal(await status("/blogs/published-3"), 200);
-  assert.match(await html("/blogs/published-3"), /rel="canonical" href="https:\/\/www\.singhteekam\.in\/blogs\/published-3"/);
+  assert.match(await html("/blogs/published-3"), /rel="canonical" href="https:\/\/www\.bloggerspace\.in\/blogs\/published-3"/);
 });
 
 test("a blog page marks reviewed examples and lists its parts", async () => {

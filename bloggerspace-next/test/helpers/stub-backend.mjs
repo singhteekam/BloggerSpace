@@ -4,7 +4,7 @@ import http from "node:http";
 
 export const STUB_PORT = 5055;
 export const STUB_URL = `http://127.0.0.1:${STUB_PORT}`;
-export const FRONTEND_URL = "https://www.singhteekam.in";
+export const FRONTEND_URL = "https://www.bloggerspace.in";
 
 const author = { _id: "a1", fullName: "Test Author", userName: "testauthor" };
 
