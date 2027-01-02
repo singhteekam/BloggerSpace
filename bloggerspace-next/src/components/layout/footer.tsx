@@ -1,5 +1,6 @@
 import Link from "@/components/ui/link";
 import { Logo } from "@/components/brand/logo";
+import { MailLink } from "@/components/ui/mail-link";
 import { footerNav, socialLinks } from "@/lib/constants/nav";
 import { siteConfig } from "@/lib/constants/site";
 import { developer } from "@/lib/constants/developer";
@@ -16,7 +17,7 @@ export function Footer() {
           <div>
             <Logo size={40} className="[&_*]:!text-white" />
             <p className="mt-5 max-w-[24ch] font-serif text-[1.375rem] font-medium leading-[1.3] tracking-[-0.01em]">Personal stories and practical guides on the subjects you care about.</p>
-            <a href={`mailto:${siteConfig.contactEmail}`} className={`${link} mt-3`}>{siteConfig.contactEmail}</a>
+            <MailLink address={siteConfig.contactEmail} className={`${link} mt-3`} />
             {developer && (
               <ul className="mt-3 flex flex-wrap gap-x-5" aria-label={`${developer.name} elsewhere`}>
                 {socialLinks.map((s) => <li key={s.href}><a href={s.href} target="_blank" rel="noopener noreferrer me" className={link}>{s.title}</a></li>)}

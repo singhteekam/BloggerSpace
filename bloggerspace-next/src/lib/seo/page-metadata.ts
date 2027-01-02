@@ -7,9 +7,11 @@ import { siteConfig } from "@/lib/constants/site";
  * so a shared sub-page never inherits (and impersonates) the homepage.
  *
  * `path` is the route path ("/blogs"); it is resolved to an absolute URL via the
- * `metadataBase` set in the root layout. The 1200×630 og:image comes from the
- * generated app/opengraph-image.tsx (file convention), so it is omitted here.
+ * `metadataBase` set in the root layout. A page that sets its own
+ * openGraph loses the picture of app/opengraph-image.tsx, so the picture is named again.
  */
+export const shareImage = { url: "/opengraph-image", width: 1200, height: 630, alt: siteConfig.fullName };
+
 export function pageMetadata({
   title,
   description,
@@ -33,6 +35,7 @@ export function pageMetadata({
       type,
       siteName: siteConfig.fullName,
       locale: siteConfig.locale,
+      images: [shareImage],
     },
     twitter: {
       card: "summary_large_image",

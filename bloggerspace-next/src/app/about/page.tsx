@@ -1,3 +1,4 @@
+import { MailLink } from "@/components/ui/mail-link";
 import type { Metadata } from "next";
 import { siteConfig } from "@/lib/constants/site";
 import Link from "@/components/ui/link";
@@ -135,7 +136,7 @@ export default function AboutPage() {
                 Tell us
               </Link>{" "}
               and we will check it. You can also write to{" "}
-              <a href={`mailto:${siteConfig.contactEmail}`} className="wrap-anywhere text-primary underline underline-offset-4">{siteConfig.contactEmail}</a>.
+              <MailLink address={siteConfig.contactEmail} className="wrap-anywhere text-primary underline underline-offset-4" />.
             </p>
           </div>
         </section>

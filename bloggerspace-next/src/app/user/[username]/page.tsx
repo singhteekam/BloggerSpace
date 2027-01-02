@@ -1,3 +1,4 @@
+import { shareImage } from "@/lib/seo/page-metadata";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Calendar, Star, TrendingUp, MessageSquare, Globe } from "lucide-react";
@@ -38,6 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: path,
       type: "profile",
       siteName: siteConfig.fullName,
+      images: [shareImage],
     },
     twitter: { card: "summary_large_image", title: `${title} · BloggerSpace`, description },
   };

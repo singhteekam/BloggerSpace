@@ -420,6 +420,9 @@ A dropped connection must never end the process.
   address into a component or an email.
 - Mail addresses and the website address come from `server/utils/brand.js` and, on the site, from
   `siteConfig` (`url`, `contactEmail`). Never hardcode a domain or an address.
+- **Cloudflare stands in front of the site** and hides every mail address it finds in the HTML. Show an address with
+  `<MailLink>` (`components/ui/mail-link.tsx`) and pass member HTML through `keepAddresses()`; otherwise readers see
+  "[email protected]" and React reports a mismatch.
 - Changing the mailbox and moving the domain: [docs/BRAND-EMAIL-AND-DOMAIN.md](docs/BRAND-EMAIL-AND-DOMAIN.md).
 
 ### 4.11 Rewards: countries, currencies and budget
@@ -444,7 +447,7 @@ A dropped connection must never end the process.
 - **The website reads the program on its own server** (`lib/api/reward-program.ts`, 15 min, tag `reward-program`, purged
   on every change), so a visitor causes no request.
 
-### 4.12 Invitation to write, and what the browser remembers
+### 4.13 Invitation to write, and what the browser remembers
 
 - `components/creator/`. Placed on the homepage and on blogs only, never in a layout, so no other page can show it.
   Homepage: seconds of real reading **and** scroll depth. Blog: in its reserved place at the end, so nothing moves.

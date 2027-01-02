@@ -11,6 +11,7 @@ import { moderationApi, submissionsApi, type Target } from "@/lib/api/moderation
 import { useEditOwn } from "@/hooks/use-own-text";
 import { ReasonDialog, type ReasonRequest } from "@/components/ui/reason-dialog";
 import { textToHtml } from "@/lib/utils/plain-html";
+import { keepAddresses } from "@/lib/utils/keep-addresses";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
@@ -120,7 +121,7 @@ export function CommunityPostView({ initialPost }: { initialPost: CommunityPost 
       {/* Post content */}
       <article
         className="blog-prose mb-10 text-[1.0625rem] sm:text-[1.125rem]"
-        dangerouslySetInnerHTML={{ __html: wrapTables(post.communityPostContent ?? "") }}
+        dangerouslySetInnerHTML={{ __html: keepAddresses(wrapTables(post.communityPostContent ?? "")) }}
       />
 
       <Separator className="mb-10" />
@@ -226,7 +227,7 @@ function ReplyCard({ reply, actions }: { reply: CommunityReply; actions: React.R
         </div>
         <div
           className="mt-1 prose prose-sm max-w-none dark:prose-invert text-foreground/90"
-          dangerouslySetInnerHTML={{ __html: reply.replyCommunityPostContent }}
+          dangerouslySetInnerHTML={{ __html: keepAddresses(reply.replyCommunityPostContent) }}
         />
       </div>
     </div>

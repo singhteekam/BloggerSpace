@@ -1,3 +1,4 @@
+import { MailLink } from "@/components/ui/mail-link";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { siteConfig } from "@/lib/constants/site";
@@ -70,7 +71,7 @@ function linkEmails(text: string) {
   const parts = text.split(/([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/g);
   return parts.map((part, i) =>
     /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/.test(part)
-      ? <a key={i} href={`mailto:${part}`} className="text-primary underline underline-offset-2 hover:opacity-80">{part}</a>
+      ? <MailLink key={i} address={part} className="text-primary underline underline-offset-2 hover:opacity-80" />
       : part
   );
 }

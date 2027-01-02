@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
+import { MailLink } from "@/components/ui/mail-link";
 import { PageHeader } from "@/components/layout/page-header";
 import { ContactForm } from "@/app/_sections/contact-form";
 import { pageMetadata } from "@/lib/seo/page-metadata";
@@ -66,7 +67,7 @@ export default function ContactPage() {
             ))}
           </dl>
           <p className="mt-5 text-[0.9375rem] leading-7">
-            Or write to <a href={`mailto:${siteConfig.contactEmail}`} className={LINK}>{siteConfig.contactEmail}</a>.
+            Or write to <MailLink address={siteConfig.contactEmail} className={LINK} />.
             {developer && <> {developer.name} is also on <a href={developer.github} target="_blank" rel="noopener noreferrer" className={LINK}>GitHub</a>.</>}
           </p>
         </section>

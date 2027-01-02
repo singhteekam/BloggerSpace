@@ -62,7 +62,8 @@ The Privacy Policy names the person responsible for members' data
 ### Done
 
 - App Hosting serves `www.bloggerspace.in`; `bloggerspace.in` is to redirect to it (301).
-  DNS is at GoDaddy.
+  The DNS is at Cloudflare since 2 January 2027, with the proxy on. Both addresses answer and the
+  redirect keeps the path.
 - `FRONTEND_URL` (all three functions) and `NEXT_PUBLIC_FRONTEND_URL` (App Hosting) point to the new
   address. Email links, sign-in returns, cache refresh, notification links, canonical tags and the
   sitemap follow them.
@@ -74,6 +75,8 @@ The Privacy Policy names the person responsible for members' data
 
 ### Open
 
+- [ ] `singhteekam.in` now shows the portfolio, so old blog links there answer 404. A Redirect Rule in
+      Cloudflare for `/blogs/*` only (301, path kept) would bring those readers here. The older plan:
 - [ ] Redirect the old domain in **Cloudflare** (it hosts the DNS): turn on the proxy for `@` and
       `www`, then add a Redirect Rule for those two hostnames only, to
       `concat("https://www.bloggerspace.in", http.request.uri.path)`, keeping the query string,

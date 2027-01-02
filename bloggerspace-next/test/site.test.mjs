@@ -178,7 +178,11 @@ test("the official address is the only one, also for search engines", async () =
   for (const path of ["/", "/contact", "/about", "/guidelines", "/privacypolicy", "/termsandconditions"]) {
     const page = await html(path);
     assert.match(page, /mailto:bloggerspace\.in@gmail\.com/, path);
-    const others = [...page.matchAll(/[\w.+-]+@[\w-]+\.[a-z]{2,}(?:\.[a-z]{2,})?/gi)].map((m) => m[0]).filter((a) => a !== "bloggerspace.in@gmail.com" && !/example\.|you@/.test(a));
+    // Cloudflare hides every address in the HTML that is not between these two comments.
+    const open = page.replace(/<script\b[\s\S]*?<\/script>| placeholder="[^"]*"/g, "").replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, "");
+    assert.doesNotMatch(open.slice(open.indexOf("<body")), /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, `${path} has an unprotected address`);
+    assert.match(page, /property="og:image" content="[^"]+opengraph-image/, `${path} has a picture for sharing`);
+    const others = [...page.replace(/\\u[0-9a-f]{4}/gi, " ").matchAll(/[\w.+-]+@[\w-]+\.[a-z]{2,}(?:\.[a-z]{2,})?/gi)].map((m) => m[0]).filter((a) => a !== "bloggerspace.in@gmail.com" && !/example\.|you@/.test(a));
     assert.deepEqual(others, [], path);
   }
   assert.match(await html("/"), /"contactType":"customer support","email":"bloggerspace\.in@gmail\.com"/);

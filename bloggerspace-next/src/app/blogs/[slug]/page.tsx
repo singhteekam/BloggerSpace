@@ -1,3 +1,4 @@
+import { keepAddresses } from "@/lib/utils/keep-addresses";
 import { PartnerResources } from "@/components/partner-resources";
 import type { Metadata } from "next";
 import { UI } from "@/lib/constants/terms";
@@ -170,7 +171,7 @@ export default async function BlogDetailPage({ params }: Props) {
                 <Outline headings={body.headings} className="max-h-80 overflow-y-auto border-t border-border px-4 py-2" />
               </details>
             )}
-            <div id="blog-body" className="blog-prose" dangerouslySetInnerHTML={{ __html: body.html }} />
+            <div id="blog-body" className="blog-prose" dangerouslySetInnerHTML={{ __html: keepAddresses(body.html) }} />
             <CodeCopy />
             <ReadingMemory key={blog.slug} slug={blog.slug} title={blog.title} category={blog.category ?? ""} />
             <ReaderTools target="blog-body" blog={blog.slug} />

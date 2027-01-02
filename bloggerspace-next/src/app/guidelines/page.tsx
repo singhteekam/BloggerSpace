@@ -1,3 +1,4 @@
+import { MailLink } from "@/components/ui/mail-link";
 import type { Metadata } from "next";
 import { siteConfig } from "@/lib/constants/site";
 import Link from "@/components/ui/link";
@@ -157,7 +158,7 @@ export default function GuidelinesPage() {
               contact us
             </Link>{" "}
             or write to{" "}
-            <a href={`mailto:${siteConfig.contactEmail}`} className="wrap-anywhere text-primary underline-offset-4 hover:underline">{siteConfig.contactEmail}</a>{" "}
+            <MailLink address={siteConfig.contactEmail} className="wrap-anywhere text-primary underline-offset-4 hover:underline" />{" "}
             with the blog&apos;s address. We check it and correct the blog, or withdraw it if it
             can&apos;t be fixed.
           </p>

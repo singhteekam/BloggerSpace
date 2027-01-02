@@ -1,3 +1,4 @@
+import { MailLink } from "@/components/ui/mail-link";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { siteConfig } from "@/lib/constants/site";
@@ -62,15 +63,17 @@ const TOKENS = /(https:\/\/[^\s]+[^\s.,]|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA
 function linkify(text: string) {
   return text.split(TOKENS).map((part, i) => {
     if (i % 2 === 0) return part;
-    const isUrl = part.startsWith("https://");
+    const look = "break-words text-primary underline underline-offset-2 hover:opacity-80";
+    if (!part.startsWith("https://")) return <MailLink key={i} address={part} className={look} />;
     return (
       <a
         key={i}
-        href={isUrl ? part : `mailto:${part}`}
-        {...(isUrl ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-        className="break-words text-primary underline underline-offset-2 hover:opacity-80"
+        href={part}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={look}
       >
-        {isUrl ? part.replace("https://", "") : part}
+        {part.replace("https://", "")}
       </a>
     );
   });
